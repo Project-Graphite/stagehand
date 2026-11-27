@@ -166,17 +166,27 @@ namespace Stagehand
         }
 
         public const string SetLighting = "action=SetOpenRgbLightEffect";
+        const int HoldSpeed = 50000000;
 
-        public static string Solid(string lighting, Color colour, HashSet<string> skip)
+        public static string Solid(string lighting, Color colour, HashSet<string> skip) => Effect(lighting, 3, null, colour, id => !skip.Contains(id));
+
+        public static string Hold(string lighting, HashSet<string> held) => Effect(lighting, 6, HoldSpeed, Colors.Black, held.Contains);
+
+        static string Effect(string lighting, int uiEffect, int? speed, Color colour, Func<string, bool> selected)
         {
-            var solid = Json.Deserialize<Dictionary<string, object>>(lighting);
-            var keep = ((IEnumerable)solid["MacList"]).Cast<object>().Select(id => !skip.Contains(Convert.ToString(id))).ToList();
-            foreach (var list in new[] { "MacList", "DirectionList", "ColorTempList", "SelectedList" })
-                solid[list] = ((IEnumerable)solid[list]).Cast<object>().Where((item, index) => index >= keep.Count || keep[index]).ToList();
-            var effect = (Dictionary<string, object>)solid["LightEffectSet"];
-            effect["UIEffect"] = 3;
+            var body = Json.Deserialize<Dictionary<string, object>>(lighting);
+            body["SelectedList"] = ((IEnumerable)body["MacList"]).Cast<object>().Zip(((IEnumerable)body["SelectedList"]).Cast<object>(), (id, was) => (bool)was && selected(Convert.ToString(id))).ToList();
+            var effect = (Dictionary<string, object>)body["LightEffectSet"];
+            effect["UIEffect"] = uiEffect;
             effect["UserColors"] = new[] { LightingPayload.ColourJson(colour) };
-            return Json.Serialize(solid);
+            if (speed != null) effect["SpeedType"] = speed;
+            return Json.Serialize(body);
+        }
+
+        public static int DeviceSetting(string lighting, string list, string id)
+        {
+            var index = DeviceIds(lighting).ToList().IndexOf(id);
+            return index < 0 ? 0 : Convert.ToInt32(((IEnumerable)Json.Deserialize<Dictionary<string, object>>(lighting)[list]).Cast<object>().ElementAt(index));
         }
 
         public static readonly string SavedLightingPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Lian-Li", "L-Connect 3", "device", Md5("openrgb"), Md5("openrgblighting") + ".0");

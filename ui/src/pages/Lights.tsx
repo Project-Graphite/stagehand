@@ -65,7 +65,7 @@ export function Lights() {
         </Row>
         <Toggle
           checked={settings.MusicSyncFans}
-          description="One colour each, a few times a second at most."
+          description="They glow with the loudness, one colour each, about once a second."
           disabled={!settings.MusicSync}
           label="Fans and cooler follow along"
           onChange={(MusicSyncFans) => update({ MusicSyncFans })}

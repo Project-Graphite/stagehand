@@ -41,7 +41,7 @@ namespace Stagehand
         readonly double[] real = new double[Size], imaginary = new double[Size];
         const double Range = 40;
         readonly double[] levels, decibels;
-        double ceiling = -50;
+        double ceiling = -50, loudest;
         float[] packet = new float[0];
         int write, channels, sampleRate;
         IAudioClient client;
@@ -54,10 +54,18 @@ namespace Stagehand
             decibels = new double[bands];
         }
 
-        public double[] Levels(double dt)
+        public double[] Decibels => decibels;
+
+        public void Update()
         {
             Read();
-            Analyse(dt);
+            Analyse();
+        }
+
+        public double[] Levels(double dt)
+        {
+            Update();
+            Smooth(dt);
             return levels;
         }
 
@@ -131,7 +139,7 @@ namespace Stagehand
             if ((DateTime.UtcNow - heardAt).TotalSeconds > 0.2) Array.Clear(ring, 0, Size);
         }
 
-        void Analyse(double dt)
+        void Analyse()
         {
             if (sampleRate == 0) return;
             for (var i = 0; i < Size; i++)
@@ -142,7 +150,7 @@ namespace Stagehand
             Transform();
             var binWidth = (double)sampleRate / Size;
             var low = (int)(50 / binWidth);
-            var loudest = double.MinValue;
+            loudest = double.MinValue;
             for (var band = 0; band < levels.Length; band++)
             {
                 var high = Math.Min(Size / 2, Math.Max(low + 1, (int)(50 * Math.Pow(12000 / 50.0, (band + 1.0) / levels.Length) / binWidth)));
@@ -152,6 +160,10 @@ namespace Stagehand
                 loudest = Math.Max(loudest, decibels[band]);
                 low = high;
             }
+        }
+
+        void Smooth(double dt)
+        {
             ceiling = Math.Max(loudest, Math.Max(-50, ceiling - dt * 4));
             for (var band = 0; band < levels.Length; band++)
             {

@@ -18,8 +18,9 @@ namespace Stagehand
         public uint Index;
         public bool Slow;
         public List<int> Zones = new List<int>();
+        public List<int> Warmth = new List<int>();
+        public List<bool> Reverse = new List<bool>();
         public byte[] Packet;
-        public double[] Glow;
     }
 
     sealed class OpenRgbClient : IDisposable
@@ -51,16 +52,6 @@ namespace Stagehand
         public void Dispose() => tcp.Close();
 
         public void Show(OpenRgbDevice device) => stream.Write(device.Packet, 0, device.Packet.Length);
-
-        public bool Overwritten(OpenRgbDevice device)
-        {
-            Send(device.Index, RequestData, new byte[0]);
-            var data = Receive(RequestData);
-            var shown = data.Length - device.Packet.Length + 22;
-            for (var at = 22; at < device.Packet.Length; at += 4)
-                if (data[shown + at - 22] != device.Packet[at] || data[shown + at - 21] != device.Packet[at + 1] || data[shown + at - 20] != device.Packet[at + 2]) return true;
-            return false;
-        }
 
         void Send(uint device, uint id, byte[] data)
         {
@@ -132,7 +123,6 @@ namespace Stagehand
                 Skip(1);
             }
             var leds = device.Zones.Sum();
-            device.Glow = new double[leds * 4];
             device.Packet = Header(index, UpdateLeds, 6 + leds * 4);
             BitConverter.GetBytes((uint)(6 + leds * 4)).CopyTo(device.Packet, 16);
             BitConverter.GetBytes((ushort)leds).CopyTo(device.Packet, 20);
@@ -146,28 +136,54 @@ namespace Stagehand
         [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeEndPeriod(uint milliseconds);
 
         const int Bands = 32;
-        const double FrameSeconds = 0.033, TravelSeconds = 0.55, RefreshSeconds = 1.012, BackdropSeconds = 2;
+        const double FrameSeconds = 1.0 / 60, TravelSeconds = 0.55;
         readonly OpenRgbClient client;
         readonly string lighting;
-        readonly HashSet<string> openRgbIds, fanIds;
+        readonly HashSet<string> openRgbIds;
         readonly Func<string> mode;
         readonly Func<Color> accent;
-        readonly bool fans;
+        readonly List<Glow> glows = new List<Glow>();
         readonly Thread thread;
         readonly List<double[]> pulses = new List<double[]>();
+        readonly MusicAnalysis analysis = new MusicAnalysis(Bands);
         volatile bool stopping;
-        double[] levels = new double[Bands];
-        double bass, bassCeiling, envelope, loudness, loudCeiling, beat, peak, sinceBeat = 1;
+        Task posting = Task.CompletedTask;
+        double peak, fanLevel;
 
-        public MusicLights(OpenRgbClient client, string lighting, Func<string> mode, Func<Color> accent, bool fans)
+        sealed class Glow
+        {
+            public readonly HashSet<string> Skip;
+            public readonly double Every, Step;
+            public readonly Func<double> Level;
+            public double At = -1;
+            public Color? Shown;
+
+            public Glow(HashSet<string> skip, double every, double step, Func<double> level)
+            {
+                Skip = skip;
+                Every = every;
+                Step = step;
+                Level = level;
+            }
+        }
+
+        public MusicLights(OpenRgbClient client, string lighting, Func<string> mode, Func<Color> accent, bool withFans)
         {
             this.client = client;
             this.lighting = lighting;
             this.mode = mode;
             this.accent = accent;
-            this.fans = fans;
             openRgbIds = LConnect.OpenRgbIds(lighting);
-            fanIds = new HashSet<string>(LConnect.DeviceIds(lighting).Except(openRgbIds));
+            var everything = LConnect.DeviceIds(lighting).ToList();
+            if (withFans && everything.Contains("HS2")) glows.Add(new Glow(new HashSet<string>(everything.Where(id => id != "HS2")), 0.5, 0.15, () => Math.Pow(analysis.Loudness, 1.3)));
+            if (withFans && everything.Any(id => id.Contains(":"))) glows.Add(new Glow(new HashSet<string>(everything.Where(id => !id.Contains(":"))), 1, 0.18, () => 0.12 + 0.88 * fanLevel));
+            var zone = 0;
+            foreach (var device in client.Devices)
+                foreach (var leds in device.Zones)
+                {
+                    device.Warmth.Add(LConnect.DeviceSetting(lighting, "ColorTempList", zone.ToString()));
+                    device.Reverse.Add(LConnect.DeviceSetting(lighting, "DirectionList", zone++.ToString()) == 1);
+                }
             thread = new Thread(Run) { IsBackground = true, Name = "music lights" };
             thread.Start();
         }
@@ -184,35 +200,21 @@ namespace Stagehand
         {
             var spectrum = new AudioSpectrum(Bands);
             var clock = Stopwatch.StartNew();
-            var last = 0.0;
+            double last = 0, next = 0;
             var frame = 0;
-            double refreshAt = RefreshSeconds, refreshEvery = RefreshSeconds, burstAt = -1, burstBefore = -1, overwrittenAt = 0, backdropAt = -BackdropSeconds;
-            Color? backdrop = null, fanTint = null;
             timeBeginPeriod(1);
             try
             {
+                LConnect.Post(LConnect.SetLighting, LConnect.Hold(lighting, openRgbIds)).GetAwaiter().GetResult();
                 while (!stopping)
                 {
                     var now = clock.Elapsed.TotalSeconds;
-                    var dt = Math.Min(0.2, now - last);
+                    var dt = Math.Min(0.1, now - last);
                     last = now;
-                    Listen(spectrum.Levels(dt), dt);
+                    spectrum.Update();
+                    Listen(spectrum.Decibels, dt);
                     var style = mode();
                     var tint = accent();
-                    var resting = style == "Spectrum" ? Colors.Black : Lit(tint, 0.1, 0);
-                    if (resting != backdrop && now - backdropAt >= BackdropSeconds)
-                    {
-                        LConnect.Post(LConnect.SetLighting, LConnect.Solid(lighting, resting, fanIds)).GetAwaiter().GetResult();
-                        if (fans && tint != fanTint)
-                        {
-                            LConnect.Post(LConnect.SetLighting, LConnect.Solid(lighting, Lit(tint, 0.85, 0), openRgbIds)).GetAwaiter().GetResult();
-                            fanTint = tint;
-                        }
-                        backdrop = resting;
-                        backdropAt = now;
-                        refreshAt = clock.Elapsed.TotalSeconds + refreshEvery;
-                        burstAt = burstBefore = -1;
-                    }
                     foreach (var device in client.Devices)
                     {
                         if (device.Slow && (frame & 1) == 1) continue;
@@ -220,45 +222,18 @@ namespace Stagehand
                         client.Show(device);
                     }
                     frame++;
-                    for (var time = clock.Elapsed.TotalSeconds; time < now + FrameSeconds && !stopping; time = clock.Elapsed.TotalSeconds)
-                    {
-                        if (time < refreshAt - 0.04)
-                        {
-                            Thread.Sleep(Math.Max(1, (int)((Math.Min(now + FrameSeconds, refreshAt - 0.04) - time) * 1000)));
-                            continue;
-                        }
-                        var overwritten = false;
-                        foreach (var device in client.Devices)
-                        {
-                            if (!client.Overwritten(device)) continue;
-                            client.Show(device);
-                            overwritten = true;
-                        }
-                        if (overwritten)
-                        {
-                            if (burstAt < 0) burstAt = time;
-                            overwrittenAt = time;
-                        }
-                        else if (burstAt >= 0 && time - overwrittenAt > 0.08)
-                        {
-                            if (burstBefore >= 0 && burstAt - burstBefore > 0.8 && burstAt - burstBefore < 1.3) refreshEvery = burstAt - burstBefore;
-                            refreshAt = burstAt + refreshEvery;
-                            burstBefore = burstAt;
-                            burstAt = -1;
-                        }
-                        else if (burstAt < 0 && time > refreshAt + 0.2)
-                        {
-                            refreshAt += refreshEvery;
-                            burstBefore = -1;
-                        }
-                        Thread.SpinWait(200);
-                    }
+                    Ambient(now, tint);
+                    next = Math.Max(next + FrameSeconds, clock.Elapsed.TotalSeconds - FrameSeconds);
+                    var wait = next - clock.Elapsed.TotalSeconds;
+                    if (wait > 0) Thread.Sleep((int)(wait * 1000));
                 }
                 foreach (var device in client.Devices)
                 {
                     Array.Clear(device.Packet, 22, device.Packet.Length - 22);
                     client.Show(device);
                 }
+                posting.GetAwaiter().GetResult();
+                LConnect.Post(LConnect.SetLighting, LConnect.Solid(lighting, Colors.Black, new HashSet<string>(LConnect.DeviceIds(lighting).Except(openRgbIds)))).GetAwaiter().GetResult();
             }
             catch (Exception error) when (error is IOException || error is HttpRequestException || error is TaskCanceledException)
             {
@@ -273,48 +248,47 @@ namespace Stagehand
             }
         }
 
-        void Listen(double[] next, double dt)
+        void Listen(double[] decibels, double dt)
         {
-            levels = next;
-            var heard = (next[0] + next[1] + next[2] + next[3]) / 4;
-            bassCeiling = Math.Max(heard, bassCeiling - dt * 0.03);
-            var low = heard / Math.Max(0.12, bassCeiling);
-            var rise = low - bass;
-            bass = low;
-            sinceBeat += dt;
-            if (rise > 0.12 && low > 0.5 && sinceBeat > 0.18)
-            {
-                beat = 1;
-                sinceBeat = 0;
-                pulses.Add(new[] { 0.0, 0.55 + 0.45 * low });
-            }
-            beat *= Math.Exp(-dt * 7);
-            envelope += (low - envelope) * (low > envelope ? 0.5 : 1 - Math.Exp(-dt * 5));
-            var volume = next.Average();
-            loudCeiling = Math.Max(volume, loudCeiling - dt * 0.03);
-            loudness += (volume / Math.Max(0.15, loudCeiling) - loudness) * (1 - Math.Exp(-dt * 12));
-            peak = Math.Max(loudness, peak - dt * 0.45);
+            analysis.Update(decibels, dt);
+            if (analysis.Onset > 0) pulses.Add(new[] { 0.0, 0.55 + 0.45 * analysis.Onset });
             foreach (var pulse in pulses) pulse[0] += dt / TravelSeconds;
             pulses.RemoveAll(pulse => pulse[0] > 1.3);
+            peak = Math.Max(analysis.Loudness, peak - dt * 0.45);
+            fanLevel += (analysis.Loudness - fanLevel) * (1 - Math.Exp(-dt));
+        }
+
+        void Ambient(double now, Color tint)
+        {
+            if (!posting.IsCompleted) return;
+            posting.GetAwaiter().GetResult();
+            foreach (var glow in glows)
+            {
+                var wanted = Lit(tint, glow.Level(), 0);
+                if (now - glow.At < glow.Every || glow.Shown is Color shown && Math.Max(Math.Abs(wanted.R - shown.R), Math.Max(Math.Abs(wanted.G - shown.G), Math.Abs(wanted.B - shown.B))) < glow.Step * 255) continue;
+                posting = LConnect.Post(LConnect.SetLighting, LConnect.Solid(lighting, wanted, glow.Skip));
+                glow.At = now;
+                glow.Shown = wanted;
+                return;
+            }
         }
 
         void Paint(OpenRgbDevice device, string style, Color tint)
         {
             var at = 22;
-            foreach (var leds in device.Zones)
+            for (var zone = 0; zone < device.Zones.Count; zone++)
+            {
+                var leds = device.Zones[zone];
                 for (var led = 0; led < leds; led++, at += 4)
                 {
-                    var colour = leds == 1 ? Pulse(tint) : Colour(style, tint, (led + 0.5) / leds, leds);
-                    device.Packet[at] = Ease(device.Glow, at - 22, colour.R);
-                    device.Packet[at + 1] = Ease(device.Glow, at - 21, colour.G);
-                    device.Packet[at + 2] = Ease(device.Glow, at - 20, colour.B);
+                    var place = (led + 0.5) / leds;
+                    if (device.Reverse[zone]) place = 1 - place;
+                    var colour = Warm(leds == 1 ? Pulse(tint) : Colour(style, tint, place, leds), device.Warmth[zone]);
+                    device.Packet[at] = colour.R;
+                    device.Packet[at + 1] = colour.G;
+                    device.Packet[at + 2] = colour.B;
                 }
-        }
-
-        static byte Ease(double[] glow, int index, byte wanted)
-        {
-            glow[index] += (wanted - glow[index]) * (wanted > glow[index] ? 0.7 : 0.22);
-            return (byte)Math.Round(glow[index]);
+            }
         }
 
         Color Colour(string style, Color tint, double place, int leds)
@@ -322,21 +296,34 @@ namespace Stagehand
             if (style == "Pulse") return Pulse(tint);
             if (style == "Wave")
             {
-                var glow = 0.5 * envelope * Math.Exp(-place * place / 0.03);
+                var glow = 0.5 * analysis.Bass * Math.Exp(-place * place / 0.03);
                 foreach (var pulse in pulses) glow += pulse[1] * Math.Exp(-(place - pulse[0]) * (place - pulse[0]) / 0.012);
                 return Lit(tint, 0.05 + 0.95 * Math.Min(1, glow), Math.Max(0, glow - 0.75));
             }
             if (style == "Meter")
             {
-                var fill = Math.Pow(loudness, 0.8);
-                if (Math.Abs(place - Math.Pow(peak, 0.8)) < 0.6 / leds) return Lit(tint, 1, 0.8);
-                return place <= fill ? Lit(tint, 0.35 + 0.65 * place, 0) : Lit(tint, 0.03, 0);
+                if (Math.Abs(place - peak) < 0.6 / leds) return Lit(tint, 1, 0.8);
+                return place <= analysis.Loudness ? Lit(tint, 0.35 + 0.65 * place, 0.3 * analysis.Beat) : Lit(tint, 0.03, 0);
             }
-            var level = levels[Math.Min(Bands - 1, (int)(place * Bands))];
-            return Hue(place * 280, 0.02 + 0.98 * Math.Pow(level, 1.6));
+            var first = (int)Math.Floor((place - 0.5 / leds) * Bands + 1e-9);
+            var last = (int)Math.Ceiling((place + 0.5 / leds) * Bands - 1e-9) - 1;
+            var level = 0.0;
+            for (var band = Math.Max(0, first); band <= Math.Min(Bands - 1, Math.Max(first, last)); band++) level = Math.Max(level, analysis.Bands[band]);
+            return Hue(place * 280, 0.02 + 0.98 * level * level);
         }
 
-        Color Pulse(Color tint) => Lit(tint, 0.1 + 0.9 * Math.Pow(envelope, 1.5), 0.2 * beat);
+        Color Pulse(Color tint) => Lit(tint, 0.06 + 0.94 * Math.Max(Math.Pow(analysis.Bass, 1.5), analysis.Beat), 0.25 * analysis.Beat);
+
+        static Color Warm(Color colour, int warmth)
+        {
+            if (warmth == 0 || colour.R + colour.G + colour.B == 0) return colour;
+            var strength = Math.Abs(warmth) / 100.0;
+            var offset = 0.1 * strength * Math.Min(1, Math.Max(colour.R, Math.Max(colour.G, colour.B)) / 32.0);
+            byte Shift(byte value, double scale) => (byte)Math.Round(Math.Max(0, Math.Min(1, (offset + value / 255.0) * scale)) * 255);
+            return warmth < 0
+                ? Color.FromRgb(Shift(colour.R, 1 - 0.8 * strength), Shift(colour.G, 1 - 0.2 * strength), Shift(colour.B, 1 + 0.9 * strength))
+                : Color.FromRgb(Shift(colour.R, 1 + 0.9 * strength), Shift(colour.G, 1 + 0.15 * strength), Shift(colour.B, 1 - 0.8 * strength));
+        }
 
         static Color Lit(Color tint, double brightness, double white)
         {
@@ -360,7 +347,6 @@ namespace Stagehand
             }
             return Color.FromRgb((byte)(r * brightness * 255), (byte)(g * brightness * 255), (byte)(b * brightness * 255));
         }
-
     }
 
     sealed class MusicSync
