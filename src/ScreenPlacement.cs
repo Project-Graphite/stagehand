@@ -27,34 +27,48 @@ namespace Stagehand
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
-        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint command);
-        [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr hwnd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int command);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+        [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module, WinEventProc callback, uint process, uint thread, uint flags);
+        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+        [DllImport("user32.dll")] static extern int GetMessage(out MSG message, IntPtr hwnd, uint filterMin, uint filterMax);
         delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr param);
+        delegate void WinEventProc(IntPtr hook, uint eventType, IntPtr hwnd, int objectId, int childId, uint thread, uint time);
         [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
-        const uint GW_OWNER = 4;
+        [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr Hwnd; public uint Message; public IntPtr WParam, LParam; public uint Time; public POINT Point; }
         const int SW_SHOWMAXIMIZED = 3, SW_RESTORE = 9;
         const int DWMWA_CLOAKED = 14;
         const uint SWP_NOZORDER = 0x4;
+        const uint EVENT_SYSTEM_MOVESIZESTART = 0x000A, EVENT_SYSTEM_MOVESIZEEND = 0x000B, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+        const uint WINEVENT_SKIPOWNPROCESS = 0x2;
+        const int OBJID_WINDOW = 0;
+        const uint GA_ROOT = 2;
+
+        const int SweepMilliseconds = 250;
+        static readonly uint OwnProcess = (uint)Process.GetCurrentProcess().Id;
+        static readonly string[] ShellClasses = { "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW" };
+        static readonly WinEventProc WindowEvent = OnWindowEvent;
+        static volatile Forms.Screen lyricsScreen;
+        static IntPtr draggedWindow;
 
         public static volatile bool CursorGuardEnabled = true;
         public static volatile string PreferredDisplay = "";
 
-        public static Forms.Screen FindLyricsScreen()
+        public static Forms.Screen FindLyricsScreen() => FindLyricsScreen(PreferredDisplay);
+
+        public static Forms.Screen FindLyricsScreen(string preferredDisplay)
         {
             var screens = Forms.Screen.AllScreens.Where(s => !s.Primary).ToList();
-            return screens.FirstOrDefault(s => s.DeviceName == PreferredDisplay)
+            return screens.FirstOrDefault(s => s.DeviceName == preferredDisplay)
                 ?? screens.FirstOrDefault(s => (double)s.Bounds.Width / s.Bounds.Height > 3.5);
         }
 
-        public static void ApplyWindowStyles(IntPtr hwnd, bool preview)
+        public static void ApplyWindowStyles(IntPtr hwnd)
         {
-            if (preview) return;
             var style = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
             style = (style | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) & ~WS_EX_APPWINDOW;
             SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(style));
@@ -67,51 +81,83 @@ namespace Stagehand
 
         public static void StartScreenGuard()
         {
-            var thread = new Thread(() =>
+            new Thread(() =>
             {
-                var tick = 0;
+                Forms.Screen lyrics = null;
+                var sweptAt = Environment.TickCount - SweepMilliseconds;
                 while (true)
                 {
-                    Thread.Sleep(8);
-                    var lyrics = FindLyricsScreen();
-                    if (lyrics == null) continue;
-                    if (++tick % 30 == 0) MoveWindowsOff(lyrics);
-                    if (!CursorGuardEnabled || !GetCursorPos(out var p) || !lyrics.Bounds.Contains(p.X, p.Y)) continue;
-                    var home = Forms.Screen.AllScreens.Where(s => s != lyrics).OrderBy(s => Distance(s.Bounds, p.X, p.Y)).FirstOrDefault();
-                    if (home == null) continue;
-                    var b = home.Bounds;
-                    SetCursorPos(Math.Max(b.Left, Math.Min(b.Right - 1, p.X)), Math.Max(b.Top, Math.Min(b.Bottom - 1, p.Y)));
+                    if (Environment.TickCount - sweptAt >= SweepMilliseconds)
+                    {
+                        sweptAt = Environment.TickCount;
+                        lyrics = lyricsScreen = FindLyricsScreen();
+                        if (lyrics != null) MoveWindowsOff(lyrics);
+                    }
+                    if (lyrics != null && CursorGuardEnabled && GetCursorPos(out var p) && lyrics.Bounds.Contains(p.X, p.Y)) MoveCursorOff(lyrics, p);
+                    Thread.Sleep(CursorGuardEnabled && lyrics != null ? 8 : SweepMilliseconds);
                 }
-            }) { IsBackground = true, Name = "screen guard" };
-            thread.Start();
+            }) { IsBackground = true, Name = "screen guard" }.Start();
+
+            new Thread(() =>
+            {
+                foreach (var eventType in new[] { EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE })
+                    SetWinEventHook(eventType, eventType, IntPtr.Zero, WindowEvent, 0, 0, WINEVENT_SKIPOWNPROCESS);
+                while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
+            }) { IsBackground = true, Name = "window watch" }.Start();
+        }
+
+        static void OnWindowEvent(IntPtr hook, uint eventType, IntPtr hwnd, int objectId, int childId, uint thread, uint time)
+        {
+            if (objectId != OBJID_WINDOW || childId != 0 || GetAncestor(hwnd, GA_ROOT) != hwnd) return;
+            if (eventType == EVENT_SYSTEM_MOVESIZESTART)
+            {
+                draggedWindow = hwnd;
+                return;
+            }
+            if (eventType == EVENT_SYSTEM_MOVESIZEEND) draggedWindow = IntPtr.Zero;
+            else if (hwnd == draggedWindow) return;
+            var lyrics = lyricsScreen;
+            if (lyrics != null) MoveOff(hwnd, lyrics);
+        }
+
+        static void MoveCursorOff(Forms.Screen lyrics, POINT p)
+        {
+            var home = Forms.Screen.AllScreens.Where(s => s.DeviceName != lyrics.DeviceName).OrderBy(s => Distance(s.Bounds, p.X, p.Y)).FirstOrDefault();
+            if (home == null) return;
+            var b = home.Bounds;
+            SetCursorPos(Math.Max(b.Left, Math.Min(b.Right - 1, p.X)), Math.Max(b.Top, Math.Min(b.Bottom - 1, p.Y)));
         }
 
         static void MoveWindowsOff(Forms.Screen lyrics)
         {
-            var home = Forms.Screen.PrimaryScreen;
-            if (home.Bounds == lyrics.Bounds) return;
-            var ownProcess = (uint)Process.GetCurrentProcess().Id;
-            var className = new StringBuilder(64);
             EnumWindows((hwnd, param) =>
             {
-                if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || GetWindow(hwnd, GW_OWNER) != IntPtr.Zero || GetWindowTextLength(hwnd) == 0) return true;
-                if ((GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64() & WS_EX_TOOLWINDOW) != 0) return true;
-                if (GetWindowThreadProcessId(hwnd, out var processId) == 0 || processId == ownProcess) return true;
-                if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
-                GetClassName(hwnd, className, className.Capacity);
-                if (new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW" }.Contains(className.ToString())) return true;
-                if (!GetWindowRect(hwnd, out var rect) || !lyrics.Bounds.Contains((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2)) return true;
-
-                var maximized = IsZoomed(hwnd);
-                if (maximized) ShowWindow(hwnd, SW_RESTORE);
-                GetWindowRect(hwnd, out rect);
-                var area = home.WorkingArea;
-                var width = Math.Min(rect.Right - rect.Left, area.Width);
-                var height = Math.Min(rect.Bottom - rect.Top, area.Height);
-                SetWindowPos(hwnd, IntPtr.Zero, area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-                if (maximized) ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+                if (hwnd != draggedWindow) MoveOff(hwnd, lyrics);
                 return true;
             }, IntPtr.Zero);
+        }
+
+        static void MoveOff(IntPtr hwnd, Forms.Screen lyrics)
+        {
+            if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return;
+            if (!GetWindowRect(hwnd, out var rect) || !lyrics.Bounds.Contains((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2)) return;
+            if ((GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64() & WS_EX_TOOLWINDOW) != 0) return;
+            if (GetWindowThreadProcessId(hwnd, out var processId) == 0 || processId == OwnProcess) return;
+            if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0) return;
+            var className = new StringBuilder(64);
+            GetClassName(hwnd, className, className.Capacity);
+            if (ShellClasses.Contains(className.ToString())) return;
+            var home = Forms.Screen.PrimaryScreen;
+            if (home.Bounds == lyrics.Bounds) return;
+
+            var maximized = IsZoomed(hwnd);
+            if (maximized) ShowWindow(hwnd, SW_RESTORE);
+            GetWindowRect(hwnd, out rect);
+            var area = home.WorkingArea;
+            var width = Math.Min(rect.Right - rect.Left, area.Width);
+            var height = Math.Min(rect.Bottom - rect.Top, area.Height);
+            SetWindowPos(hwnd, IntPtr.Zero, area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+            if (maximized) ShowWindow(hwnd, SW_SHOWMAXIMIZED);
         }
 
         static double Distance(System.Drawing.Rectangle r, int x, int y)

@@ -31,8 +31,12 @@ namespace Stagehand
             void GetNextPacketSize(out int frames);
         }
 
-        const int Size = 4096;
+        const int Size = 2048;
         const int Loopback = 0x20000, Silent = 2;
+        static readonly double[] Window = Enumerable.Range(0, Size).Select(i => 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (Size - 1))).ToArray();
+        static readonly double[] Cosines = Enumerable.Range(0, Size / 2).Select(k => Math.Cos(-2 * Math.PI * k / Size)).ToArray();
+        static readonly double[] Sines = Enumerable.Range(0, Size / 2).Select(k => Math.Sin(-2 * Math.PI * k / Size)).ToArray();
+        static readonly int[] Reversed = BitReversal();
         readonly float[] ring = new float[Size];
         readonly double[] real = new double[Size], imaginary = new double[Size];
         const double Range = 40;
@@ -132,21 +136,23 @@ namespace Stagehand
             if (sampleRate == 0) return;
             for (var i = 0; i < Size; i++)
             {
-                real[i] = ring[(write + i) % Size] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (Size - 1)));
+                real[Reversed[i]] = ring[(write + i) % Size] * Window[i];
                 imaginary[i] = 0;
             }
             Transform();
             var binWidth = (double)sampleRate / Size;
             var low = (int)(50 / binWidth);
+            var loudest = double.MinValue;
             for (var band = 0; band < levels.Length; band++)
             {
                 var high = Math.Min(Size / 2, Math.Max(low + 1, (int)(50 * Math.Pow(12000 / 50.0, (band + 1.0) / levels.Length) / binWidth)));
                 double peak = 0;
-                for (var bin = low; bin < high; bin++) peak = Math.Max(peak, Math.Sqrt(real[bin] * real[bin] + imaginary[bin] * imaginary[bin]));
-                decibels[band] = 20 * Math.Log10(peak / (Size / 4.0) + 1e-9) + 4 * Math.Log((low + high) / 2.0 * binWidth / 1000, 2);
+                for (var bin = low; bin < high; bin++) peak = Math.Max(peak, real[bin] * real[bin] + imaginary[bin] * imaginary[bin]);
+                decibels[band] = 20 * Math.Log10(Math.Sqrt(peak) / (Size / 4.0) + 1e-9) + 4 * Math.Log((low + high) / 2.0 * binWidth / 1000, 2);
+                loudest = Math.Max(loudest, decibels[band]);
                 low = high;
             }
-            ceiling = Math.Max(decibels.Max(), Math.Max(-50, ceiling - dt * 4));
+            ceiling = Math.Max(loudest, Math.Max(-50, ceiling - dt * 4));
             for (var band = 0; band < levels.Length; band++)
             {
                 var target = Math.Max(0, Math.Min(1, (decibels[band] - ceiling + Range) / Range));
@@ -154,24 +160,28 @@ namespace Stagehand
             }
         }
 
-        void Transform()
+        static int[] BitReversal()
         {
+            var reversed = new int[Size];
             for (int i = 1, j = 0; i < Size; i++)
             {
                 var bit = Size >> 1;
                 for (; (j & bit) != 0; bit >>= 1) j ^= bit;
                 j ^= bit;
-                if (i >= j) continue;
-                (real[i], real[j]) = (real[j], real[i]);
-                (imaginary[i], imaginary[j]) = (imaginary[j], imaginary[i]);
+                reversed[i] = j;
             }
+            return reversed;
+        }
+
+        void Transform()
+        {
             for (var length = 2; length <= Size; length <<= 1)
             {
-                var angle = -2 * Math.PI / length;
+                var stride = Size / length;
                 for (var start = 0; start < Size; start += length)
                     for (var k = 0; k < length / 2; k++)
                     {
-                        double wr = Math.Cos(angle * k), wi = Math.Sin(angle * k);
+                        double wr = Cosines[k * stride], wi = Sines[k * stride];
                         int a = start + k, b = a + length / 2;
                         double xr = real[b] * wr - imaginary[b] * wi, xi = real[b] * wi + imaginary[b] * wr;
                         real[b] = real[a] - xr;

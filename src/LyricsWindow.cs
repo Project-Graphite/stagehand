@@ -29,6 +29,7 @@ namespace Stagehand
     {
         public LyricLine Line;
         public FrameworkElement Element;
+        public Border Host;
         public List<WordView> Words = new List<WordView>();
         public Bubble Bubble;
         public BlurEffect Blur;
@@ -95,45 +96,56 @@ namespace Stagehand
 
     sealed class LyricsWindow : Window
     {
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct GlassMargins { public int Left, Right, Top, Bottom; }
+
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr window, ref GlassMargins margins);
+
         const double BaseWidth = 1920, BaseHeight = 464;
         const double ArtLeft = 48;
         const double WordGap = 14;
-        const double StatsWidth = 384, StatsInner = StatsWidth - 56;
+        const double StatsWidth = 384;
         static readonly Color Dim = Color.FromArgb(0x8C, Graphite.Ink.R, Graphite.Ink.G, Graphite.Ink.B);
         static readonly Color Soft = Color.FromArgb(0xB4, Graphite.Ink.R, Graphite.Ink.G, Graphite.Ink.B);
+        static readonly MeterLook HudLook = new MeterLook { LabelColor = Soft, ValueSize = 64, ValueWeight = FontWeights.Bold, DetailSize = 19, BarHeight = 6 };
 
         readonly Settings settings;
         readonly NowPlayingWatcher watcher = new NowPlayingWatcher();
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly IdleBackground idle = new IdleBackground();
         readonly Grid coverHost = new Grid();
-        readonly Grid content = new Grid { Opacity = 0 };
+        readonly Grid content = new Grid();
+        readonly Grid sceneLayer = new Grid { Opacity = 0 };
         readonly Grid root = new Grid { ClipToBounds = true };
+        readonly Viewbox stage = new Viewbox { Stretch = Stretch.Fill };
+        readonly System.Windows.Shapes.Rectangle baseFill = new System.Windows.Shapes.Rectangle { Fill = Brushes.Black };
+        readonly System.Windows.Shapes.Rectangle scrim = new System.Windows.Shapes.Rectangle();
         readonly ScaleTransform contentScale = new ScaleTransform(0.97, 0.97);
         readonly BlurEffect contentBlur = new BlurEffect { Radius = 16, RenderingBias = RenderingBias.Performance };
         readonly Image artImage = new Image { Stretch = Stretch.UniformToFill };
         readonly Border artFrame = new Border { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1), BorderBrush = Graphite.Brush(Graphite.Ink, 0x22) };
-        readonly Border artShadow = new Border { CornerRadius = new CornerRadius(18), Background = Brushes.Black, Effect = new DropShadowEffect { BlurRadius = 48, ShadowDepth = 10, Opacity = 0.55, RenderingBias = RenderingBias.Performance } };
+        readonly Border artShadow = new Border { Child = new Border { CornerRadius = new CornerRadius(18), Background = Brushes.Black, Effect = new DropShadowEffect { BlurRadius = 48, ShadowDepth = 10, Opacity = 0.55, RenderingBias = RenderingBias.Performance } } };
+        BitmapCache lineCache = new BitmapCache();
         readonly TextBlock titleText = Text(28, Graphite.Ink, FontWeights.Bold);
         readonly TextBlock artistText = Text(21, Graphite.Muted, FontWeights.Normal);
         readonly Canvas lyricsViewport = new Canvas { ClipToBounds = true };
+        readonly Border lyricsHost = new Border();
         readonly StackPanel lyricsStack = new StackPanel();
         readonly TranslateTransform scroll = new TranslateTransform();
         readonly StackPanel emptyState = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         readonly TextBlock emptyTitle = Text(40, Graphite.Ink, FontWeights.SemiBold);
         readonly TextBlock emptyDetail = Text(22, Graphite.Muted, FontWeights.Normal);
         readonly Bubble emptyBubble = new Bubble(16);
-        readonly Border statsPanel = new Border();
+        readonly Border statsPanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        readonly Grid detailsHost = new Grid();
         readonly TextBlock sourceText = Text(16, Graphite.Ink, FontWeights.SemiBold);
         readonly TextBlock elapsedText = Text(46, Graphite.Ink, FontWeights.Normal);
         readonly TextBlock remainingText = Text(22, Graphite.Muted, FontWeights.Normal);
         readonly Border progressFill = new Border { Height = 7, CornerRadius = new CornerRadius(3.5), HorizontalAlignment = HorizontalAlignment.Left, Background = Graphite.Brush(Graphite.Ink) };
         readonly TextBlock albumValue = Text(19, Graphite.Ink, FontWeights.Normal);
         readonly TextBlock trackValue = Text(19, Graphite.Ink, FontWeights.Normal);
-        readonly TextBlock lyricsValue = Text(19, Graphite.Ink, FontWeights.Normal);
-        readonly Ellipse lyricsDot = new Ellipse { Width = 10, Height = 10, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         readonly List<CoverLayer> coverFading = new List<CoverLayer>();
-        readonly Canvas musicLayer = new Canvas();
+        readonly Canvas widgetLayer = new Canvas();
         readonly Canvas videoLayer = new Canvas { Opacity = 0 };
         readonly Image videoThumb = new Image { Width = 604, Height = 340, Stretch = Stretch.UniformToFill };
         readonly Border videoThumbBack = new Border { Width = 604, Height = 340, CornerRadius = new CornerRadius(16), Background = Graphite.Brush(Graphite.Surface, 0xB8) };
@@ -166,25 +178,38 @@ namespace Stagehand
         double? scrubbing;
         DateTime volumeReadAt = DateTime.MinValue;
         double designWidth = BaseWidth, designHeight = BaseHeight;
-        double lyricsWidth;
+        double lyricsWidth = 1200;
         Color highlight = Graphite.Ink;
         Color paintedHighlight = Graphite.Ink;
         Color coverAccent = Graphite.Ink;
-        const int SpectrumBands = 56;
-        readonly Canvas spectrumLayer = new Canvas { IsHitTestVisible = false, Visibility = Visibility.Hidden };
-        readonly List<Rectangle> spectrumBars = new List<Rectangle>();
-        readonly GradientStop spectrumBase = new GradientStop(Graphite.Ink, 0), spectrumTip = new GradientStop(Colors.Transparent, 1);
+        readonly Visualizer visualizer = new Visualizer { Visibility = Visibility.Hidden };
         AudioSpectrum spectrum;
-        static readonly Color Hot = Color.FromRgb(0xF2, 0x5C, 0x54);
-        readonly Grid hud = new Grid { Opacity = 0, Visibility = Visibility.Hidden, Background = Graphite.Brush(Graphite.Paper) };
-        readonly TextBlock hudClock = Text(72, Graphite.Ink, FontWeights.Bold), hudDate = Text(19, Graphite.Muted, FontWeights.Normal);
-        readonly TextBlock hudGpuTemperature = Text(72, Graphite.Ink, FontWeights.Bold), hudGpuName = Text(19, Graphite.Muted, FontWeights.Normal);
-        readonly TextBlock hudGpuLoad = Text(72, Graphite.Ink, FontWeights.Bold), hudVram = Text(72, Graphite.Ink, FontWeights.Bold), hudVramTotal = Text(19, Graphite.Muted, FontWeights.Normal);
-        readonly TextBlock hudCpu = Text(72, Graphite.Ink, FontWeights.Bold);
-        readonly TextBlock hudSong = Text(21, Graphite.Ink, FontWeights.SemiBold), hudLyric = Text(21, Graphite.Muted, FontWeights.Normal);
-        readonly StackPanel hudStrip = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 14, 10, 0) };
-        bool game;
-        double gameMix;
+        double spectrumElapsed;
+        readonly Meter clockTile = new Meter("TIME", HudLook);
+        readonly Meter[] pcTileMeters = Meters.Create(HudLook);
+        readonly System.Windows.Controls.Primitives.UniformGrid pcTiles = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Center };
+        readonly Grid pcTilesHost = new Grid();
+        readonly Border pcPanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        readonly Grid pcPanelHost = new Grid();
+        readonly Meter[] pcMeters = Meters.Create(new MeterLook { LabelColor = Soft });
+        readonly Grid clockTileHost = new Grid();
+        readonly TextBlock clockTime = Text(150, Graphite.Ink, FontWeights.Light), clockDay = Text(34, Graphite.Ink, FontWeights.SemiBold), clockDate = Text(26, Graphite.Muted, FontWeights.Normal);
+        readonly StackPanel clockBare = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = TextShadow() };
+        readonly Grid clockHost = new Grid();
+        readonly TextBlock weatherLabel = Text(18, Soft, FontWeights.SemiBold), weatherTemperature = Text(120, Graphite.Ink, FontWeights.Light), weatherCondition = Text(34, Graphite.Ink, FontWeights.SemiBold), weatherRange = Text(26, Graphite.Muted, FontWeights.Normal);
+        readonly StackPanel weatherBare = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = TextShadow() };
+        readonly Grid weatherHost = new Grid();
+        readonly WeatherWatcher weather = new WeatherWatcher();
+        readonly TextBlock songLineTitle = Text(21, Graphite.Ink, FontWeights.SemiBold), songLineLyric = Text(21, Graphite.Muted, FontWeights.Normal);
+        readonly StackPanel songLine = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 14, 10, 0) };
+        readonly Grid songLineHost = new Grid();
+        readonly DispatcherTimer clockTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        Scene shown;
+        Rect?[] slotRects = new Rect?[0];
+        double lyricsHeight, detailsInner = StatsWidth - 56;
+        bool transparent;
+        string ruleScene = "";
+        string wallpaperFile = "";
 
         List<LineView> lines = new List<LineView>();
         LyricsView view = LyricsView.Loading;
@@ -194,6 +219,7 @@ namespace Stagehand
         CoverLayer cover;
         TrackInfo track;
         int lyricsRequest;
+        SpotifyLyrics spotifyLyrics;
         bool playing;
         DateTime lastPlayingAt = DateTime.MinValue;
         double show, showFrom, showTo, showStart, showDuration = 1;
@@ -201,72 +227,79 @@ namespace Stagehand
         double lastFrame;
         bool layoutDirty, snapLines, blackout;
         Dictionary<string, double> nudges = SyncNudges.Load();
-        string loadedBackground, loadedAnchor;
+        string loadedBackground;
         int lastElapsedSecond = -1;
+        readonly DispatcherTimer steady = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(30) };
+        bool animating, smooth, moving;
+        double songLineRefreshAt;
 
-        public LyricsWindow(Settings settings, bool preview)
+        public LyricsWindow(Settings settings)
         {
             this.settings = settings;
             Title = "Stagehand";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
-            ShowInTaskbar = preview;
-            Topmost = !preview;
+            ShowInTaskbar = false;
+            Topmost = true;
             ShowActivated = false;
-            Background = Brushes.Black;
+            Background = Brushes.Transparent;
             Width = BaseWidth;
             Height = BaseHeight;
 
-            root.Children.Add(idle);
-            root.Children.Add(coverHost);
-            root.Children.Add(content);
-            root.Children.Add(hud);
-            Content = new Viewbox { Stretch = Stretch.Fill, Child = root };
+            sceneLayer.Children.Add(idle);
+            sceneLayer.Children.Add(coverHost);
+            sceneLayer.Children.Add(visualizer);
+            sceneLayer.Children.Add(content);
+            root.Children.Add(sceneLayer);
+            stage.Child = root;
+            Content = new Grid { Children = { baseFill, stage } };
             content.RenderTransform = contentScale;
             BuildContent();
-            BuildHud();
+            BuildClock();
+            BuildWeather();
+            BuildSongLine();
+            clockTick.Tick += (s, e) => UpdateClock();
+            weather.Changed += UpdateWeather;
             ApplySettings();
             SizeChanged += (s, e) => { Fit(e.NewSize.Width, e.NewSize.Height); ApplySettings(); };
             settings.Changed += ApplySettings;
             Settings.WatchDataFile(SyncNudges.FileName, Dispatcher, () => nudges = SyncNudges.Load());
 
             watcher.TrackChanged += OnTrackChanged;
+            steady.Tick += OnFrame;
             Loaded += async (s, e) =>
             {
-                idle.SetPlaying(true);
                 await watcher.StartAsync();
                 var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
                 poll.Tick += (a, b) => PollPlayback();
                 poll.Start();
-                CompositionTarget.Rendering += OnFrame;
             };
-            SourceInitialized += (s, e) => ScreenPlacement.ApplyWindowStyles(new WindowInteropHelper(this).Handle, preview);
+            SourceInitialized += (s, e) => ScreenPlacement.ApplyWindowStyles(new WindowInteropHelper(this).Handle);
         }
 
-        public void StartDemo(TrackInfo demoTrack, double positionSeconds) => watcher.StartDemo(demoTrack, positionSeconds);
+        public event Action WallpaperChanged;
 
-        public void SetBlackout(bool value) => blackout = value;
+        public string Wallpaper => wallpaperFile;
 
-        public void SetGame(bool value) => game = value;
+        public void SetBlackout(bool value)
+        {
+            blackout = value;
+            UpdateBackgroundPlayback();
+        }
+
+        public void SetRuleScene(string id) => ruleScene = id;
+
+        public bool ShowsPc => shown != null && shown.Uses(SceneWidgets.Pc);
 
         public void SetHardware(HardwareReading reading)
         {
-            var temperature = reading.GpuTemperature;
-            hudGpuTemperature.Text = temperature.HasValue ? temperature + "°" : "—";
-            hudGpuTemperature.Foreground = Graphite.Brush(temperature >= settings.HeatLimit ? Hot : temperature >= settings.HeatLimit - 10 ? Graphite.Wip : Graphite.Ink);
-            hudGpuName.Text = reading.GpuName ?? "No NVIDIA GPU";
-            hudGpuLoad.Text = reading.GpuLoad.HasValue ? reading.GpuLoad + "%" : "—";
-            hudVram.Text = reading.VramUsedGb.HasValue ? reading.VramUsedGb.Value.ToString("0.0") : "—";
-            hudVramTotal.Text = reading.VramTotalGb.HasValue ? "of " + reading.VramTotalGb.Value.ToString("0") + " GB" : " ";
-            hudCpu.Text = reading.CpuLoad.HasValue ? reading.CpuLoad.Value.ToString("0") + "%" : "—";
+            Meters.Show(pcTileMeters, reading);
+            Meters.Show(pcMeters, reading);
         }
-
-        public bool ForceControls;
 
         public NowPlayingWatcher Player => watcher;
 
-        public string TrackKey => track?.Key;
-
+        public Color CoverAccent => coverAccent;
 
         public void FadeOutAndExit(Application app)
         {
@@ -276,15 +309,6 @@ namespace Stagehand
             };
             fade.Completed += (s, e) => app.Shutdown();
             ((UIElement)Content).BeginAnimation(OpacityProperty, fade);
-        }
-
-        public void SaveSnapshot(string path)
-        {
-            var bitmap = new RenderTargetBitmap((int)designWidth, (int)designHeight, 96, 96, PixelFormats.Pbgra32);
-            bitmap.Render(root);
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            using (var file = File.Create(path)) encoder.Save(file);
         }
 
         static TextBlock Text(double size, Color color, FontWeight weight) => new TextBlock
@@ -300,6 +324,33 @@ namespace Stagehand
             designHeight = Math.Round(height / scale);
         }
 
+        Rect? RectOf(string widget)
+        {
+            var slot = shown == null ? -1 : Array.IndexOf(shown.Widgets, widget);
+            return slot >= 0 && slot < slotRects.Length ? slotRects[slot] : null;
+        }
+
+        static void PlaceFlat(Grid host, Rect? rect)
+        {
+            host.Visibility = rect == null ? Visibility.Collapsed : Visibility.Visible;
+            if (rect == null) return;
+            host.Width = rect.Value.Width;
+            host.Height = rect.Value.Height;
+            Canvas.SetLeft(host, rect.Value.X);
+            Canvas.SetTop(host, rect.Value.Y);
+        }
+
+        static double PlaceScaled(Grid host, Rect? rect, FrameworkElement child, double padding, double maxScale)
+        {
+            PlaceFlat(host, rect);
+            if (rect == null) return 1;
+            child.LayoutTransform = Transform.Identity;
+            child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var scale = Math.Min(maxScale, Math.Min((rect.Value.Width - 2 * padding) / child.DesiredSize.Width, (rect.Value.Height - 2 * padding) / child.DesiredSize.Height));
+            child.LayoutTransform = new ScaleTransform(scale, scale);
+            return scale;
+        }
+
         void Relayout()
         {
             root.Width = designWidth;
@@ -307,36 +358,10 @@ namespace Stagehand
             contentScale.CenterX = designWidth / 2;
             contentScale.CenterY = designHeight / 2;
 
-            var showArt = settings.ShowCover && designWidth >= 1100;
-            var showStats = settings.ShowStats && designWidth >= 1450;
-            var artSize = Math.Max(220, Math.Min(560, designHeight - 112));
-            var artTop = (designHeight - artSize - 80) / 2;
-            foreach (var element in new FrameworkElement[] { artShadow, artImage, artFrame })
-            {
-                element.Width = element.Height = artSize;
-                element.Visibility = showArt ? Visibility.Visible : Visibility.Collapsed;
-                Canvas.SetLeft(element, ArtLeft);
-                Canvas.SetTop(element, artTop);
-            }
-            artImage.Clip = new RectangleGeometry(new Rect(0, 0, artSize, artSize), 18, 18);
-            titleText.Width = artistText.Width = artSize;
-            titleText.Visibility = artistText.Visibility = showArt ? Visibility.Visible : Visibility.Collapsed;
-            Canvas.SetLeft(titleText, ArtLeft);
-            Canvas.SetTop(titleText, artTop + artSize + 12);
-            Canvas.SetLeft(artistText, ArtLeft);
-            Canvas.SetTop(artistText, artTop + artSize + 50);
-
-            var lyricsLeft = showArt ? ArtLeft + artSize + 52 : 72;
-            var statsScale = settings.StatsSize == "S" ? 0.8 : settings.StatsSize == "L" ? 1.2 : settings.StatsSize == "XL" ? 1.4 : 1;
-            statsPanel.LayoutTransform = new ScaleTransform(statsScale, statsScale);
-            var statsLeft = designWidth - 40 - StatsWidth * statsScale;
-            lyricsWidth = (showStats ? statsLeft - 40 : designWidth - 72) - lyricsLeft;
-            statsPanel.Visibility = showStats ? Visibility.Visible : Visibility.Collapsed;
-            Canvas.SetLeft(statsPanel, statsLeft);
-            Canvas.SetLeft(lyricsViewport, lyricsLeft);
-            lyricsViewport.Width = lyricsStack.Width = emptyState.Width = lyricsWidth;
-            lyricsViewport.Height = designHeight;
-            ((LinearGradientBrush)lyricsViewport.OpacityMask).EndPoint = new Point(0, designHeight);
+            var renderScale = (PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1) * (ActualWidth > 0 ? ActualWidth / designWidth : 1);
+            lineCache = new BitmapCache(renderScale);
+            lyricsHost.CacheMode = visualizer.CacheMode = new BitmapCache(renderScale);
+            artShadow.CacheMode = new BitmapCache(renderScale);
 
             var showThumb = designWidth >= 1300;
             foreach (var element in new FrameworkElement[] { videoThumbBack, videoThumb, videoThumbFrame })
@@ -347,45 +372,90 @@ namespace Stagehand
             }
             Canvas.SetLeft(videoDetails, showThumb ? 720 : 72);
             videoDetails.Width = designWidth - (showThumb ? 720 : 72) - 80;
-            var slot = designWidth / SpectrumBands;
-            for (var i = 0; i < SpectrumBands; i++)
-            {
-                spectrumBars[i].Width = slot * 0.62;
-                spectrumBars[i].RadiusX = spectrumBars[i].RadiusY = slot * 0.31;
-                Canvas.SetLeft(spectrumBars[i], slot * i + slot * 0.19);
-            }
+            if (shown != null) PlaceWidgets(renderScale);
             layoutDirty = true;
+        }
+
+        void PlaceWidgets(double renderScale)
+        {
+            var layout = SceneLayouts.Find(shown.Layout);
+            slotRects = SceneLayouts.Arrange(layout, shown.Widgets, designWidth, designHeight);
+
+            var cover = RectOf(SceneWidgets.Cover);
+            var artSize = cover == null ? 0 : Math.Min(cover.Value.Width, Math.Max(220, Math.Min(560, designHeight - 112)));
+            var artLeft = cover == null ? 0 : cover.Value.X + (cover.Value.Width - artSize) / 2;
+            var artTop = (designHeight - artSize - 80) / 2;
+            foreach (var element in new FrameworkElement[] { artShadow, artImage, artFrame })
+            {
+                element.Width = element.Height = artSize;
+                element.Visibility = cover == null ? Visibility.Collapsed : Visibility.Visible;
+                Canvas.SetLeft(element, artLeft);
+                Canvas.SetTop(element, artTop);
+            }
+            artImage.Clip = new RectangleGeometry(new Rect(0, 0, artSize, artSize), 18, 18);
+            titleText.Width = artistText.Width = artSize;
+            titleText.Visibility = artistText.Visibility = cover == null ? Visibility.Collapsed : Visibility.Visible;
+            Canvas.SetLeft(titleText, artLeft);
+            Canvas.SetTop(titleText, artTop + artSize + 12);
+            Canvas.SetLeft(artistText, artLeft);
+            Canvas.SetTop(artistText, artTop + artSize + 50);
+
+            var lyrics = RectOf(SceneWidgets.Lyrics);
+            lyricsHost.Visibility = lyrics == null ? Visibility.Collapsed : Visibility.Visible;
+            if (lyrics != null)
+            {
+                lyricsWidth = lyrics.Value.Width;
+                lyricsHeight = lyrics.Value.Height;
+                Canvas.SetLeft(lyricsHost, lyrics.Value.X);
+                Canvas.SetTop(lyricsHost, lyrics.Value.Y);
+                lyricsViewport.Width = lyricsStack.Width = emptyState.Width = lyricsWidth;
+                lyricsViewport.Height = lyricsHeight;
+                ((LinearGradientBrush)lyricsViewport.OpacityMask).EndPoint = new Point(0, lyricsHeight);
+            }
+
+            var details = RectOf(SceneWidgets.Details);
+            statsPanel.Width = details == null ? StatsWidth : Math.Max(StatsWidth, Math.Min(640, details.Value.Width));
+            detailsInner = statsPanel.Width - 56;
+            albumValue.MaxWidth = trackValue.MaxWidth = detailsInner - 100;
+            statsPanel.CacheMode = new BitmapCache(renderScale * PlaceScaled(detailsHost, details, statsPanel, 16, 1));
+
+            var pc = RectOf(SceneWidgets.Pc);
+            var tiles = pc != null && pc.Value.Width / pc.Value.Height >= 1.8;
+            PlaceFlat(pcTilesHost, tiles ? pc : null);
+            pcPanel.CacheMode = new BitmapCache(renderScale * PlaceScaled(pcPanelHost, tiles ? null : pc, pcPanel, 16, 1));
+
+            var clock = RectOf(SceneWidgets.Clock);
+            var clockInTile = clock != null && layout.Slots[Array.IndexOf(shown.Widgets, SceneWidgets.Clock)].Tile;
+            PlaceFlat(clockTileHost, clockInTile ? clock : null);
+            PlaceScaled(clockHost, clockInTile ? null : clock, clockBare, 32, 2);
+            PlaceScaled(weatherHost, RectOf(SceneWidgets.Weather), weatherBare, 32, 1.6);
+            PlaceFlat(songLineHost, RectOf(SceneWidgets.SongLine));
+
+            scrim.Visibility = layout.Scrim == "None" || shown.Dim <= 0 ? Visibility.Collapsed : Visibility.Visible;
+            byte Alpha(double value) => (byte)Math.Min(255, value * shown.Dim);
+            scrim.Fill = layout.Scrim == "Flat"
+                ? Graphite.Brush(Graphite.Paper, Alpha(0xA0))
+                : new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(Alpha(185), Graphite.Paper.R, Graphite.Paper.G, Graphite.Paper.B), 0),
+                    new GradientStop(Color.FromArgb(Alpha(120), Graphite.Paper.R, Graphite.Paper.G, Graphite.Paper.B), 0.32),
+                    new GradientStop(Color.FromArgb(Alpha(120), Graphite.Paper.R, Graphite.Paper.G, Graphite.Paper.B), 0.75),
+                    new GradientStop(Color.FromArgb(Alpha(175), Graphite.Paper.R, Graphite.Paper.G, Graphite.Paper.B), 1)
+                }, new Point(0, 0), new Point(1, 0));
         }
 
         void BuildContent()
         {
-            content.Children.Add(new Rectangle
-            {
-                Fill = new LinearGradientBrush(new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(185, Graphite.Paper.R, Graphite.Paper.G, Graphite.Paper.B), 0),
-                    new GradientStop(Color.FromArgb(120, Graphite.Paper.R, Graphite.Paper.G, Graphite.Paper.B), 0.32),
-                    new GradientStop(Color.FromArgb(120, Graphite.Paper.R, Graphite.Paper.G, Graphite.Paper.B), 0.75),
-                    new GradientStop(Color.FromArgb(175, Graphite.Paper.R, Graphite.Paper.G, Graphite.Paper.B), 1)
-                }, new Point(0, 0), new Point(1, 0))
-            });
+            content.Children.Add(scrim);
 
-            var barFill = new LinearGradientBrush(new GradientStopCollection { spectrumBase, spectrumTip }, new Point(0, 1), new Point(0, 0));
-            for (var i = 0; i < SpectrumBands; i++)
-            {
-                var bar = new Rectangle { Fill = barFill };
-                spectrumBars.Add(bar);
-                spectrumLayer.Children.Add(bar);
-            }
-            content.Children.Add(spectrumLayer);
-            content.Children.Add(musicLayer);
+            content.Children.Add(widgetLayer);
 
             RenderOptions.SetBitmapScalingMode(artImage, BitmapScalingMode.HighQuality);
-            musicLayer.Children.Add(artShadow);
-            musicLayer.Children.Add(artImage);
-            musicLayer.Children.Add(artFrame);
-            musicLayer.Children.Add(titleText);
-            musicLayer.Children.Add(artistText);
+            widgetLayer.Children.Add(artShadow);
+            widgetLayer.Children.Add(artImage);
+            widgetLayer.Children.Add(artFrame);
+            widgetLayer.Children.Add(titleText);
+            widgetLayer.Children.Add(artistText);
 
             lyricsViewport.OpacityMask = new LinearGradientBrush(new GradientStopCollection
             {
@@ -402,63 +472,21 @@ namespace Stagehand
             emptyState.Children.Add(emptyDetail);
             emptyDetail.Margin = new Thickness(0, 8, 0, 0);
             lyricsViewport.Children.Add(emptyState);
-            musicLayer.Children.Add(lyricsViewport);
+            lyricsHost.Child = lyricsViewport;
+            widgetLayer.Children.Add(lyricsHost);
 
             BuildStats();
-            musicLayer.Children.Add(statsPanel);
+            BuildPcPanel();
+            foreach (var host in new[] { detailsHost, pcPanelHost, pcTilesHost, clockTileHost, clockHost, weatherHost, songLineHost })
+            {
+                host.IsHitTestVisible = false;
+                widgetLayer.Children.Add(host);
+            }
 
             content.Children.Add(videoLayer);
             BuildVideo();
             BuildControls();
             content.Children.Add(controls);
-        }
-
-        void BuildHud()
-        {
-            var tiles = new Grid();
-            var column = 0;
-            foreach (var tile in new[]
-            {
-                Tuple.Create("TIME", hudClock, hudDate), Tuple.Create("GPU TEMP", hudGpuTemperature, hudGpuName), Tuple.Create("GPU LOAD", hudGpuLoad, Text(19, Graphite.Muted, FontWeights.Normal)),
-                Tuple.Create("VRAM", hudVram, hudVramTotal), Tuple.Create("CPU LOAD", hudCpu, Text(19, Graphite.Muted, FontWeights.Normal))
-            })
-            {
-                tiles.ColumnDefinitions.Add(new ColumnDefinition());
-                var label = Text(15, Soft, FontWeights.SemiBold);
-                label.Text = tile.Item1;
-                tile.Item2.FontFamily = Graphite.Mono;
-                tile.Item2.Margin = new Thickness(0, 10, 0, 4);
-                tile.Item3.Text = " ";
-                var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { label, tile.Item2, tile.Item3 } };
-                var border = new Border
-                {
-                    Child = stack, Margin = new Thickness(10), Padding = new Thickness(28, 24, 28, 24), CornerRadius = new CornerRadius(18),
-                    Background = Graphite.Glass(0x1C, 0x06), BorderBrush = Graphite.Brush(Graphite.Ink, 0x2A), BorderThickness = new Thickness(1)
-                };
-                Grid.SetColumn(border, column++);
-                tiles.Children.Add(border);
-            }
-            hudLyric.Margin = new Thickness(18, 0, 0, 0);
-            hudStrip.Children.Add(hudSong);
-            hudStrip.Children.Add(hudLyric);
-            var layout = new DockPanel { Margin = new Thickness(38, 30, 38, 30) };
-            DockPanel.SetDock(hudStrip, Dock.Bottom);
-            layout.Children.Add(hudStrip);
-            layout.Children.Add(tiles);
-            hud.Children.Add(layout);
-        }
-
-        void UpdateHud(bool active)
-        {
-            var now = DateTime.Now;
-            hudClock.Text = now.ToString("HH:mm");
-            hudDate.Text = now.ToString("ddd d MMM");
-            hudStrip.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-            if (!active) return;
-            hudSong.Text = track.Title + "  ·  " + track.Artist;
-            var t = LyricTime(watcher.Predict());
-            var line = lyricsKind == LyricsKind.Synced ? sourceLines.LastOrDefault(l => l.Start <= t) : null;
-            hudLyric.Text = line == null || line.IsGap ? "" : string.Concat(line.Words.Select(w => w.Text)).Trim();
         }
 
         double LyricTime(double position) => position + settings.LyricOffsetSeconds + (track != null && nudges.TryGetValue(track.Key, out var nudge) ? nudge : 0);
@@ -568,7 +596,7 @@ namespace Stagehand
 
         void BuildStats()
         {
-            var stack = new StackPanel { Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.8, RenderingBias = RenderingBias.Performance } };
+            var stack = new StackPanel { Effect = TextShadow() };
             var header = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 20) };
             var label = Text(15, Soft, FontWeights.SemiBold);
             label.Text = "NOW PLAYING";
@@ -580,20 +608,111 @@ namespace Stagehand
 
             AddProgress(stack, elapsedText, remainingText, progressFill, new Thickness(0), new Thickness(0, 12, 0, 20));
 
-            stack.Children.Add(StatRow("ALBUM", albumValue, null));
-            stack.Children.Add(StatRow("TRACK", trackValue, null));
-            stack.Children.Add(StatRow("LYRICS", lyricsValue, lyricsDot));
+            stack.Children.Add(StatRow("ALBUM", albumValue));
+            stack.Children.Add(StatRow("TRACK", trackValue));
 
-            statsPanel.Child = stack;
-            statsPanel.Width = StatsWidth;
-            statsPanel.Padding = new Thickness(28, 24, 28, 12);
-            statsPanel.CornerRadius = new CornerRadius(18);
-            statsPanel.Background = Graphite.Glass(0x1C, 0x06);
-            statsPanel.BorderBrush = Graphite.Brush(Graphite.Ink, 0x2A);
-            statsPanel.BorderThickness = new Thickness(1);
+            FillPanel(statsPanel, stack, 12);
+            detailsHost.Children.Add(statsPanel);
         }
 
-        static FrameworkElement StatRow(string name, TextBlock value, Ellipse dot)
+        static DropShadowEffect TextShadow() => new DropShadowEffect { Color = Colors.Black, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.8, RenderingBias = RenderingBias.Performance };
+
+        static void FillPanel(Border panel, UIElement child, double bottomPadding)
+        {
+            panel.Child = child;
+            panel.Width = StatsWidth;
+            panel.Padding = new Thickness(28, 24, 28, bottomPadding);
+            panel.CornerRadius = new CornerRadius(18);
+            panel.Background = Graphite.Glass(0x1C, 0x06);
+            panel.BorderBrush = Graphite.Brush(Graphite.Ink, 0x2A);
+            panel.BorderThickness = new Thickness(1);
+        }
+
+        void BuildPcPanel()
+        {
+            var label = Text(15, Soft, FontWeights.SemiBold);
+            label.Text = "THIS PC";
+            label.Margin = new Thickness(0, 0, 0, 16);
+            var stack = new StackPanel { Children = { label }, Effect = TextShadow() };
+            foreach (var meter in pcMeters)
+            {
+                var row = meter.Row();
+                row.Margin = new Thickness(0, 0, 0, 16);
+                stack.Children.Add(row);
+            }
+            FillPanel(pcPanel, stack, 8);
+            pcPanelHost.Children.Add(pcPanel);
+            foreach (var meter in pcTileMeters) pcTiles.Children.Add(meter.Tile(Graphite.Glass(0x1C, 0x06), Graphite.Brush(Graphite.Ink, 0x2A)));
+            pcTilesHost.Children.Add(pcTiles);
+        }
+
+        void BuildClock()
+        {
+            clockTime.TextTrimming = TextTrimming.None;
+            clockTime.HorizontalAlignment = clockDay.HorizontalAlignment = clockDate.HorizontalAlignment = HorizontalAlignment.Center;
+            clockDay.Margin = new Thickness(0, 0, 0, 2);
+            foreach (var text in new[] { clockTime, clockDay, clockDate }) clockBare.Children.Add(text);
+            clockHost.Children.Add(clockBare);
+            clockTileHost.Children.Add(new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { clockTile.Tile(Graphite.Glass(0x1C, 0x06), Graphite.Brush(Graphite.Ink, 0x2A)) } });
+        }
+
+        void UpdateClock()
+        {
+            var now = DateTime.Now;
+            clockTime.Text = now.ToString("HH:mm");
+            clockDay.Text = now.ToString("dddd");
+            clockDate.Text = now.ToString("d MMMM");
+            clockTile.Set(clockTime.Text, clockDay.Text, clockDate.Text, null, Graphite.Ink);
+        }
+
+        void BuildWeather()
+        {
+            foreach (var text in new[] { weatherLabel, weatherTemperature, weatherCondition, weatherRange })
+            {
+                text.TextTrimming = TextTrimming.None;
+                text.HorizontalAlignment = HorizontalAlignment.Center;
+                weatherBare.Children.Add(text);
+            }
+            weatherHost.Children.Add(weatherBare);
+            UpdateWeather();
+        }
+
+        void UpdateWeather()
+        {
+            var reading = weather.Current;
+            weatherLabel.Text = string.IsNullOrEmpty(settings.WeatherCity) ? "WEATHER" : settings.WeatherCity.ToUpperInvariant();
+            if (reading == null)
+            {
+                weatherTemperature.Text = "—";
+                weatherCondition.Text = string.IsNullOrEmpty(settings.WeatherCity) ? "Choose a city in Stagehand" : "Loading…";
+                weatherRange.Text = "";
+                return;
+            }
+            string Degrees(double celsius) => Math.Round(settings.WeatherFahrenheit ? celsius * 9 / 5 + 32 : celsius) + "°";
+            weatherTemperature.Text = Degrees(reading.Temperature);
+            weatherCondition.Text = reading.Condition;
+            weatherRange.Text = "H " + Degrees(reading.High) + "   L " + Degrees(reading.Low);
+        }
+
+        void BuildSongLine()
+        {
+            songLineLyric.Margin = new Thickness(18, 0, 0, 0);
+            songLine.Children.Add(songLineTitle);
+            songLine.Children.Add(songLineLyric);
+            songLineHost.Children.Add(songLine);
+        }
+
+        void UpdateSongLine(bool active)
+        {
+            songLine.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            if (!active) return;
+            songLineTitle.Text = track.Title + "  ·  " + track.Artist;
+            var t = LyricTime(watcher.Predict());
+            var line = lyricsKind == LyricsKind.Synced ? sourceLines.LastOrDefault(l => l.Start <= t) : null;
+            songLineLyric.Text = line == null || line.IsGap ? "" : string.Concat(line.Words.Select(w => w.Text)).Trim();
+        }
+
+        static FrameworkElement StatRow(string name, TextBlock value)
         {
             var row = new DockPanel { LastChildFill = false };
             var label = Text(15, Soft, FontWeights.SemiBold);
@@ -601,32 +720,71 @@ namespace Stagehand
             label.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(label, Dock.Left);
             row.Children.Add(label);
-            var right = new StackPanel { Orientation = Orientation.Horizontal };
-            if (dot != null) right.Children.Add(dot);
-            value.MaxWidth = StatsInner - 100;
-            right.Children.Add(value);
-            DockPanel.SetDock(right, Dock.Right);
-            row.Children.Add(right);
+            DockPanel.SetDock(value, Dock.Right);
+            row.Children.Add(value);
             return new Border { Child = row, BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Graphite.Brush(Graphite.Ink, 0x1F), Padding = new Thickness(0, 13, 0, 13) };
         }
 
+        Scene FindScene(string id) => settings.Scenes.FirstOrDefault(scene => scene.Id == id) ?? settings.Scenes[0];
+
+        Scene PickScene() => FindScene(settings.SceneOverride != "" ? settings.SceneOverride : ruleScene != "" ? ruleScene : Active ? settings.SceneMusic : settings.SceneIdle);
+
         void ApplySettings()
         {
-            if (settings.IdleBackgroundPath != loadedBackground || settings.IdleAnchor != loadedAnchor)
-            {
-                loadedBackground = settings.IdleBackgroundPath;
-                loadedAnchor = settings.IdleAnchor;
-                idle.Load(loadedBackground, loadedAnchor);
-                idle.SetPlaying(show < 0.999);
-            }
             highlight = settings.HighlightColor == "Cover" ? coverAccent : Graphite.Ink;
-            coverHost.Visibility = settings.BackgroundStyle == "Cover" ? Visibility.Visible : Visibility.Hidden;
             var font = LyricFont;
             foreach (var text in new[] { titleText, artistText, emptyTitle, emptyDetail, videoTitle, videoChannel }) text.FontFamily = font;
-            Relayout();
-            if (sourceLines.Count > 0) BuildLines(sourceLines);
+            if (shown != null) shown = FindScene(shown.Id);
+            ShowScene();
             ScreenPlacement.CursorGuardEnabled = settings.KeepMouseOff;
             ScreenPlacement.PreferredDisplay = settings.Display;
+        }
+
+        void ShowScene()
+        {
+            Relayout();
+            if (shown != null) ApplyBackground();
+            if (sourceLines.Count > 0) BuildLines(sourceLines);
+        }
+
+        void ApplyBackground()
+        {
+            var wallpaper = shown.Background == "Wallpaper" && shown.WallpaperFile != "";
+            var media = shown.Background == "Media" ? shown.MediaPath : "";
+            if (media != loadedBackground)
+            {
+                loadedBackground = media;
+                idle.Load(media);
+            }
+            idle.Frame(shown.MediaZoom, shown.MediaFocusX, shown.MediaFocusY);
+            idle.Visibility = wallpaper ? Visibility.Hidden : Visibility.Visible;
+            coverHost.Visibility = shown.Background == "Cover" ? Visibility.Visible : Visibility.Hidden;
+            UpdateBackgroundPlayback();
+            if (wallpaper) ShowThroughToDesktop();
+            var file = wallpaper ? shown.WallpaperFile : "";
+            if (file != wallpaperFile)
+            {
+                wallpaperFile = file;
+                WallpaperChanged?.Invoke();
+            }
+
+            UpdateClock();
+            clockTick.IsEnabled = shown.Uses(SceneWidgets.Clock);
+            if (shown.Uses(SceneWidgets.Weather) && !string.IsNullOrEmpty(settings.WeatherCity)) weather.Start(settings.WeatherLatitude, settings.WeatherLongitude);
+            else weather.Stop();
+            UpdateWeather();
+        }
+
+        void UpdateBackgroundPlayback() => idle.SetPlaying(shown != null && shown.Background == "Media" && !blackout);
+
+        void ShowThroughToDesktop()
+        {
+            if (transparent) return;
+            transparent = true;
+            var handle = new WindowInteropHelper(this).Handle;
+            HwndSource.FromHwnd(handle).CompositionTarget.BackgroundColor = Colors.Transparent;
+            var margins = new GlassMargins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+            DwmExtendFrameIntoClientArea(handle, ref margins);
         }
 
         FontFamily LyricFont => string.IsNullOrWhiteSpace(settings.LyricFont) ? Graphite.Sans : new FontFamily(settings.LyricFont + ", " + Graphite.Sans.Source);
@@ -646,9 +804,27 @@ namespace Stagehand
             {
                 Log.Write("poll: " + error.Message);
             }
+            if (!animating && IsVisible && NeedsFrames)
+            {
+                animating = true;
+                steady.Start();
+            }
         }
 
-        async void OnTrackChanged(TrackInfo next)
+        bool Active => track != null && (playing || (DateTime.UtcNow - lastPlayingAt).TotalSeconds < settings.IdleAfterPauseSeconds);
+
+        bool NeedsFrames => Active || shown == null || show < 0.999 || PickScene().Id != shown.Id || coverFading.Count > 0 || spectrum != null
+                            || Math.Abs(stage.Opacity - (blackout ? 0 : 1)) > 0.001 || Math.Abs(baseFill.Opacity - BaseTarget) > 0.001;
+
+        double BaseTarget => wallpaperFile != "" && !blackout ? 0 : 1;
+
+        public void SetSpotifyLyrics(SpotifyLyrics lyrics)
+        {
+            spotifyLyrics = lyrics;
+            if (track != null && lyrics.Matches(track) && LyricsProvider.Remember(track, lyrics.Lrc)) LoadLyrics(track);
+        }
+
+        void OnTrackChanged(TrackInfo next)
         {
             var sameSong = track != null && track.Key == next.Key;
             track = next;
@@ -671,7 +847,12 @@ namespace Stagehand
             }
             else if (!sameSong) videoThumb.Source = null;
             if (sameSong) return;
+            if (spotifyLyrics != null && spotifyLyrics.Matches(next)) LyricsProvider.Remember(next, spotifyLyrics.Lrc);
+            LoadLyrics(next);
+        }
 
+        async void LoadLyrics(TrackInfo next)
+        {
             var request = ++lyricsRequest;
             ShowLyrics(LyricsView.Loading, LyricsKind.None, null);
             LyricsResult result;
@@ -701,13 +882,8 @@ namespace Stagehand
             emptyTitle.Text = next == LyricsView.Instrumental ? "Instrumental" : next == LyricsView.NotFound ? "No lyrics for this song" : "Finding lyrics";
             emptyDetail.Text = next == LyricsView.NotFound ? "LRCLIB has no lyrics for “" + track?.Title + "”" : next == LyricsView.Instrumental ? "Nothing to sing along to. Enjoy the music." : "Searching LRCLIB…";
 
-            var status = next == LyricsView.Loading ? Tuple.Create("Searching", Graphite.Muted)
-                : next == LyricsView.Instrumental ? Tuple.Create("Instrumental", Graphite.Muted)
-                : next == LyricsView.NotFound ? Tuple.Create("Not found", Graphite.Dormant)
-                : kind == LyricsKind.Plain ? Tuple.Create("Unsynced", Graphite.Wip)
-                : Tuple.Create("Synced", Graphite.Live);
-            lyricsValue.Text = status.Item1;
-            lyricsDot.Fill = Graphite.Brush(status.Item2);
+            LyricsStatus.Save(track?.Key ?? "", next == LyricsView.Loading ? "Searching" : next == LyricsView.Instrumental ? "Instrumental"
+                : next == LyricsView.NotFound ? "Not found" : kind == LyricsKind.Plain ? "Unsynced" : "Synced");
         }
 
         static BitmapSource Decode(byte[] bytes, int width)
@@ -743,8 +919,8 @@ namespace Stagehand
 
         void SwapCover(BitmapSource tiny)
         {
-            var layer = new CoverLayer { Canvas = new Canvas { Width = designWidth, Height = designHeight, Opacity = 0, ClipToBounds = true } };
-            layer.Canvas.Effect = new BlurEffect { Radius = 70, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
+            var blobs = new Canvas { Width = designWidth, Height = designHeight, Effect = new BlurEffect { Radius = 70, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance } };
+            var layer = new CoverLayer { Canvas = new Canvas { Width = designWidth, Height = designHeight, Opacity = 0, ClipToBounds = true, CacheMode = new BitmapCache(0.25), Children = { blobs } } };
             var stretch = Math.Max(designWidth / BaseWidth, designHeight / BaseHeight);
             var placements = new[] { new { X = 330.0, Y = 260.0, Size = 1500.0, Speed = 4.0 }, new { X = 1500.0, Y = 200.0, Size = 1700.0, Speed = -3.0 }, new { X = 960.0, Y = 40.0, Size = 1300.0, Speed = 5.5 } };
             foreach (var p in placements)
@@ -756,7 +932,7 @@ namespace Stagehand
                 RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.Linear);
                 Canvas.SetLeft(image, p.X * designWidth / BaseWidth - size / 2);
                 Canvas.SetTop(image, p.Y * designHeight / BaseHeight - size / 2);
-                layer.Canvas.Children.Add(image);
+                blobs.Children.Add(image);
                 layer.Blobs.Add(Tuple.Create(rotate, scale, p.Speed, p.X));
             }
             coverHost.Children.Add(layer.Canvas);
@@ -891,10 +1067,15 @@ namespace Stagehand
                         container.Children.Add(new TextBlock { Text = romanized, FontFamily = LyricFont, FontSize = 25 * LyricScale, Foreground = Graphite.Brush(Graphite.Ink, 0xB4), TextWrapping = TextWrapping.Wrap, Width = lyricsWidth - 20, TextAlignment = alignment == HorizontalAlignment.Center ? TextAlignment.Center : alignment == HorizontalAlignment.Right ? TextAlignment.Right : TextAlignment.Left, Margin = new Thickness(2, 2, alignment == HorizontalAlignment.Right ? 20 : 0, 0) });
                     lineView.Element = container;
                 }
-                lineView.Element.Effect = lineView.Blur;
-                lineView.Element.RenderTransformOrigin = new Point(alignment == HorizontalAlignment.Center ? 0.5 : alignment == HorizontalAlignment.Right ? 1 : 0, 0.5);
-                lineView.Element.RenderTransform = lineView.Scale;
-                lyricsStack.Children.Add(lineView.Element);
+                if (lineView.Bubble != null) lineView.Element.RenderTransform = null;
+                lineView.Host = new Border
+                {
+                    Child = lineView.Element,
+                    CacheMode = lineCache,
+                    RenderTransformOrigin = new Point(alignment == HorizontalAlignment.Center ? 0.5 : alignment == HorizontalAlignment.Right ? 1 : 0, 0.5),
+                    RenderTransform = lineView.Scale
+                };
+                lyricsStack.Children.Add(lineView.Host);
                 lines.Add(lineView);
             }
             layoutDirty = true;
@@ -905,15 +1086,13 @@ namespace Stagehand
         {
             lyricsStack.UpdateLayout();
             emptyState.UpdateLayout();
-            Canvas.SetTop(emptyState, (designHeight - emptyState.ActualHeight) / 2);
-            statsPanel.UpdateLayout();
-            Canvas.SetTop(statsPanel, (designHeight - statsPanel.RenderSize.Height * ((ScaleTransform)statsPanel.LayoutTransform).ScaleY) / 2);
+            Canvas.SetTop(emptyState, (lyricsHeight - emptyState.ActualHeight) / 2);
             videoDetails.UpdateLayout();
             Canvas.SetTop(videoDetails, (designHeight - videoDetails.ActualHeight) / 2);
             foreach (var line in lines)
             {
-                line.Top = line.Element.TranslatePoint(new Point(0, 0), lyricsStack).Y;
-                line.Height = line.Element.ActualHeight;
+                line.Top = line.Host.TranslatePoint(new Point(0, 0), lyricsStack).Y;
+                line.Height = line.Host.ActualHeight;
             }
             layoutDirty = false;
         }
@@ -924,53 +1103,74 @@ namespace Stagehand
         void OnFrame(object sender, EventArgs e)
         {
             var now = clock.Elapsed.TotalSeconds;
+            if (now - lastFrame < 0.0135) return;
             var dt = Math.Min(0.1, now - lastFrame);
             lastFrame = now;
+            moving = snapLines;
             if (layoutDirty) MeasureLines();
+            if (IsVisible && NeedsFrames) Animate(now, dt);
+            else
+            {
+                animating = false;
+                steady.Stop();
+            }
+            if (smooth == (animating && moving)) return;
+            smooth = !smooth;
+            if (smooth) CompositionTarget.Rendering += OnFrame; else CompositionTarget.Rendering -= OnFrame;
+        }
 
-            var active = track != null && (playing || (DateTime.UtcNow - lastPlayingAt).TotalSeconds < settings.IdleAfterPauseSeconds);
-            var target = active ? 1.0 : 0.0;
+        void Animate(double now, double dt)
+        {
+            var active = Active;
+            var swap = shown == null || PickScene().Id != shown.Id;
+            var target = swap ? 0.0 : 1.0;
             if (target != showTo)
             {
                 showFrom = show;
                 showTo = target;
                 showStart = now;
-                showDuration = target > 0 ? 0.75 : 0.6;
+                showDuration = target > 0 ? 0.75 : 0.35;
             }
-            show = showFrom + (showTo - showFrom) * Graphite.Settle((now - showStart) / showDuration);
-            gameMix = Approach(gameMix, game ? 1 : 0, dt, 5);
-            hud.Opacity = gameMix;
-            hud.Visibility = gameMix < 0.001 ? Visibility.Hidden : Visibility.Visible;
-            if (gameMix > 0.001) UpdateHud(active);
-            content.Opacity = show * (1 - gameMix);
-            coverHost.Opacity = show * (1 - gameMix);
+            show = now - showStart >= showDuration ? showTo : showFrom + (showTo - showFrom) * Graphite.Settle((now - showStart) / showDuration);
+            moving |= show != showTo;
+            if (swap && show <= 0.001)
+            {
+                shown = PickScene();
+                ShowScene();
+            }
+            sceneLayer.Opacity = show;
             contentScale.ScaleX = contentScale.ScaleY = 0.97 + 0.03 * show;
             var transitioning = show > 0.001 && show < 0.999;
             contentBlur.Radius = 16 * (1 - show);
             content.Effect = transitioning ? contentBlur : null;
-            idle.SetPlaying((show < 0.999 || settings.BackgroundStyle == "Idle") && !blackout && gameMix < 0.999);
-            var root = (UIElement)Content;
-            root.Opacity = Approach(root.Opacity, blackout ? 0 : 1, dt, 4);
+            stage.Opacity = Glide(stage.Opacity, blackout ? 0 : 1, dt, 4);
+            baseFill.Opacity = Glide(baseFill.Opacity, BaseTarget, dt, 8);
 
             AnimateCover(now, dt);
-            var videoTarget = track != null && track.IsVideo && (view == LyricsView.Loading || view == LyricsView.NotFound) ? 1.0 : 0.0;
-            if (track != null) videoMix = show <= 0.001 ? videoTarget : Approach(videoMix, videoTarget, dt, 5);
-            musicLayer.Opacity = 1 - videoMix;
+            var videoTarget = shown.Uses(SceneWidgets.Lyrics) && track != null && track.IsVideo && (view == LyricsView.Loading || view == LyricsView.NotFound) ? 1.0 : 0.0;
+            if (track != null) videoMix = show <= 0.001 ? videoTarget : Glide(videoMix, videoTarget, dt, 5);
+            widgetLayer.Opacity = 1 - videoMix;
             videoLayer.Opacity = videoMix;
-            musicLayer.Visibility = videoMix > 0.999 ? Visibility.Hidden : Visibility.Visible;
+            widgetLayer.Visibility = videoMix > 0.999 ? Visibility.Hidden : Visibility.Visible;
             videoLayer.Visibility = videoMix < 0.001 ? Visibility.Hidden : Visibility.Visible;
 
+            if (shown.Uses(SceneWidgets.SongLine) && now >= songLineRefreshAt)
+            {
+                songLineRefreshAt = now + 0.25;
+                UpdateSongLine(active);
+            }
             AnimateSpectrum(dt);
             if (show <= 0.001) return;
 
-            lyricsFade = Approach(lyricsFade, 1, dt, 5);
+            var position = watcher.Predict();
+            AnimateControls(dt);
+            UpdateStats(position);
+            if (RectOf(SceneWidgets.Lyrics) == null) return;
+
+            lyricsFade = Glide(lyricsFade, 1, dt, 5);
             lyricsStack.Opacity = lyricsFade;
             emptyState.Opacity = lyricsFade;
             if (view != LyricsView.Lines) emptyBubble.Animate(view == LyricsView.Instrumental ? (now % 4.5) / 4.5 * 0.9 : 0.3 + 0.2 * Math.Sin(now * 2), now);
-
-            var position = watcher.Predict();
-            UpdateStats(position);
-            AnimateControls(dt);
             if (lines.Count == 0) return;
 
             if (paintedHighlight != highlight)
@@ -993,51 +1193,51 @@ namespace Stagehand
                 var distance = current < 0 ? i + 1 : Math.Abs(i - current);
                 var isCurrent = i == current;
                 var visible = distance <= 5;
-                lineView.Element.Visibility = visible ? Visibility.Visible : Visibility.Hidden;
+                lineView.Host.Visibility = visible ? Visibility.Visible : Visibility.Hidden;
+                var cache = visible && !isCurrent ? lineCache : null;
+                if (lineView.Host.CacheMode != cache) lineView.Host.CacheMode = cache;
                 if (!visible) continue;
                 var opacity = unsynced ? (distance <= 2 ? 0.82 : 0.45) : TargetOpacity(distance);
                 var blur = unsynced ? 0 : TargetBlur(distance);
-                lineView.Opacity = snapLines ? opacity : Approach(lineView.Opacity, opacity, dt, 7);
-                lineView.BlurRadius = snapLines ? blur : Approach(lineView.BlurRadius, blur, dt, 7);
-                lineView.Element.Opacity = lineView.Opacity;
+                lineView.Opacity = snapLines ? opacity : Glide(lineView.Opacity, opacity, dt, 7);
+                lineView.BlurRadius = snapLines ? blur : Glide(lineView.BlurRadius, blur, dt, 7, 0.03);
+                lineView.Host.Opacity = lineView.Opacity;
                 lineView.Blur.Radius = lineView.BlurRadius;
+                var effect = lineView.BlurRadius > 0.05 ? lineView.Blur : null;
+                if (lineView.Element.Effect != effect) lineView.Element.Effect = effect;
                 var emphasis = unsynced || isCurrent ? 1 : 0.96;
-                lineView.Scale.ScaleX = lineView.Scale.ScaleY = snapLines ? emphasis : Approach(lineView.Scale.ScaleX, emphasis, dt, 8);
-                if (lineView.Bubble != null) lineView.Bubble.Animate(isCurrent ? Clamp((t - lineView.Line.Start) / Math.Max(0.1, lineView.Line.End - lineView.Line.Start)) : 0, now);
+                lineView.Scale.ScaleX = lineView.Scale.ScaleY = snapLines ? emphasis : Glide(lineView.Scale.ScaleX, emphasis, dt, 8, 0.0005);
+                if (lineView.Bubble != null) lineView.Bubble.Animate(isCurrent ? Clamp((t - lineView.Line.Start) / Math.Max(0.1, lineView.Line.End - lineView.Line.Start)) : 0, isCurrent ? now : 0);
                 else if (unsynced) AnimateWords(lineView, t, false, true, true);
                 else AnimateWords(lineView, t, isCurrent, i < current, !lineView.Line.WordTimed && settings.Highlight == "Lines");
             }
 
             var focus = lines[Math.Max(0, current)];
-            var scrollTarget = designHeight * 0.46 - (focus.Top + focus.Height / 2);
-            scroll.Y = snapLines ? scrollTarget : Approach(scroll.Y, scrollTarget, dt, 6.5);
+            var scrollTarget = lyricsHeight * 0.46 - (focus.Top + focus.Height / 2);
+            scroll.Y = snapLines ? scrollTarget : Glide(scroll.Y, scrollTarget, dt, 6.5, 0.25);
             snapLines = false;
         }
 
         void AnimateSpectrum(double dt)
         {
-            if (!settings.MusicVisualizer || show <= 0.001 || blackout || game)
+            if (shown.Visualizer == "Off" || !Active || show <= 0.001 || blackout)
             {
                 if (spectrum == null) return;
                 spectrum.Stop();
                 spectrum = null;
-                spectrumLayer.Visibility = Visibility.Hidden;
+                visualizer.Clear();
+                visualizer.Visibility = Visibility.Hidden;
                 return;
             }
             if (spectrum == null)
             {
-                spectrum = new AudioSpectrum(SpectrumBands);
-                spectrumLayer.Visibility = Visibility.Visible;
+                spectrum = new AudioSpectrum(Visualizer.Bands);
+                visualizer.Visibility = Visibility.Visible;
             }
-            spectrumBase.Color = Color.FromArgb(0x48, coverAccent.R, coverAccent.G, coverAccent.B);
-            spectrumTip.Color = Color.FromArgb(0x08, coverAccent.R, coverAccent.G, coverAccent.B);
-            var levels = spectrum.Levels(dt);
-            for (var i = 0; i < SpectrumBands; i++)
-            {
-                var height = 4 + levels[i] * designHeight * 0.4;
-                spectrumBars[i].Height = height;
-                Canvas.SetTop(spectrumBars[i], designHeight - height);
-            }
+            spectrumElapsed += dt;
+            if (spectrumElapsed < 0.029) return;
+            visualizer.Draw(spectrum.Levels(spectrumElapsed), shown.Visualizer, coverAccent, designWidth, designHeight, spectrumElapsed);
+            spectrumElapsed = 0;
         }
 
         void UpdateStats(double position)
@@ -1048,20 +1248,21 @@ namespace Stagehand
             if (elapsed != lastElapsedSecond)
             {
                 lastElapsedSecond = elapsed;
-                elapsedText.Text = videoElapsed.Text = Clock(elapsed);
-                remainingText.Text = videoRemaining.Text = duration > 0 ? "-" + Clock((int)Math.Max(0, duration - elapsed)) : "";
+                elapsedText.Text = videoElapsed.Text = Graphite.Clock(elapsed);
+                remainingText.Text = videoRemaining.Text = duration > 0 ? "-" + Graphite.Clock(Math.Max(0, duration - elapsed)) : "";
             }
             var fraction = duration > 0 ? Clamp(position / duration) : 0;
-            progressFill.Width = StatsInner * fraction;
-            videoProgress.Width = videoDetails.Width * fraction;
-            seekFill.Width = SeekWidth * (scrubbing ?? fraction);
+            progressFill.Width = Math.Round(detailsInner * fraction);
+            videoProgress.Width = Math.Round(videoDetails.Width * fraction);
+            if (controlsMix < 0.01) return;
+            seekFill.Width = Math.Round(SeekWidth * (scrubbing ?? fraction));
             controlsElapsed.Text = elapsedText.Text;
             controlsRemaining.Text = remainingText.Text;
         }
 
         void AnimateControls(double dt)
         {
-            var wanted = (IsMouseOver || ForceControls) && track != null;
+            var wanted = IsMouseOver && track != null;
             if (wanted && (DateTime.UtcNow - volumeReadAt).TotalSeconds > 2 && Mouse.Captured == null)
             {
                 volumeReadAt = DateTime.UtcNow;
@@ -1069,17 +1270,13 @@ namespace Stagehand
                 volumeGroup.Visibility = volume.HasValue ? Visibility.Visible : Visibility.Collapsed;
                 volumeFill.Width = VolumeWidth * (volume ?? 0);
             }
-            controlsMix = Approach(controlsMix, wanted ? 1 : 0, dt, 9);
+            controlsMix = Glide(controlsMix, wanted ? 1 : 0, dt, 9);
             controls.Opacity = controlsMix;
             controls.Visibility = controlsMix < 0.01 ? Visibility.Hidden : Visibility.Visible;
             controls.IsHitTestVisible = controlsMix > 0.5;
             var shape = watcher.IsPlaying ? PauseShape : PlayShape;
             if (playGlyph.Data != shape) playGlyph.Data = shape;
         }
-
-        static string Clock(int seconds) => seconds >= 3600
-            ? (seconds / 3600) + ":" + (seconds / 60 % 60).ToString("00") + ":" + (seconds % 60).ToString("00")
-            : (seconds / 60) + ":" + (seconds % 60).ToString("00");
 
         void AnimateWords(LineView lineView, double t, bool isCurrent, bool isPast, bool wholeLine)
         {
@@ -1093,11 +1290,11 @@ namespace Stagehand
                 w.Block.Opacity = wholeLine && isCurrent ? 0.55 + 0.45 * progress : 1;
                 var swell = isCurrent ? (wholeLine ? 0.4 * progress : Math.Sin(Math.PI * progress)) : 0;
                 w.Lift.Y = wholeLine ? 0 : -4 * swell;
-                if (isCurrent && progress > 0)
+                if (isCurrent && progress > 0 && (wholeLine || progress < 1))
                 {
                     var glow = w.Block.Effect as DropShadowEffect;
                     if (glow == null) w.Block.Effect = glow = new DropShadowEffect { ShadowDepth = 0, Color = Graphite.Ink, BlurRadius = 22, RenderingBias = RenderingBias.Performance };
-                    glow.Opacity = 0.16 + 0.6 * swell;
+                    glow.Opacity = wholeLine ? 0.16 + 0.6 * swell : 0.76 * swell;
                 }
                 else if (w.Block.Effect != null) w.Block.Effect = null;
             }
@@ -1107,8 +1304,8 @@ namespace Stagehand
         {
             if (cover != null)
             {
-                cover.Canvas.Opacity = Approach(cover.Canvas.Opacity, 1, dt, 1.6);
-                if (show > 0.001)
+                cover.Canvas.Opacity = Glide(cover.Canvas.Opacity, 1, dt, 1.6);
+                if (show > 0.001 && coverHost.Visibility == Visibility.Visible)
                 {
                     foreach (var blob in cover.Blobs)
                     {
@@ -1120,7 +1317,7 @@ namespace Stagehand
             for (int i = coverFading.Count - 1; i >= 0; i--)
             {
                 var old = coverFading[i];
-                old.Canvas.Opacity = Approach(old.Canvas.Opacity, 0, dt, 1.6);
+                old.Canvas.Opacity = Glide(old.Canvas.Opacity, 0, dt, 1.6);
                 if (old.Canvas.Opacity < 0.01)
                 {
                     coverHost.Children.Remove(old.Canvas);
@@ -1129,7 +1326,13 @@ namespace Stagehand
             }
         }
 
-        static double Approach(double value, double target, double dt, double rate) => value + (target - value) * (1 - Math.Exp(-dt * rate));
+        double Glide(double value, double target, double dt, double rate, double tolerance = 0.002)
+        {
+            var next = value + (target - value) * (1 - Math.Exp(-dt * rate));
+            if (Math.Abs(target - next) < tolerance) return target;
+            moving = true;
+            return next;
+        }
 
         static double Clamp(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
     }

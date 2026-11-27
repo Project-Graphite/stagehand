@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using System.Windows.Media;
+
+namespace Stagehand
+{
+    sealed class EffectInfo
+    {
+        public int Id;
+        public string Name = "";
+        public string[] Colors = new string[0];
+        public bool Speed;
+        public bool Direction;
+        public int DefaultSpeed;
+    }
+
+    static class LightingEffects
+    {
+        static EffectInfo Effect(int id, string name, bool speed, bool direction, params string[] colors) =>
+            new EffectInfo { Id = id, Name = name, Speed = speed, Direction = direction, DefaultSpeed = id == 5 || id == 8 ? 3 : 4, Colors = colors };
+
+        public static readonly EffectInfo[] All =
+        {
+            Effect(1, "Rainbow", true, true),
+            Effect(2, "Rainbow morph", true, false),
+            Effect(3, "Static colour", false, false, "#00D7FF"),
+            Effect(4, "Breathing", true, false, "#AA00FF"),
+            Effect(6, "Meteor", true, true, "#00D7FF"),
+            Effect(5, "Runway", true, false, "#FF0000", "#00FFAA"),
+            Effect(8, "Twinkle", true, false),
+            Effect(9, "Colour cycle", true, true, "#0000FF", "#FF0000", "#FFFF00"),
+            Effect(10, "Cover cycle", true, true, "#0000FF", "#FF0000"),
+            Effect(11, "Wave", true, true, "#8600FF"),
+            Effect(12, "Meteor shower", true, true, "#FF0080", "#0000E3", "#F9F900", "#00EC00"),
+            Effect(16, "Disco", true, true, "#FF0000", "#008000", "#0000FF", "#FFFF00"),
+            Effect(21, "Blow up", true, true, "#FF0000", "#008000"),
+            Effect(27, "Heartbeat", true, true, "#7B0037", "#FF7DFF"),
+            Effect(22, "Warning", true, true, "#FFFF00", "#00FFFF"),
+            Effect(29, "Sea flow", true, true, "#000D9B", "#FFFFFF"),
+            Effect(30, "Ripple", true, true, "#800036", "#00FFFF"),
+            Effect(26, "Echo", true, true, "#000000", "#00FFFF")
+        };
+
+        public static EffectInfo Find(int id) => All.FirstOrDefault(effect => effect.Id == id) ?? throw new InvalidOperationException("Unknown lighting effect " + id + ".");
+    }
+
+    sealed class EffectSetting
+    {
+        public int Effect = 1;
+        public List<string> Colors = new List<string>();
+        public int Speed = 4;
+        public int Brightness = 5;
+        public int Direction = 0;
+    }
+
+    sealed class DeviceLighting
+    {
+        public string Id = "";
+        public bool Included = true;
+        public bool Reverse = false;
+        public int Warmth = 0;
+        public EffectSetting Effect = new EffectSetting();
+    }
+
+    sealed class LightingProfile
+    {
+        public string Id = "";
+        public string Name = "";
+        public bool Together = true;
+        public EffectSetting All = new EffectSetting();
+        public List<DeviceLighting> Devices = new List<DeviceLighting>();
+    }
+
+    static class LightingPayload
+    {
+        static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+        static readonly int[] BrightnessTypes = { 0, 64, 128, 192, 255 };
+
+        public static Dictionary<string, object> ColourJson(Color colour) => new Dictionary<string, object>
+        {
+            { "A", 255 }, { "R", colour.R }, { "G", colour.G }, { "B", colour.B }, { "ScA", 1 }, { "ScR", colour.ScR }, { "ScG", colour.ScG }, { "ScB", colour.ScB }
+        };
+
+        public static void Validate(LightingProfile profile)
+        {
+            if (string.IsNullOrWhiteSpace(profile.Name)) throw new InvalidOperationException("A profile needs a name.");
+            if (profile.Devices.Select(device => device.Id).Distinct().Count() != profile.Devices.Count || profile.Devices.Any(device => device.Id.Length == 0)) throw new InvalidOperationException("Every device in a profile needs its own id.");
+            Validate(profile.All);
+            foreach (var device in profile.Devices)
+            {
+                Validate(device.Effect);
+                if (device.Warmth < -100 || device.Warmth > 100) throw new InvalidOperationException("Colour correction goes from -100 to 100.");
+            }
+        }
+
+        static void Validate(EffectSetting setting)
+        {
+            var info = LightingEffects.Find(setting.Effect);
+            if (setting.Colors.Count != info.Colors.Length) throw new InvalidOperationException(info.Name + " takes " + info.Colors.Length + " colours.");
+            if (setting.Colors.Any(colour => !Regex.IsMatch(colour, "^#[0-9A-Fa-f]{6}$"))) throw new InvalidOperationException("Colours are written like #RRGGBB.");
+            if (setting.Speed < 1 || setting.Speed > 5 || setting.Brightness < 1 || setting.Brightness > 5) throw new InvalidOperationException("Speed and brightness have 5 steps.");
+            if (setting.Direction != 0 && setting.Direction != 1) throw new InvalidOperationException("Direction is 0 or 1.");
+        }
+
+        public static string Call(List<DeviceLighting> devices, EffectSetting setting, Func<DeviceLighting, bool> selected)
+        {
+            Validate(setting);
+            var info = LightingEffects.Find(setting.Effect);
+            var body = new Dictionary<string, object>
+            {
+                { "MacList", devices.Select(device => device.Id).ToList() },
+                { "LightEffectSet", new Dictionary<string, object>
+                    {
+                        { "UIEffect", setting.Effect },
+                        { "UserColors", setting.Colors.Select(colour => ColourJson((Color)ColorConverter.ConvertFromString(colour))).ToList() },
+                        { "SpeedType", 8 - (info.Speed ? setting.Speed : 3) },
+                        { "BrightnessType", BrightnessTypes[setting.Brightness - 1] },
+                        { "iDir", info.Direction ? setting.Direction : 0 }
+                    }
+                },
+                { "DirectionList", devices.Select(device => device.Reverse ? 1 : 0).ToList() },
+                { "ColorTempList", devices.Select(device => device.Warmth).ToList() },
+                { "SelectedList", devices.Select(selected).ToList() }
+            };
+            foreach (var list in new[] { "DirectionList", "ColorTempList", "SelectedList" })
+                if (((System.Collections.ICollection)body[list]).Count != devices.Count) throw new InvalidOperationException("The lighting lists must all be as long as the device list.");
+            return Json.Serialize(body);
+        }
+
+        public static List<string> Calls(LightingProfile profile, List<DeviceLighting> devices)
+        {
+            var included = devices.Where(device => device.Included).ToList();
+            if (included.Count == 0) return new List<string>();
+            if (profile.Together) return new List<string> { Call(devices, profile.All, device => device.Included) };
+            return included.GroupBy(device => Json.Serialize(device.Effect))
+                .Select(group => Call(devices, group.First().Effect, device => group.Contains(device)))
+                .ToList();
+        }
+
+        public static string Baseline(LightingProfile profile)
+        {
+            var first = profile.Devices.FirstOrDefault(device => device.Included) ?? profile.Devices[0];
+            return Call(profile.Devices, profile.Together ? profile.All : first.Effect, device => device.Included);
+        }
+    }
+}

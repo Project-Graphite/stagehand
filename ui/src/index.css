@@ -1,0 +1,178 @@
+@import 'tailwindcss';
+@import '@project-graphite/ui/theme.css';
+@source '../node_modules/@project-graphite/ui/dist';
+
+@layer base {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:is(button, [role='button'], .MuiButton-root, .MuiToggleButton-root) {
+  text-transform: none;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+.live-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: #050506;
+}
+
+.framer {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: radial-gradient(60% 160% at 72% 35%, #1c1c21, var(--color-paper));
+  cursor: grab;
+  touch-action: none;
+}
+
+.framer:active {
+  cursor: grabbing;
+}
+
+.framer > img,
+.framer > video {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+.swatch {
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 999px;
+  border: 3px solid var(--color-surface);
+  outline: none;
+  transition: transform var(--duration-fast, 120ms) ease;
+}
+
+.swatch[aria-pressed='true'] {
+  border-color: var(--color-ink);
+}
+
+.swatch:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+
+.colour-input {
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  border: 3px solid var(--color-surface);
+  border-radius: 999px;
+  outline: 1px solid var(--color-line);
+  background: none;
+  cursor: pointer;
+}
+
+.colour-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.colour-input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 999px;
+}
+
+.colour-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+
+.wallpaper-card {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wallpaper-card[aria-pressed='true'],
+.layout-card[aria-pressed='true'] {
+  border-color: var(--color-ink);
+}
+
+.wallpaper-card:focus-visible,
+.layout-card:focus-visible {
+  outline: 2px solid var(--color-ink);
+}
+
+.wallpaper-card > img,
+.wallpaper-blank {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.5rem;
+  object-fit: cover;
+  background: var(--color-surface);
+}
+
+.wallpaper-chosen {
+  width: 12rem;
+  flex: none;
+}
+
+.wallpaper-chosen > .wallpaper-blank {
+  border: 1px dashed var(--color-line);
+}
+
+.wallpaper-chosen > img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.5rem;
+  object-fit: cover;
+}
+
+.layout-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.layout-preview {
+  display: grid;
+  gap: 4px;
+  aspect-ratio: 1920 / 464;
+  padding: 6px;
+  border-radius: 0.375rem;
+  background: #050506;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.layout-row {
+  display: flex;
+  gap: 4px;
+  min-height: 0;
+}
+
+.layout-slot {
+  border-radius: 3px;
+  background: var(--color-line);
+}
+
+.layout-line {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-muted);
+}

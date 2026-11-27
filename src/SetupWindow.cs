@@ -36,16 +36,16 @@ namespace Stagehand
 
     <Border Style='{StaticResource Panel}' Margin='0,20,0,14'>
       <StackPanel>
-        <TextBlock Style='{StaticResource Hint}' Margin='0,0,0,16' Text='Runs the case from backstage: synced lyrics or a now-watching card on the Lian Li 9.2-inch screen, and switches for every RGB light and screen in the case.'/>
+        <TextBlock Style='{StaticResource Hint}' Margin='0,0,0,16' Text='Synced lyrics, or a now-watching card for videos, for whatever Windows is playing, on a second screen. With Lian Li L-Connect 3 running it also switches the case lights and screens.'/>
         <TextBlock Text='Location' Style='{StaticResource Label}'/>
         <TextBlock x:Name='Location' FontFamily='Cascadia Mono, Consolas' FontSize='12' Foreground='#8B8B95' TextWrapping='Wrap' Margin='0,4,0,16'/>
-        <DockPanel Margin='0,0,0,14'>
+        <DockPanel Style='{StaticResource Row}'>
           <TextBlock Text='Start with Windows' Style='{StaticResource Label}'/>
-          <ToggleButton x:Name='StartupToggle' Style='{StaticResource Switch}' HorizontalAlignment='Right'/>
+          <ToggleButton x:Name='StartupToggle' Style='{StaticResource Switch}'/>
         </DockPanel>
-        <DockPanel>
+        <DockPanel Style='{StaticResource Row}'>
           <TextBlock Text='Open Stagehand when done' Style='{StaticResource Label}'/>
-          <ToggleButton x:Name='OpenToggle' Style='{StaticResource Switch}' HorizontalAlignment='Right' IsChecked='True'/>
+          <ToggleButton x:Name='OpenToggle' Style='{StaticResource Switch}' IsChecked='True'/>
         </DockPanel>
       </StackPanel>
     </Border>

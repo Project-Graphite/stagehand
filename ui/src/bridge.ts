@@ -1,0 +1,364 @@
+export type SceneBackground = 'Cover' | 'Media' | 'Wallpaper' | 'Plain';
+export type VisualizerStyle = 'Off' | 'Bars' | 'Mirror' | 'Wave' | 'Ribbon';
+
+export interface Scene {
+  Id: string;
+  Name: string;
+  Background: SceneBackground;
+  MediaPath: string;
+  MediaZoom: number;
+  MediaFocusX: number;
+  MediaFocusY: number;
+  WallpaperFile: string;
+  Layout: string;
+  Widgets: string[];
+  Visualizer: VisualizerStyle;
+  Dim: number;
+}
+
+export interface Settings {
+  Scenes: Scene[];
+  SceneMusic: string;
+  SceneIdle: string;
+  SceneOverride: string;
+  WeatherCity: string;
+  WeatherLatitude: number;
+  WeatherLongitude: number;
+  WeatherFahrenheit: boolean;
+  LyricOffsetSeconds: number;
+  KeepMouseOff: boolean;
+  IdleAfterPauseSeconds: number;
+  RomanizeMode: 'Off' | 'Below' | 'Only';
+  Highlight: 'Lines' | 'Words';
+  Display: string;
+  LyricFont: string;
+  LyricSize: 'S' | 'M' | 'L' | 'XL';
+  LyricAlign: 'Left' | 'Center';
+  HighlightColor: 'White' | 'Cover';
+  LightsExcluded: string;
+  ScreensExcluded: string;
+  ShowTrayIcon: boolean;
+  SleepLights: boolean;
+  SleepScreens: boolean;
+  HotkeyLights: string;
+  HotkeyScreens: string;
+  MicGainDb: number | null;
+  MusicSync: boolean;
+  MusicSyncMode: 'Spectrum' | 'Pulse' | 'Wave' | 'Meter';
+  MusicSyncFans: boolean;
+}
+
+export interface DisplayInfo {
+  id: string;
+  label: string;
+}
+
+export interface SlotInfo {
+  label: string;
+  default: string;
+  weight: number;
+  fixed: number;
+  line: boolean;
+}
+
+export interface LayoutInfo {
+  id: string;
+  name: string;
+  slots: SlotInfo[];
+}
+
+export interface WidgetInfo {
+  id: string;
+  label: string;
+}
+
+export interface WallpaperItem {
+  file: string;
+  title: string;
+  type: string;
+  preview: string | null;
+}
+
+export interface WallpaperList {
+  available: boolean;
+  items: WallpaperItem[];
+}
+
+export interface CityResult {
+  label: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface AppInfo {
+  version: string;
+  startWithWindows: boolean;
+  displays: DisplayInfo[];
+  fonts: string[];
+  layouts: LayoutInfo[];
+  widgets: WidgetInfo[];
+  lyricsScreen: { name: string; width: number; height: number } | null;
+  gpuName: string | null;
+  hotGpuTemperature: number;
+  micGainDb: number | null;
+  hasMic: boolean;
+}
+
+export interface QueuedTrack {
+  title: string;
+  artist: string;
+  cover: string;
+}
+
+export interface SpotifyRemote {
+  liked: boolean;
+  queue: QueuedTrack[];
+}
+
+export interface NowPlaying {
+  title: string;
+  artist: string;
+  album: string;
+  durationSeconds: number;
+  positionSeconds: number;
+  playing: boolean;
+  shuffle: boolean | null;
+  repeat: 'None' | 'Track' | 'List' | null;
+  volume: number | null;
+  spotify: SpotifyRemote | null;
+  artwork: string | null;
+  lyrics: string;
+  nudgeSeconds: number;
+}
+
+export interface PcReading {
+  CpuName: string | null;
+  CpuLoad: number | null;
+  CpuClockGhz: number | null;
+  GpuName: string | null;
+  GpuTemperature: number | null;
+  GpuLoad: number | null;
+  GpuPowerWatts: number | null;
+  GpuFanPercent: number | null;
+  VramUsedGb: number | null;
+  VramTotalGb: number | null;
+  RamUsedGb: number;
+  RamTotalGb: number;
+}
+
+export interface CaseDevice {
+  id: string;
+  name: string;
+}
+
+export interface CaseState {
+  available: boolean;
+  lightsOff: boolean;
+  screensOff: boolean;
+  lightDevices: CaseDevice[];
+  screenDevices: CaseDevice[];
+}
+
+export interface EffectInfo {
+  Id: number;
+  Name: string;
+  Colors: string[];
+  Speed: boolean;
+  Direction: boolean;
+  DefaultSpeed: number;
+}
+
+export interface EffectSetting {
+  Effect: number;
+  Colors: string[];
+  Speed: number;
+  Brightness: number;
+  Direction: number;
+}
+
+export interface DeviceLighting {
+  Id: string;
+  Included: boolean;
+  Reverse: boolean;
+  Warmth: number;
+  Effect: EffectSetting;
+}
+
+export interface LightingProfile {
+  Id: string;
+  Name: string;
+  Together: boolean;
+  All: EffectSetting;
+  Devices: DeviceLighting[];
+}
+
+export interface LightingTheme {
+  Id: string;
+  Name: string;
+  Profile: string;
+  Screen: 'Stagehand' | 'L-Connect';
+  Template: string;
+}
+
+export interface LightingLibrary {
+  profiles: LightingProfile[];
+  themes: LightingTheme[];
+  activeProfile: string;
+  activeTheme: string;
+}
+
+export interface ScreenInfo {
+  mode: 'Stagehand' | 'L-Connect';
+  templates: { id: string; landscape: boolean }[] | null;
+  current: string | null;
+}
+
+export interface LightingState extends LightingLibrary {
+  available: boolean;
+  effects: EffectInfo[];
+  devices: CaseDevice[];
+  screen: ScreenInfo | null;
+}
+
+export interface SleepState {
+  until: string | null;
+}
+
+export type TriggerType = 'time' | 'game' | 'appRunning' | 'appFocused' | 'musicPlaying' | 'musicStopped' | 'idle' | 'gpuHot' | 'locked';
+export type ActionType = 'scene' | 'profile' | 'theme' | 'lightsOff' | 'screensOff' | 'colour' | 'pulseRed' | 'volume';
+
+export interface RuleTrigger {
+  Type: TriggerType;
+  Start: string;
+  End: string;
+  App: string;
+  Number: number;
+}
+
+export interface RuleAction {
+  Type: ActionType;
+  Value: string;
+}
+
+export interface AutomationRule {
+  Id: string;
+  Name: string;
+  Enabled: boolean;
+  Match: 'All' | 'Any';
+  Triggers: RuleTrigger[];
+  Actions: RuleAction[];
+}
+
+export interface AutomationState {
+  Active: string[];
+  Covered: string[];
+}
+
+export interface HostEvents {
+  nowPlaying: NowPlaying | null;
+  pc: PcReading;
+  case: CaseState;
+  lighting: LightingLibrary;
+  sleep: SleepState;
+  automations: AutomationState;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  clipTop: number;
+  clipBottom: number;
+}
+
+export interface HostMethods {
+  'state.get': [void, { settings: Settings; app: AppInfo }];
+  'settings.set': [Partial<Settings>, Settings];
+  'startup.set': [{ enabled: boolean }, boolean];
+  'case.get': [void, CaseState];
+  'case.setLights': [{ on: boolean }, CaseState];
+  'case.setScreens': [{ on: boolean }, CaseState];
+  'lighting.get': [void, LightingState];
+  'lighting.profile.create': [{ name: string; copyFrom: string }, LightingLibrary];
+  'lighting.profile.save': [{ profile: LightingProfile }, LightingLibrary];
+  'lighting.profile.apply': [{ id: string }, LightingLibrary];
+  'lighting.profile.delete': [{ id: string }, LightingLibrary];
+  'lighting.theme.save': [{ theme: LightingTheme }, LightingLibrary];
+  'lighting.theme.apply': [{ id: string }, LightingLibrary];
+  'lighting.theme.delete': [{ id: string }, LightingLibrary];
+  'sleep.start': [{ minutes: number }, SleepState];
+  'sleep.cancel': [void, SleepState];
+  'sync.nudge': [{ step: number }, number];
+  'media.control': [{ action: 'playPause' | 'next' | 'previous' | 'shuffle' | 'repeat' }, void];
+  'media.seek': [{ seconds: number }, void];
+  'media.volume': [{ level: number }, void];
+  'spotify.like': [{ liked: boolean }, void];
+  'background.choose': [void, string | null];
+  'scene.apply': [{ id: string }, Settings];
+  'rules.get': [void, AutomationRule[]];
+  'rules.save': [{ rule: AutomationRule }, AutomationRule[]];
+  'rules.delete': [{ id: string }, AutomationRule[]];
+  'rules.reorder': [{ ids: string[] }, AutomationRule[]];
+  'apps.running': [void, string[]];
+  'wallpaper.list': [void, WallpaperList];
+  'weather.search': [{ query: string }, CityResult[]];
+  'hotkey.set': [{ name: 'Lights' | 'Screens'; keyCode: number; ctrl: boolean; alt: boolean; shift: boolean; win: boolean }, Settings];
+  'hotkey.clear': [{ name: 'Lights' | 'Screens' }, Settings];
+  'preview.place': [Rect | null, void];
+  'app.stop': [void, void];
+  'app.open': [{ url: string }, void];
+}
+
+type Method = keyof HostMethods;
+type Listener<K extends keyof HostEvents> = (data: HostEvents[K]) => void;
+
+interface WebView {
+  postMessage(message: unknown): void;
+  addEventListener(type: 'message', handler: (event: MessageEvent) => void): void;
+}
+
+export interface Host {
+  call<M extends Method>(method: M, ...params: HostMethods[M][0] extends void ? [] : [HostMethods[M][0]]): Promise<HostMethods[M][1]>;
+  on<K extends keyof HostEvents>(event: K, listener: Listener<K>): () => void;
+  mediaUrl(path: string): string;
+}
+
+function webviewHost(webview: WebView): Host {
+  const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+  const listeners = new Map<string, Set<(data: unknown) => void>>();
+  let next = 1;
+  webview.addEventListener('message', (event) => {
+    const message = event.data as { id?: number; ok?: boolean; result?: unknown; error?: string; event?: string; data?: unknown };
+    if (message.id !== undefined) {
+      const waiting = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.ok) waiting?.resolve(message.result);
+      else waiting?.reject(new Error(message.error ?? 'Stagehand could not do that.'));
+    } else if (message.event) listeners.get(message.event)?.forEach((listener) => listener(message.data));
+  });
+  return {
+    call(method, ...params) {
+      const id = next++;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+        webview.postMessage({ id, method, params: params[0] ?? null });
+      });
+    },
+    on(event, listener) {
+      const set = listeners.get(event) ?? new Set();
+      listeners.set(event, set);
+      set.add(listener as (data: unknown) => void);
+      return () => set.delete(listener as (data: unknown) => void);
+    },
+    mediaUrl: (path) => `https://media.stagehand/media?path=${encodeURIComponent(path)}`,
+  };
+}
+
+const webview = (window as unknown as { chrome?: { webview?: WebView } }).chrome?.webview;
+
+function missingHost(): never {
+  throw new Error('Stagehand settings only run inside the Stagehand window.');
+}
+
+export const host: Host = webview ? webviewHost(webview) : import.meta.env.DEV ? (await import('./mock.ts')).mockHost : missingHost();

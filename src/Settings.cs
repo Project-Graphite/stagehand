@@ -11,14 +11,10 @@ namespace Stagehand
     {
         public static readonly Color Paper = Color.FromRgb(0x0C, 0x0C, 0x0E);
         public static readonly Color Surface = Color.FromRgb(0x13, 0x13, 0x16);
-        public static readonly Color Raised = Color.FromRgb(0x18, 0x18, 0x1C);
-        public static readonly Color Line = Color.FromRgb(0x26, 0x26, 0x2C);
-        public static readonly Color LineSoft = Color.FromRgb(0x1C, 0x1C, 0x21);
         public static readonly Color Ink = Color.FromRgb(0xE8, 0xE8, 0xEA);
         public static readonly Color Muted = Color.FromRgb(0x8B, 0x8B, 0x95);
-        public static readonly Color Live = Color.FromRgb(0x46, 0xB9, 0x7A);
         public static readonly Color Wip = Color.FromRgb(0xD7, 0xA5, 0x4A);
-        public static readonly Color Dormant = Color.FromRgb(0x6E, 0x6E, 0x78);
+        public static readonly Color Hot = Color.FromRgb(0xF2, 0x5C, 0x54);
         public static readonly FontFamily Sans = new FontFamily("Segoe UI Variable Display, Segoe UI, Yu Gothic UI, Microsoft YaHei UI, Malgun Gothic");
         public static readonly FontFamily Mono = new FontFamily("JetBrains Mono, Cascadia Mono, Consolas");
 
@@ -31,6 +27,8 @@ namespace Stagehand
 
         public static Brush Glass(byte topAlpha, byte bottomAlpha) => new LinearGradientBrush(
             Color.FromArgb(topAlpha, Ink.R, Ink.G, Ink.B), Color.FromArgb(bottomAlpha, Ink.R, Ink.G, Ink.B), new System.Windows.Point(0, 0), new System.Windows.Point(0.4, 1));
+
+        public static string Clock(double seconds) => TimeSpan.FromSeconds(Math.Max(0, Math.Floor(seconds))).ToString(seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
 
         public static double Settle(double t)
         {
@@ -75,12 +73,36 @@ namespace Stagehand
         }
     }
 
+    static class LyricsStatus
+    {
+        public const string FileName = "lyrics-status.json";
+        static readonly string FilePath = Path.Combine(Log.DataDir, FileName);
+
+        public static void Save(string trackKey, string status)
+        {
+            Directory.CreateDirectory(Log.DataDir);
+            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(new Dictionary<string, string> { { "Key", trackKey }, { "Status", status } }), Encoding.UTF8);
+        }
+
+        public static Dictionary<string, string> Load()
+        {
+            return File.Exists(FilePath)
+                ? new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(File.ReadAllText(FilePath, Encoding.UTF8))
+                : new Dictionary<string, string> { { "Key", "" }, { "Status", "" } };
+        }
+    }
+
     sealed class Settings
     {
-        public string IdleBackgroundPath = "";
-        public string IdleAnchor = "Center";
+        public List<Scene> Scenes = new List<Scene>();
+        public string SceneMusic = "music";
+        public string SceneIdle = "idle";
+        public string SceneOverride = "";
+        public string WeatherCity = "";
+        public double WeatherLatitude = 0;
+        public double WeatherLongitude = 0;
+        public bool WeatherFahrenheit = false;
         public double LyricOffsetSeconds = 0.1;
-        public bool ShowStats = true;
         public bool KeepMouseOff = true;
         public int IdleAfterPauseSeconds = 20;
         public string RomanizeMode = "Off";
@@ -90,40 +112,23 @@ namespace Stagehand
         public string LyricSize = "M";
         public string LyricAlign = "Left";
         public string HighlightColor = "White";
-        public string BackgroundStyle = "Cover";
-        public bool ShowCover = true;
-        public string StatsSize = "M";
         public string LightsExcluded = "";
         public string ScreensExcluded = "";
         public bool ShowTrayIcon = true;
-        public bool MusicVisualizer;
         public bool SleepLights = true;
         public bool SleepScreens = true;
-        public bool NightEnabled;
-        public string NightStart = "01:00";
-        public string NightEnd = "09:00";
-        public bool NightLights = true;
-        public bool NightScreens = true;
         public string HotkeyLights = "";
         public string HotkeyScreens = "";
-        public string HotkeyEarlier = "";
-        public string HotkeyLater = "";
-        public bool GameMode;
-        public bool GameLighting;
-        public string GameColor = "#9B3DFF";
-        public bool HeatAlert;
-        public int HeatLimit = 85;
+        public double? MicGainDb = null;
+        public bool MusicSync = false;
+        public string MusicSyncMode = "Spectrum";
+        public bool MusicSyncFans = true;
 
-        static readonly string FilePath = Path.Combine(Log.DataDir, "settings.json");
+        [ScriptIgnore] public string[] Hotkeys => new[] { HotkeyLights, HotkeyScreens };
+
+        public static readonly string FilePath = Path.Combine(Log.DataDir, "settings.json");
 
         public event Action Changed;
-
-        public Settings Copy()
-        {
-            var copy = new Settings();
-            copy.CopyFrom(this);
-            return copy;
-        }
 
         public void CopyFrom(Settings source)
         {
@@ -131,13 +136,13 @@ namespace Stagehand
                 field.SetValue(this, field.GetValue(source));
         }
 
-        public bool SameAs(Settings other) => new JavaScriptSerializer().Serialize(this) == new JavaScriptSerializer().Serialize(other);
-
         public static Settings Load()
         {
-            return File.Exists(FilePath)
-                ? new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(FilePath, Encoding.UTF8))
-                : new Settings();
+            var serializer = new JavaScriptSerializer();
+            var text = File.Exists(FilePath) ? File.ReadAllText(FilePath, Encoding.UTF8) : "{}";
+            var settings = serializer.Deserialize<Settings>(text);
+            if (settings.Scenes.Count == 0) SceneMigration.Apply(settings, serializer.Deserialize<Dictionary<string, object>>(text));
+            return settings;
         }
 
         public void Save()
@@ -170,6 +175,7 @@ namespace Stagehand
             watcher.Changed += restart;
             watcher.Created += restart;
             watcher.Renamed += (s, e) => restart(s, e);
+            watcher.Deleted += restart;
             watcher.EnableRaisingEvents = true;
             watchers.Add(watcher);
         }

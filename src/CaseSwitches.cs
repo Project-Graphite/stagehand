@@ -18,11 +18,11 @@ namespace Stagehand
         public string LightingBefore = "";
         public bool CoolerScreenWasOn;
         public Dictionary<string, int> FanScreenBrightnessBefore = new Dictionary<string, int>();
-        public bool CaseScreenWasDisplay;
         public int CaseScreenBrightnessBefore;
+        public int CaseScreenBacklightBefore;
         public string ScreensSwitched = "";
-        public bool LightsOffForNight;
-        public bool ScreensOffForNight;
+        public bool LightsOffByRule;
+        public bool ScreensOffByRule;
 
         public const string FileName = "switches.json";
         static readonly string FilePath = Path.Combine(Log.DataDir, FileName);
@@ -54,7 +54,7 @@ namespace Stagehand
                 try
                 {
                     await Task.Delay(400);
-                    LightingBefore = CaseLighting.Snapshot() ?? LConnect.SavedLighting();
+                    LightingBefore = CaseLighting.TakeSnapshot();
                     await LConnect.Post(LConnect.SetLighting, LConnect.Solid(LightingBefore, Colors.Black, Ids(excluded)));
                 }
                 catch
@@ -67,7 +67,7 @@ namespace Stagehand
             }
             else
             {
-                await LConnect.Post(LConnect.SetLighting, LightingBefore);
+                await LightingProfiles.RestoreAsync(LightingBefore);
                 LightsOff = false;
             }
             Save();
@@ -92,11 +92,9 @@ namespace Stagehand
                             FanScreenBrightnessBefore[(string)group["HubID"]] = Convert.ToInt32(group["Brightness"]);
                 if (kinds.Contains(CaseScreen))
                 {
-                    var display = await LConnect.CaseScreen(LConnect.CaseScreenDisplayMode);
-                    CaseScreenWasDisplay = display != null;
-                    if (display != null) await LConnect.Device(display, "SetSecondaryScreen", "false");
-                    var screen = display != null ? await LConnect.WaitForCaseScreen(LConnect.CaseScreenStandalone) : await LConnect.CaseScreen(LConnect.CaseScreenStandalone);
+                    var screen = await LConnect.CaseScreen(LConnect.CaseScreenStandalone);
                     if (screen != null) CaseScreenBrightnessBefore = Convert.ToInt32(await LConnect.UntilBound(screen, "GetScreenBrightness", ""));
+                    else CaseScreenBacklightBefore = DisplayBacklight.Read() ?? DisplayBacklight.Unknown;
                 }
                 await ApplyScreensOffAsync();
             }
@@ -109,11 +107,16 @@ namespace Stagehand
                     foreach (var fans in (await LConnect.Controllers(LConnect.FanScreenType)).Take(1))
                         foreach (var group in FanScreenBrightnessBefore)
                             await LConnect.SetFanScreenBrightness(fans, group.Key, group.Value);
-                var screen = kinds.Contains(CaseScreen) ? await LConnect.CaseScreen(LConnect.CaseScreenStandalone) : null;
-                if (screen != null)
+                if (kinds.Contains(CaseScreen))
                 {
-                    await LConnect.UntilBound(screen, "SetScreenBrightness", CaseScreenBrightnessBefore.ToString());
-                    if (CaseScreenWasDisplay) await LConnect.Device(screen, "SetSecondaryScreen", "true");
+                    var screen = await LConnect.CaseScreen(LConnect.CaseScreenStandalone);
+                    if (screen != null) await LConnect.UntilBound(screen, "SetScreenBrightness", CaseScreenBrightnessBefore.ToString());
+                    else
+                    {
+                        var level = CaseScreenBacklightBefore >= 1 && CaseScreenBacklightBefore <= 100 ? CaseScreenBacklightBefore : 100;
+                        DisplayBacklight.SetPanel(level);
+                        DisplayBacklight.Set(level);
+                    }
                 }
             }
             ScreensOff = off;
@@ -130,8 +133,12 @@ namespace Stagehand
                 foreach (var fans in (await LConnect.Controllers(LConnect.FanScreenType)).Take(1))
                     foreach (var group in await LConnect.FanScreenGroups(fans))
                         await LConnect.SetFanScreenBrightness(fans, (string)group["HubID"], 0);
-            var screen = kinds.Contains(CaseScreen) ? await LConnect.CaseScreen(LConnect.CaseScreenStandalone) : null;
-            if (screen != null) await LConnect.Device(screen, "SetScreenBrightness", "0");
+            if (kinds.Contains(CaseScreen))
+            {
+                var screen = await LConnect.CaseScreen(LConnect.CaseScreenStandalone);
+                if (screen != null) await LConnect.Device(screen, "SetScreenBrightness", "0");
+                else if (!DisplayBacklight.SetPanel(0)) DisplayBacklight.Set(0);
+            }
         }
 
         public bool BlacksOutCaseScreen => ScreensOff && Ids(ScreensSwitched).Contains(CaseScreen);
@@ -141,7 +148,7 @@ namespace Stagehand
     {
         public const int CoolerType = 17104896, FanScreenType = 16998400;
         public const string CaseScreenDisplayMode = "vid_1a86&pid_ad26", CaseScreenStandalone = "vid_1cbe&pid_a092";
-        public static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+        static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
         static readonly HttpClient Http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11021/"), Timeout = TimeSpan.FromSeconds(10) };
 
         public static async Task<string> Post(string query, string body)
@@ -168,14 +175,15 @@ namespace Stagehand
                 solid[list] = ((IEnumerable)solid[list]).Cast<object>().Where((item, index) => index >= keep.Count || keep[index]).ToList();
             var effect = (Dictionary<string, object>)solid["LightEffectSet"];
             effect["UIEffect"] = 3;
-            effect["UserColors"] = new[] { new Dictionary<string, object> { { "A", 255 }, { "R", colour.R }, { "G", colour.G }, { "B", colour.B }, { "ScA", 1 }, { "ScR", colour.ScR }, { "ScG", colour.ScG }, { "ScB", colour.ScB } } };
+            effect["UserColors"] = new[] { LightingPayload.ColourJson(colour) };
             return Json.Serialize(solid);
         }
 
+        public static readonly string SavedLightingPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Lian-Li", "L-Connect 3", "device", Md5("openrgb"), Md5("openrgblighting") + ".0");
+
         public static string SavedLighting()
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Lian-Li", "L-Connect 3", "device", Md5("openrgb"), Md5("openrgblighting") + ".0");
-            using (var gzip = new System.IO.Compression.GZipStream(File.OpenRead(path), System.IO.Compression.CompressionMode.Decompress))
+            using (var gzip = new System.IO.Compression.GZipStream(File.OpenRead(SavedLightingPath), System.IO.Compression.CompressionMode.Decompress))
             using (var reader = new StreamReader(gzip, Encoding.UTF8))
                 return Json.Serialize(Json.Deserialize<Dictionary<string, object>>(reader.ReadToEnd())["Data"]);
         }
@@ -241,12 +249,35 @@ namespace Stagehand
 
         public static async Task<List<KeyValuePair<string, string>>> LightingDevices()
         {
-            var names = ((IEnumerable)Json.DeserializeObject(await Post("action=GetOpenRgbDevice", ""))).Cast<Dictionary<string, object>>()
-                .ToDictionary(device => Convert.ToString(device["devIndex"]), device => (string)device["Name"] + " " + (Convert.ToInt32(device["devIndex"]) + 1));
-            return ((IEnumerable)Json.Deserialize<Dictionary<string, object>>(SavedLighting())["MacList"]).Cast<object>().Select(Convert.ToString)
-                .Select(id => new KeyValuePair<string, string>(id, names.TryGetValue(id, out var name) ? name : id == "HS2" ? "HydroShift II cooler" : "Wireless fans " + id.Substring(0, Math.Min(8, id.Length))))
+            var devices = ((IEnumerable)Json.DeserializeObject(await Post("action=GetOpenRgbDevice", ""))).Cast<Dictionary<string, object>>().ToList();
+            var names = new Dictionary<string, string>();
+            foreach (var device in devices)
+            {
+                var type = Convert.ToInt32(device["Type"]);
+                var name = (string)device["Name"];
+                var sameType = devices.Where(other => Convert.ToInt32(other["Type"]) == type).ToList();
+                names[Convert.ToString(device["devIndex"])] =
+                    type == 1 ? "RAM stick " + (sameType.IndexOf(device) + 1)
+                    : type == 2 && sameType.Count == 1 ? "Graphics card"
+                    : name.StartsWith("ARGB_V2_", StringComparison.Ordinal) ? "ARGB header " + name.Substring(8)
+                    : name;
+            }
+            var saved = File.Exists(SavedLightingPath) ? DeviceIds(SavedLighting()).ToList() : new List<string>();
+            var wireless = 0;
+            return saved.Where(id => names.ContainsKey(id) || !id.All(char.IsDigit)).Concat(names.Keys.Except(saved))
+                .Select(id => new KeyValuePair<string, string>(id, names.TryGetValue(id, out var name) ? name : id == "HS2" ? "HydroShift II cooler" : "Wireless fans " + ++wireless))
                 .ToList();
         }
+
+        public static async Task<HashSet<string>> OpenRgbDeviceIds()
+        {
+            var devices = Json.DeserializeObject(await Post("action=GetOpenRgbDevice", "")) as object[];
+            return new HashSet<string>((devices ?? new object[0]).Cast<Dictionary<string, object>>().Select(device => Convert.ToString(device["devIndex"])));
+        }
+
+        public static IEnumerable<string> DeviceIds(string lighting) => ((IEnumerable)Json.Deserialize<Dictionary<string, object>>(lighting)["MacList"]).Cast<object>().Select(Convert.ToString);
+
+        public static HashSet<string> OpenRgbIds(string lighting) => new HashSet<string>(DeviceIds(lighting).Where(id => id.Length > 0 && id.All(char.IsDigit)));
 
         public static async Task<List<KeyValuePair<string, string>>> ScreenDevices()
         {

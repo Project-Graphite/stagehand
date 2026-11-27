@@ -28,7 +28,8 @@ namespace Stagehand
     {
         public TrackInfo Track;
         public bool IsPlaying;
-        public double PositionSeconds;
+        public bool? Shuffle;
+        public MediaPlaybackAutoRepeatMode? Repeat;
     }
 
     sealed class NowPlayingWatcher
@@ -40,11 +41,11 @@ namespace Stagehand
         bool fetchingProperties;
         int propertiesRequest;
         DateTime lastPropertiesFetch = DateTime.MinValue;
+        string lastPropertiesError;
         double anchorPosition;
         DateTime seekSettlesAt = DateTime.MinValue;
         DateTime anchorTime = DateTime.UtcNow;
         bool playing;
-        bool demo;
 
         public event Action<TrackInfo> TrackChanged;
 
@@ -53,23 +54,11 @@ namespace Stagehand
             manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
         }
 
-        public void StartDemo(TrackInfo demoTrack, double positionSeconds)
-        {
-            demo = true;
-            demoTrack.IsVideo = LooksLikeVideo(false, "", demoTrack.Album, demoTrack.Artwork);
-            track = demoTrack;
-            playing = true;
-            anchorPosition = positionSeconds;
-            anchorTime = DateTime.UtcNow;
-            TrackChanged?.Invoke(demoTrack);
-        }
-
         public PlaybackSnapshot Poll()
         {
-            if (demo) return new PlaybackSnapshot { Track = track, IsPlaying = true, PositionSeconds = Predict() };
             if (manager == null) return new PlaybackSnapshot();
-            var chosen = manager.GetSessions().FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
-                         ?? manager.GetCurrentSession();
+            var playingSession = manager.GetSessions().FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing);
+            var chosen = playingSession ?? manager.GetCurrentSession();
             current = chosen;
             if (chosen == null)
             {
@@ -85,7 +74,7 @@ namespace Stagehand
             }
 
             var sinceFetch = (DateTime.UtcNow - lastPropertiesFetch).TotalSeconds;
-            if (fetchingProperties ? sinceFetch > 4 : track == null || sinceFetch > 1)
+            if (sinceFetch > (fetchingProperties ? 4 : track == null ? 0.5 : 1))
             {
                 if (fetchingProperties) Log.Write("media properties: no answer from " + sessionApp + " in 4s, asking again");
                 lastPropertiesFetch = DateTime.UtcNow;
@@ -93,7 +82,7 @@ namespace Stagehand
             }
 
             var wasPlaying = playing;
-            playing = chosen.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            playing = playingSession != null;
             var timeline = chosen.GetTimelineProperties();
             var reported = timeline.Position.TotalSeconds;
             if (playing) reported += Math.Max(0, (DateTimeOffset.UtcNow - timeline.LastUpdatedTime).TotalSeconds);
@@ -109,7 +98,14 @@ namespace Stagehand
             }
             if (track != null && timeline.EndTime > TimeSpan.Zero) track.DurationSeconds = timeline.EndTime.TotalSeconds;
 
-            return new PlaybackSnapshot { Track = track, IsPlaying = playing, PositionSeconds = Predict() };
+            var info = chosen.GetPlaybackInfo();
+            return new PlaybackSnapshot
+            {
+                Track = track,
+                IsPlaying = playing,
+                Shuffle = info.Controls.IsShuffleEnabled ? info.IsShuffleActive ?? false : (bool?)null,
+                Repeat = info.Controls.IsRepeatEnabled ? info.AutoRepeatMode ?? MediaPlaybackAutoRepeatMode.None : (MediaPlaybackAutoRepeatMode?)null
+            };
         }
 
         public double Predict()
@@ -128,6 +124,18 @@ namespace Stagehand
         public void Next() => current?.TrySkipNextAsync();
 
         public void Previous() => current?.TrySkipPreviousAsync();
+
+        public void ToggleShuffle()
+        {
+            if (current != null) _ = current.TryChangeShuffleActiveAsync(!(current.GetPlaybackInfo().IsShuffleActive ?? false));
+        }
+
+        public void CycleRepeat()
+        {
+            if (current == null) return;
+            var mode = current.GetPlaybackInfo().AutoRepeatMode ?? MediaPlaybackAutoRepeatMode.None;
+            _ = current.TryChangeAutoRepeatModeAsync(mode == MediaPlaybackAutoRepeatMode.None ? MediaPlaybackAutoRepeatMode.List : mode == MediaPlaybackAutoRepeatMode.List ? MediaPlaybackAutoRepeatMode.Track : MediaPlaybackAutoRepeatMode.None);
+        }
 
         public void Seek(double seconds)
         {
@@ -169,6 +177,7 @@ namespace Stagehand
             try
             {
                 var props = await source.TryGetMediaPropertiesAsync();
+                lastPropertiesError = null;
                 if (request != propertiesRequest || props == null || string.IsNullOrWhiteSpace(props.Title)) return;
                 var next = new TrackInfo
                 {
@@ -195,7 +204,8 @@ namespace Stagehand
             }
             catch (Exception error)
             {
-                Log.Write("media properties: " + error.Message);
+                if (error.Message != lastPropertiesError) Log.Write("media properties: " + error.Message);
+                lastPropertiesError = error.Message;
             }
             finally
             {

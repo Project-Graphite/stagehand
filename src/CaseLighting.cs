@@ -11,16 +11,16 @@ namespace Stagehand
     sealed class CaseLighting
     {
         static readonly string SnapshotPath = Path.Combine(Log.DataDir, "lighting-before-stagehand.json");
+        static readonly string RestorePath = Path.Combine(Log.DataDir, "lighting-restore.json");
         static readonly Color HeatBright = Color.FromRgb(255, 0, 0), HeatDim = Color.FromRgb(60, 0, 0);
-        readonly Settings settings;
         readonly Func<CaseSwitches> switches;
         Color? shown;
-        bool game, heat, breath, stopping;
+        Color? colour;
+        bool pulse, breath, stopping;
         Task pump = Task.CompletedTask;
 
-        public CaseLighting(Settings settings, Func<CaseSwitches> switches)
+        public CaseLighting(Func<CaseSwitches> switches)
         {
-            this.settings = settings;
             this.switches = switches;
         }
 
@@ -28,15 +28,29 @@ namespace Stagehand
 
         public static void ForgetSnapshot() => File.Delete(SnapshotPath);
 
-        public void SetGame(bool on)
+        public static string TakeSnapshot()
         {
-            game = on;
-            Refresh();
+            var snapshot = Snapshot();
+            if (snapshot != null) return snapshot;
+            snapshot = LastGoodLighting() ?? throw new InvalidOperationException("L-Connect has no saved lighting");
+            Directory.CreateDirectory(Log.DataDir);
+            File.WriteAllText(SnapshotPath, snapshot, Encoding.UTF8);
+            return snapshot;
         }
 
-        public void SetHeat(bool on)
+        public bool Overriding => Target() != null;
+
+        public Task Reapply()
         {
-            heat = on;
+            shown = null;
+            return Refresh();
+        }
+
+        public void SetOverride(Color? solid, bool pulsing)
+        {
+            if (colour == solid && pulse == pulsing) return;
+            colour = solid;
+            pulse = pulsing;
             Refresh();
         }
 
@@ -52,11 +66,60 @@ namespace Stagehand
             return Refresh();
         }
 
+        public async Task RestoreAfterStartupAsync()
+        {
+            var lighting = LastGoodLighting();
+            if (lighting == null) return;
+            var devices = LConnect.OpenRgbIds(lighting);
+            if (devices.Count == 0 || await DevicesReady(devices)) return;
+            var ready = false;
+            for (var attempt = 0; attempt < 120 && !(ready = await DevicesReady(devices)); attempt++) await Task.Delay(5000);
+            if (!ready) return;
+            await Task.Delay(5000);
+            if (switches().LightsOff || Target() != null || Snapshot() != null) return;
+            lighting = LastGoodLighting() ?? lighting;
+            try
+            {
+                await LightingProfiles.RestoreAsync(lighting);
+                Log.Write("case lighting: restored after startup");
+            }
+            catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException)
+            {
+                Log.Write("case lighting restore: " + error.Message);
+            }
+        }
+
+        static async Task<bool> DevicesReady(HashSet<string> devices)
+        {
+            try
+            {
+                return (await LConnect.OpenRgbDeviceIds()).IsSupersetOf(devices);
+            }
+            catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException || error is ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        static string LastGoodLighting()
+        {
+            var active = LightingProfiles.Load().Active;
+            if (active != null) return LightingPayload.Baseline(active);
+            var saved = File.Exists(LConnect.SavedLightingPath) ? LConnect.SavedLighting() : null;
+            if (saved != null && LConnect.OpenRgbIds(saved).Count > 0)
+            {
+                Directory.CreateDirectory(Log.DataDir);
+                File.WriteAllText(RestorePath, saved, Encoding.UTF8);
+                return saved;
+            }
+            return File.Exists(RestorePath) ? File.ReadAllText(RestorePath, Encoding.UTF8) : null;
+        }
+
         Color? Target()
         {
             if (stopping) return null;
-            if (heat) return HeatBright;
-            return game && settings.GameLighting ? (Color)ColorConverter.ConvertFromString(settings.GameColor) : (Color?)null;
+            if (pulse) return HeatBright;
+            return colour;
         }
 
         async Task Pump()
@@ -75,17 +138,13 @@ namespace Stagehand
                     {
                         var before = Snapshot();
                         if (before == null) return;
-                        await LConnect.Post(LConnect.SetLighting, before);
+                        await LightingProfiles.RestoreAsync(before);
                         ForgetSnapshot();
                         shown = null;
                         continue;
                     }
-                    if (Snapshot() == null)
-                    {
-                        Directory.CreateDirectory(Log.DataDir);
-                        File.WriteAllText(SnapshotPath, LConnect.SavedLighting(), Encoding.UTF8);
-                    }
-                    if (heat)
+                    TakeSnapshot();
+                    if (pulse)
                     {
                         breath = !breath;
                         await Show(breath ? HeatBright : HeatDim);

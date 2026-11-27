@@ -65,8 +65,7 @@ namespace Stagehand
         SleepTimer sleep = SleepTimer.Load();
         string fadingApp;
         double? volumeBefore;
-        bool wasNight, ticking, switching;
-        DateTime nightCheckAt = DateTime.MinValue;
+        bool ticking, switching;
 
         public Routines(Settings settings, LyricsWindow window)
         {
@@ -92,11 +91,6 @@ namespace Stagehand
             try
             {
                 if (sleep != null) await SleepTick();
-                if (DateTime.UtcNow >= nightCheckAt)
-                {
-                    nightCheckAt = DateTime.UtcNow.AddSeconds(20);
-                    await NightTick();
-                }
             }
             catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException || error is InvalidOperationException || error is IOException)
             {
@@ -136,45 +130,9 @@ namespace Stagehand
             volumeBefore = null;
         }
 
-        async Task NightTick()
-        {
-            var night = settings.NightEnabled && InWindow(DateTime.Now.TimeOfDay, TimeSpan.Parse(settings.NightStart), TimeSpan.Parse(settings.NightEnd));
-            var switches = CaseSwitches.Load();
-            if (night && !wasNight)
-            {
-                if (settings.NightLights && !switches.LightsOff)
-                {
-                    await switches.SetLightsOffAsync(true, settings.LightsExcluded);
-                    switches.LightsOffForNight = true;
-                    switches.Save();
-                }
-                if (settings.NightScreens && !switches.ScreensOff)
-                {
-                    await switches.SetScreensOffAsync(true, settings.ScreensExcluded);
-                    switches.ScreensOffForNight = true;
-                    switches.Save();
-                }
-            }
-            if (!night && switches.LightsOffForNight)
-            {
-                await switches.SetLightsOffAsync(false, settings.LightsExcluded);
-                switches.LightsOffForNight = false;
-                switches.Save();
-            }
-            if (!night && switches.ScreensOffForNight)
-            {
-                await switches.SetScreensOffAsync(false, settings.ScreensExcluded);
-                switches.ScreensOffForNight = false;
-                switches.Save();
-            }
-            wasNight = night;
-        }
-
-        static bool InWindow(TimeSpan now, TimeSpan start, TimeSpan end) => start <= end ? now >= start && now < end : now >= start || now < end;
-
         void RegisterHotkeys()
         {
-            var hotkeys = new[] { settings.HotkeyLights, settings.HotkeyScreens, settings.HotkeyEarlier, settings.HotkeyLater };
+            var hotkeys = settings.Hotkeys;
             for (var i = 0; i < hotkeys.Length; i++)
             {
                 Hotkeys.UnregisterHotKey(messages.Handle, i + 1);
@@ -192,11 +150,6 @@ namespace Stagehand
 
         async void RunShortcut(int id)
         {
-            if (id > 2)
-            {
-                if (window.TrackKey != null) SyncNudges.Nudge(window.TrackKey, id == 3 ? 0.1 : -0.1);
-                return;
-            }
             if (switching) return;
             switching = true;
             try

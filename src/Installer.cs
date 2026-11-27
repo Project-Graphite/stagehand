@@ -30,12 +30,11 @@ namespace Stagehand
 
         public static void Install(bool startWithWindows)
         {
-            startWithWindows |= RemoveGraphiteLyrics();
             StopInstalledCopies();
             Directory.CreateDirectory(InstallDir);
             if (!string.Equals(Path.GetFullPath(Program.ExePath), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase))
                 File.Copy(Program.ExePath, InstalledExe, true);
-            Shortcut.Create(MenuShortcut, InstalledExe, "", "Runs the case lighting, screens and the 9.2-inch lyrics screen");
+            Shortcut.Create(MenuShortcut, InstalledExe, "", "Synced lyrics for whatever Windows is playing, on a second screen");
             if (startWithWindows) StartupShortcut.Create(InstalledExe); else StartupShortcut.Remove();
 
             using (var key = Registry.CurrentUser.CreateSubKey(UninstallKey))
@@ -65,34 +64,6 @@ namespace Stagehand
                 CreateNoWindow = true,
                 UseShellExecute = false
             });
-        }
-
-        static bool RemoveGraphiteLyrics()
-        {
-            const string legacy = "GraphiteLyrics";
-            if (EventWaitHandle.TryOpenExisting(legacy + ".Quit", out var quit)) using (quit) quit.Set();
-            var deadline = DateTime.UtcNow.AddSeconds(5);
-            while (Mutex.TryOpenExisting(legacy + ".Agent", out var agent) && DateTime.UtcNow < deadline)
-            {
-                agent.Dispose();
-                Thread.Sleep(100);
-            }
-            foreach (var process in Process.GetProcessesByName(legacy))
-            {
-                process.Kill();
-                process.WaitForExit(3000);
-            }
-            var startup = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Graphite Lyrics.lnk");
-            var hadStartup = File.Exists(startup);
-            foreach (var shortcut in new[] { startup, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Graphite Lyrics.lnk") })
-                if (File.Exists(shortcut)) File.Delete(shortcut);
-            Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + legacy, false);
-            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var oldInstall = Path.Combine(localAppData, "Programs", "Graphite Lyrics");
-            if (Directory.Exists(oldInstall)) Directory.Delete(oldInstall, true);
-            var oldData = Path.Combine(localAppData, legacy);
-            if (Directory.Exists(oldData) && !Directory.Exists(Log.DataDir)) Directory.Move(oldData, Log.DataDir);
-            return hadStartup;
         }
 
         static void StopInstalledCopies()

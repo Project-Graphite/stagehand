@@ -1,0 +1,102 @@
+import type { ActionType, AutomationRule, LightingLibrary, RuleAction, RuleTrigger, Scene, TriggerType } from './bridge.ts';
+
+export const triggerChoices: { value: TriggerType; label: string }[] = [
+  { value: 'time', label: 'Between two times' },
+  { value: 'game', label: 'A full-screen game is running' },
+  { value: 'appRunning', label: 'A program is running' },
+  { value: 'appFocused', label: 'A program is in front' },
+  { value: 'musicPlaying', label: 'Music is playing' },
+  { value: 'musicStopped', label: 'Nothing is playing' },
+  { value: 'idle', label: 'The PC has been idle' },
+  { value: 'gpuHot', label: 'The graphics card is hot' },
+  { value: 'locked', label: 'The PC is locked' },
+];
+
+export const actionChoices: { value: ActionType; label: string; channel: string }[] = [
+  { value: 'scene', label: 'Show a scene on the case screen', channel: 'scene' },
+  { value: 'profile', label: 'Apply a lighting profile', channel: 'look' },
+  { value: 'theme', label: 'Apply a theme', channel: 'look' },
+  { value: 'lightsOff', label: 'Turn the lights off', channel: 'light' },
+  { value: 'colour', label: 'Light the case in one colour', channel: 'light' },
+  { value: 'pulseRed', label: 'Pulse the lights red', channel: 'light' },
+  { value: 'screensOff', label: 'Turn the screens off', channel: 'screens' },
+  { value: 'volume', label: "Set the playing app's volume", channel: 'volume' },
+];
+
+export const channelOf = (type: ActionType) => actionChoices.find((choice) => choice.value === type)!.channel;
+
+export const colourNames: Record<string, string> = {
+  '#FF2D2D': 'red',
+  '#FF7A00': 'orange',
+  '#FFD000': 'yellow',
+  '#00E65A': 'green',
+  '#00D9FF': 'cyan',
+  '#2D6BFF': 'blue',
+  '#9B3DFF': 'purple',
+  '#FF2DAA': 'pink',
+  '#FFFFFF': 'white',
+};
+
+export function newTrigger(type: TriggerType): RuleTrigger {
+  return { Type: type, Start: '22:00', End: '07:00', App: '', Number: type === 'gpuHot' ? 85 : 10 };
+}
+
+export interface Context {
+  scenes: Scene[];
+  library: LightingLibrary | null;
+}
+
+export function newAction(type: ActionType, context: Context): RuleAction {
+  const values: Partial<Record<ActionType, string | undefined>> = { scene: context.scenes[0]?.Id, profile: context.library?.profiles[0]?.Id, theme: context.library?.themes[0]?.Id, colour: '#9B3DFF', volume: '30' };
+  return { Type: type, Value: values[type] ?? '' };
+}
+
+function describeTrigger(trigger: RuleTrigger): string {
+  switch (trigger.Type) {
+    case 'time':
+      return `from ${trigger.Start} to ${trigger.End}`;
+    case 'game':
+      return 'while a full-screen game runs';
+    case 'appRunning':
+      return `while ${trigger.App || 'a program'} is running`;
+    case 'appFocused':
+      return `while ${trigger.App || 'a program'} is in front`;
+    case 'musicPlaying':
+      return 'while music plays';
+    case 'musicStopped':
+      return 'while nothing plays';
+    case 'idle':
+      return `after ${trigger.Number} min idle`;
+    case 'gpuHot':
+      return `while the GPU is above ${trigger.Number} °C`;
+    case 'locked':
+      return 'while the PC is locked';
+  }
+}
+
+function describeAction(action: RuleAction, context: Context): string {
+  switch (action.Type) {
+    case 'scene':
+      return `${context.scenes.find((scene) => scene.Id === action.Value)?.Name ?? 'missing'} scene`;
+    case 'profile':
+      return `${context.library?.profiles.find((profile) => profile.Id === action.Value)?.Name ?? 'missing'} lighting`;
+    case 'theme':
+      return `${context.library?.themes.find((theme) => theme.Id === action.Value)?.Name ?? 'missing'} theme`;
+    case 'lightsOff':
+      return 'lights off';
+    case 'screensOff':
+      return 'screens off';
+    case 'colour':
+      return `${colourNames[action.Value.toUpperCase()] ?? 'one-colour'} lights`;
+    case 'pulseRed':
+      return 'pulse red';
+    case 'volume':
+      return `volume ${action.Value}%`;
+  }
+}
+
+export function summarize(rule: AutomationRule, context: Context): string {
+  const when = rule.Triggers.map(describeTrigger).join(rule.Match === 'Any' ? ' or ' : ' and ');
+  const then = rule.Actions.map((action) => describeAction(action, context)).join(', ');
+  return `${when.charAt(0).toUpperCase()}${when.slice(1)} — ${then}`;
+}

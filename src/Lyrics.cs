@@ -46,13 +46,24 @@ namespace Stagehand
         static HttpClient CreateClient()
         {
             var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Stagehand/0.2 (https://github.com/Project-Graphite/stagehand)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Stagehand/" + Installer.Version + " (https://github.com/Project-Graphite/stagehand)");
             return client;
+        }
+
+        static string CacheFile(TrackInfo track) => Path.Combine(CacheDir, SafeName(track.Key) + ".lrc");
+
+        public static bool Remember(TrackInfo track, string text)
+        {
+            var cacheFile = CacheFile(track);
+            if (File.Exists(cacheFile) && File.ReadAllText(cacheFile, Encoding.UTF8) == text) return false;
+            Directory.CreateDirectory(CacheDir);
+            File.WriteAllText(cacheFile, text, Encoding.UTF8);
+            return true;
         }
 
         public static async Task<LyricsResult> FetchAsync(TrackInfo track)
         {
-            var cacheFile = Path.Combine(CacheDir, SafeName(track.Key) + ".lrc");
+            var cacheFile = CacheFile(track);
             if (File.Exists(cacheFile)) return FromText(File.ReadAllText(cacheFile, Encoding.UTF8), track.DurationSeconds);
 
             var exact = await LookupExactAsync(track);
@@ -69,8 +80,7 @@ namespace Stagehand
             }
             var text = synced.Count > 0 ? Consensus(synced) : fallback;
             if (text == null) return new LyricsResult();
-            Directory.CreateDirectory(CacheDir);
-            File.WriteAllText(cacheFile, text, Encoding.UTF8);
+            if (!File.Exists(cacheFile)) Remember(track, text);
             return FromText(text, track.DurationSeconds);
         }
 
@@ -334,11 +344,23 @@ namespace Stagehand
     static class Log
     {
         public static readonly string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Stagehand");
+        static readonly string FilePath = Path.Combine(DataDir, "log.txt");
+        static readonly string PreviousPath = Path.Combine(DataDir, "log.previous.txt");
+        static readonly object Gate = new object();
 
         public static void Write(string message)
         {
-            Directory.CreateDirectory(DataDir);
-            File.AppendAllText(Path.Combine(DataDir, "log.txt"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + message + Environment.NewLine);
+            lock (Gate)
+            {
+                Directory.CreateDirectory(DataDir);
+                var file = new FileInfo(FilePath);
+                if (file.Exists && file.Length > 1 << 20)
+                {
+                    File.Delete(PreviousPath);
+                    file.MoveTo(PreviousPath);
+                }
+                File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + message + Environment.NewLine);
+            }
         }
     }
 }

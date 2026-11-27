@@ -1,58 +1,57 @@
 # Stagehand
 
-Stagehand puts synced lyrics for whatever Windows is playing on a second screen, such as a case
-screen. It can also turn every RGB light and screen in a Lian Li case off and back on with one
-switch each.
+Stagehand runs a Lian Li case from backstage. It shows time-synced lyrics for whatever Windows is
+playing on the 9.2-inch case screen, or any second display, and controls the case lights and screens
+from one window.
 
-## Requirements
+![How Stagehand works](.images/how-it-works.svg)
 
-- Windows 10 or 11.
-- A second display for the lyrics. Ultra-wide case screens are picked automatically; any other
-  display can be chosen in the settings.
-- Optional, for the case switches: [L-Connect 3 x OpenRGB](https://lian-li.com/l-connect-3-x-openrgb/),
-  running. RGB RAM also needs the PawnIO driver, which L-Connect ships as
-  `OpenRGB\PawnIO_setup.exe` in its install folder.
+## What it does
 
-## Getting started
+- **Lyrics on the case screen.** Line or word timing, with romanized Japanese and Korean. Videos get
+  their cover and title instead.
+- **Scenes.** Pick what the screen shows while music plays, while nothing plays and while you game:
+  lyrics, now playing, clock, PC stats or weather. Each scene can sit on the album cover, your own
+  image or video, or a Wallpaper Engine wallpaper.
+- **Lighting.** Every OpenRGB effect L-Connect offers, with colours, speed, brightness and direction,
+  per device or as one strip. Save colour profiles, with an optional colour correction per device,
+  and themes that pair a profile with the case screen's look.
+- **Automations.** Rules like "while a game runs, show the stats scene and turn the lights red" or
+  "from 1:00 to 9:00, switch the case off".
+- **Music control.** Seek, shuffle, repeat and app volume for whatever plays, plus up next and
+  likes for Spotify through the Spicetify extension.
+- **A clean screen.** Windows and the mouse are kept off the case screen, and switching it off dims
+  its backlight instead of swapping modes.
+
+## Install
 
 1. Download `Stagehand-Setup-<version>.exe` from
-   [Releases](https://github.com/Project-Graphite/stagehand/releases) and run it. It installs for
-   the current user without administrator rights.
-2. Open **Stagehand** from the Start menu. The settings window opens and the lyrics screen starts.
-3. Play something. Any player that shows up in the Windows media controls works, from Spotify to a
-   browser tab.
-4. If the lyrics are on the wrong display, pick the right one under **Look › Lyrics screen**.
-5. For the case switches, set your lighting once in L-Connect with every device selected, then use
-   the **Case** tab. It only appears while L-Connect 3 is running.
+   [Releases](https://github.com/Project-Graphite/stagehand/releases) and run it. No administrator
+   rights are needed.
+2. Open **Stagehand** from the Start menu and play something in any app that shows up in the
+   Windows media controls.
 
-Most settings apply when you press **Save**. The case switches and the per-song sync nudge apply
-immediately. To use the hover controls (play, seek, volume) and click a lyric to jump to it, turn
-off **General › Keep the mouse off the lyrics screen**.
+It needs Windows 10 or 11 and a second display; ultra-wide case screens are found automatically.
+Case control needs [L-Connect 3 x OpenRGB](https://lian-li.com/l-connect-3-x-openrgb/) running, and
+RGB RAM also needs the PawnIO driver from L-Connect's `OpenRGB` folder. Settings and cached lyrics
+live in `%LOCALAPPDATA%\Stagehand`.
 
-Settings and cached lyrics live in `%LOCALAPPDATA%\Stagehand`. Uninstall from
-**Settings › Apps › Installed apps**.
+## Build
 
-## Building
-
-Needs Visual Studio Build Tools with the MSBuild component and a Windows 10 or 11 SDK.
+Needs Visual Studio Build Tools with MSBuild, a Windows 10 or 11 SDK and Node.js.
 
 ```powershell
 ./build.ps1      # builds bin\Stagehand.exe
 ./install.ps1    # builds and installs this copy
 ```
 
-Versions are cut automatically from conventional commits by the Project Graphite changelog workflow.
-Each new `v*` tag runs the Release workflow, which builds the setup, stamps the version from the tag
-and attaches it to the release. To rebuild the setup for an existing tag, run the Release workflow
-manually with that tag.
+Pushing a `v*` tag runs the Release workflow, which builds the setup and attaches it to the release.
 
 ## License
 
 [MIT](LICENSE). Lyrics come from [LRCLIB](https://lrclib.net) and belong to their rights holders.
-
-`assets/kanji-readings.gz` is derived from the
-[JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) dictionary files,
-the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/),
-and is used and shared under the
-[Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-licence, as is the derived file. `tools/build-kanji-readings.ps1` regenerates it from `JMdict_e.gz`.
+`assets/kanji-readings.gz` is derived from
+[JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the
+[Electronic Dictionary Research and Development Group](https://www.edrdg.org/), and is shared under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/);
+`tools/build-kanji-readings.ps1` regenerates it.
