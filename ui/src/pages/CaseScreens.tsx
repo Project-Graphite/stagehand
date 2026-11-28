@@ -78,8 +78,8 @@ function FanScreens({ group, act }: { group: FanGroup; act: Act }) {
                 <ScreenPreview label={`Screen ${screen.pos} now`} preview={screen.preview} ratio="1" />
                 <span className="absolute inset-x-0 bottom-0 flex justify-center bg-linear-to-t from-paper/80 to-transparent pt-8 pb-2 text-small opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Change template</span>
               </button>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-small">Screen {screen.pos}</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                <span className="text-small whitespace-nowrap">Screen {screen.pos}</span>
                 <span className="flex gap-1">
                   <Button icon="image" onClick={() => setPicking({ kind: 'fan', pos: screen.pos })} size="small" variant="secondary">
                     Template

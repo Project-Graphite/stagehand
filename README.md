@@ -4,6 +4,10 @@ Stagehand runs a Lian Li case from backstage. It shows time-synced lyrics for wh
 playing on the 9.2-inch case screen, or any second display, and controls the case lights and screens
 from one window.
 
+![Word-by-word lyrics on the case screen](.images/case-screen.png)
+
+![PC stats scene on the case screen](.images/case-stats.png)
+
 ![How Stagehand works](.images/how-it-works.svg)
 
 ## What it does
@@ -11,17 +15,27 @@ from one window.
 - **Lyrics on the case screen.** Line or word timing, with romanized Japanese and Korean. Videos get
   their cover and title instead.
 - **Scenes.** Pick what the screen shows while music plays, while nothing plays and while you game:
-  lyrics, now playing, clock, PC stats or weather. Each scene can sit on the album cover, your own
-  image or video, or a Wallpaper Engine wallpaper.
+  lyrics, now playing, clock, PC stats or weather. Lay out each scene yourself, tune every widget, and
+  share one background across scenes: the album cover, your own image or video, or a Wallpaper Engine
+  wallpaper.
 - **Lighting.** Every OpenRGB effect L-Connect offers, with colours, speed, brightness and direction,
-  per device or as one strip. Save colour profiles, with an optional colour correction per device,
-  and themes that pair a profile with the case screen's look.
+  per device or as one strip. Save colour profiles with per-device RGB correction, and themes that
+  pair a profile with the case screen's look.
+- **Music sync.** The case lights follow the music, in the song cover's colours or your own profile;
+  the fans and cooler switch effects with the music's energy.
+- **Fan and cooler screens.** Templates, your own pictures or videos, brightness and rotation for
+  LCD fans and the cooler screen, through L-Connect.
 - **Automations.** Rules like "while a game runs, show the stats scene and turn the lights red" or
   "from 1:00 to 9:00, switch the case off".
 - **Music control.** Seek, shuffle, repeat and app volume for whatever plays, plus up next and
   likes for Spotify through the Spicetify extension.
-- **A clean screen.** Windows and the mouse are kept off the case screen, and switching it off dims
-  its backlight instead of swapping modes.
+- **Favourites.** Right-click any setting, scene or profile to keep it on the Home page.
+- **A clean screen.** Windows and the mouse are kept off the case screen, and switching it off turns
+  it fully black instead of swapping modes.
+
+| Scenes | Lighting |
+| --- | --- |
+| ![Screen page](.images/app-screen.png) | ![Lights page](.images/app-lights.png) |
 
 ## Install
 
