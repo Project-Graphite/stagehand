@@ -1,6 +1,6 @@
-import { Button } from '@project-graphite/ui';
+import { Button } from './ui/index.ts';
 import { useEffect, useRef, useState } from 'react';
-import { host, type Scene } from '../bridge.ts';
+import { host, type Backdrop } from '../bridge.ts';
 import { useStore } from '../store.tsx';
 
 const maxZoom = 4;
@@ -10,18 +10,18 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-export function BackgroundFramer({ scene, onChange }: { scene: Scene; onChange: (patch: Partial<Scene>) => void }) {
+export function BackgroundFramer({ value, onChange }: { value: Backdrop; onChange: (patch: Partial<Backdrop>) => void }) {
   const { app } = useStore();
   const frame = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
-  const [view, setView] = useState({ zoom: scene.MediaZoom, x: scene.MediaFocusX, y: scene.MediaFocusY });
+  const [view, setView] = useState({ zoom: value.MediaZoom, x: value.MediaFocusX, y: value.MediaFocusY });
   const drag = useRef<{ x: number; y: number } | null>(null);
   const wheelTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const path = scene.MediaPath;
+  const path = value.MediaPath;
   const screen = app.lyricsScreen ?? { width: 1920, height: 464 };
 
-  useEffect(() => setView({ zoom: scene.MediaZoom, x: scene.MediaFocusX, y: scene.MediaFocusY }), [scene.MediaZoom, scene.MediaFocusX, scene.MediaFocusY, scene.Id]);
+  useEffect(() => setView({ zoom: value.MediaZoom, x: value.MediaFocusX, y: value.MediaFocusY }), [value.MediaZoom, value.MediaFocusX, value.MediaFocusY]);
   useEffect(() => setNatural(null), [path]);
   useEffect(() => {
     const element = frame.current;
@@ -46,7 +46,8 @@ export function BackgroundFramer({ scene, onChange }: { scene: Scene; onChange: 
   const scale = natural ? Math.max(box.width / natural.width, box.height / natural.height) * view.zoom : 1;
   const width = natural ? natural.width * scale : 0;
   const height = natural ? natural.height * scale : 0;
-  const style = { width, height, left: (box.width - width) * view.x, top: (box.height - height) * view.y };
+  const filter = [value.Blur > 0 ? `blur(${(value.Blur / 2) * (box.width / screen.width)}px)` : '', value.Brightness !== 1 ? `brightness(${value.Brightness})` : ''].filter(Boolean).join(' ');
+  const style = { width, height, left: (box.width - width) * view.x, top: (box.height - height) * view.y, filter: filter || undefined };
 
   const commit = (next: typeof view) => onChange({ MediaZoom: Math.round(next.zoom * 100) / 100, MediaFocusX: Math.round(next.x * 10000) / 10000, MediaFocusY: Math.round(next.y * 10000) / 10000 });
   const commitLater = useRef(commit);

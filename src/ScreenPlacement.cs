@@ -56,6 +56,7 @@ namespace Stagehand
         static IntPtr draggedWindow;
 
         public static volatile bool CursorGuardEnabled = true;
+        public static volatile bool WindowGuardEnabled = true;
         public static volatile string PreferredDisplay = "";
 
         public static Forms.Screen FindLyricsScreen() => FindLyricsScreen(PreferredDisplay);
@@ -91,7 +92,7 @@ namespace Stagehand
                     {
                         sweptAt = Environment.TickCount;
                         lyrics = lyricsScreen = FindLyricsScreen();
-                        if (lyrics != null) MoveWindowsOff(lyrics);
+                        if (lyrics != null && WindowGuardEnabled) MoveWindowsOff(lyrics);
                     }
                     if (lyrics != null && CursorGuardEnabled && GetCursorPos(out var p) && lyrics.Bounds.Contains(p.X, p.Y)) MoveCursorOff(lyrics, p);
                     Thread.Sleep(CursorGuardEnabled && lyrics != null ? 8 : SweepMilliseconds);
@@ -117,7 +118,7 @@ namespace Stagehand
             if (eventType == EVENT_SYSTEM_MOVESIZEEND) draggedWindow = IntPtr.Zero;
             else if (hwnd == draggedWindow) return;
             var lyrics = lyricsScreen;
-            if (lyrics != null) MoveOff(hwnd, lyrics);
+            if (lyrics != null && WindowGuardEnabled) MoveOff(hwnd, lyrics);
         }
 
         static void MoveCursorOff(Forms.Screen lyrics, POINT p)

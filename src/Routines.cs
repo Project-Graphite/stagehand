@@ -58,7 +58,6 @@ namespace Stagehand
 
     sealed class Routines
     {
-        const double FadeSeconds = 60;
         readonly Settings settings;
         readonly LyricsWindow window;
         readonly HwndSource messages = new HwndSource(0, 0, 0, 0, 0, "Stagehand shortcuts", IntPtr.Zero);
@@ -103,7 +102,7 @@ namespace Stagehand
         {
             var left = (sleep.Until - DateTime.UtcNow).TotalSeconds;
             var player = window.Player;
-            if (left > FadeSeconds) return;
+            if (left > settings.SleepFadeSeconds) return;
             if (left > 0)
             {
                 if (volumeBefore == null && player.AppId != null)
@@ -111,7 +110,7 @@ namespace Stagehand
                     fadingApp = player.AppId;
                     volumeBefore = AppVolume.Get(fadingApp);
                 }
-                if (volumeBefore != null) AppVolume.Set(fadingApp, volumeBefore.Value * left / FadeSeconds);
+                if (volumeBefore != null) AppVolume.Set(fadingApp, volumeBefore.Value * left / settings.SleepFadeSeconds);
                 return;
             }
             var ending = sleep;

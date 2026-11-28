@@ -1,7 +1,7 @@
-import Switch from '@mui/material/Switch';
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, PageHeader } from '@project-graphite/ui';
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, Menu, PageHeader, SortableList, Switch } from '../components/ui/index.ts';
 import { useEffect, useState } from 'react';
 import { host, type AutomationRule } from '../bridge.ts';
+import { fav } from '../favourites.ts';
 import { RuleEditor } from '../components/RuleEditor.tsx';
 import { newTrigger, summarize } from '../rules.ts';
 import { useHostEvent, useStore } from '../store.tsx';
@@ -29,10 +29,9 @@ export function Automations() {
     }
   };
 
-  const move = (index: number, by: number) => {
-    const ids = rules!.map((rule) => rule.Id);
-    ids.splice(index + by, 0, ...ids.splice(index, 1));
-    return run(host.call('rules.reorder', { ids }));
+  const reorder = (next: AutomationRule[]) => {
+    setRules(next);
+    return run(host.call('rules.reorder', { ids: next.map((rule) => rule.Id) }));
   };
 
   return (
@@ -44,9 +43,10 @@ export function Automations() {
           </Button>
         }
         title="Automations"
-      />
-      <p className="text-small text-muted">Rules change the case screen, lights and screens by themselves while their conditions hold, and put everything back when they end. When two rules want different things, the one higher in the list wins. Switching something by hand always wins until the rule stops.</p>
-      {error && <p className="text-small text-danger">{error}</p>}
+      >
+        Rules change the case screen, lights and screens by themselves while their conditions hold, and put everything back when they end. When two rules want different things, the one higher in the list wins. Switching something by hand always wins until the rule stops.
+      </PageHeader>
+      {error && <Banner tone="danger">{error}</Banner>}
       {pinned && (
         <Banner
           action={
@@ -61,39 +61,52 @@ export function Automations() {
       )}
 
       {rules && rules.length === 0 && (
-        <EmptyState action={<Button onClick={() => setEditing(blankRule())}>Add a rule</Button>} icon="repeat" title="No rules yet" variant="section">
+        <EmptyState action={<Button onClick={() => setEditing(blankRule())}>Add a rule</Button>} icon="repeat" title="No rules yet">
           Add one to switch the scene, lights or screens when a game starts, at night, or when something else happens.
         </EmptyState>
       )}
 
-      <ul className="grid gap-3">
-        {rules?.map((rule, index) => {
-          const active = state?.Active.includes(rule.Id);
-          const covered = state?.Covered.includes(rule.Id);
-          return (
-            <li className="flex items-center gap-4 rounded-(--radius-panel) border border-line bg-surface/60 p-4" key={rule.Id}>
-              <div className="grid shrink-0">
-                <IconButton disabled={index === 0} icon="chevron-up" label={`Move ${rule.Name} up`} onClick={() => move(index, -1)} size="small" />
-                <IconButton disabled={index === rules.length - 1} icon="chevron-down" label={`Move ${rule.Name} down`} onClick={() => move(index, 1)} size="small" />
-              </div>
-              <div className="grid min-w-0 flex-1 gap-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className={`text-body ${rule.Enabled ? 'text-ink' : 'text-muted'}`}>{rule.Name}</p>
-                  {active && <Badge tone="live">{covered ? 'Active, overridden above' : 'Active now'}</Badge>}
+      {rules && rules.length > 0 && (
+        <SortableList
+          getKey={(rule) => rule.Id}
+          items={rules}
+          label="Rules, highest priority first"
+          onReorder={reorder}
+          renderItem={(rule, { grip }) => {
+            const summary = summarize(rule, context);
+            const active = state?.Active.includes(rule.Id);
+            return (
+              <div className="panel flex items-start gap-3 p-3 pr-4" data-fav={fav.rule(rule.Id)}>
+                <span className="pt-0.5">{grip}</span>
+                <div className={`grid min-w-0 flex-1 gap-1.5 ${rule.Enabled ? '' : 'opacity-55'}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button className="cursor-pointer border-0 bg-transparent p-0 text-left text-body text-ink hover:underline" onClick={() => setEditing(rule)} type="button">
+                      {rule.Name}
+                    </button>
+                    {active && <Badge tone="live">{state?.Covered.includes(rule.Id) ? 'Active, overridden above' : 'Active now'}</Badge>}
+                  </div>
+                  <p className="text-small text-muted">{summary.when}</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-0.5 text-small text-faint">Then</span>
+                    {summary.then.length === 0 ? <span className="text-small text-muted">nothing yet</span> : summary.then.map((action) => <Badge tone="muted" key={action}>{action}</Badge>)}
+                  </div>
                 </div>
-                <p className="truncate text-small text-muted">{summarize(rule, context)}</p>
+                <div className="flex items-center gap-1 pt-0.5">
+                  <Switch checked={rule.Enabled} label={`${rule.Name} on`} onChange={(Enabled) => run(host.call('rules.save', { rule: { ...rule, Enabled } }))} />
+                  <Menu
+                    items={[
+                      { label: 'Edit', icon: 'edit', onSelect: () => setEditing(rule) },
+                      { label: 'Duplicate', icon: 'copy', onSelect: () => run(host.call('rules.save', { rule: { ...rule, Id: '', Name: `${rule.Name} copy` } })) },
+                      { label: 'Delete', icon: 'trash', tone: 'danger', separated: true, onSelect: () => setDeleting(rule) },
+                    ]}
+                    label={`More for ${rule.Name}`}
+                  />
+                </div>
               </div>
-              <Button size="small" variant="secondary" onClick={() => setEditing(rule)}>
-                Edit
-              </Button>
-              <Button size="small" variant="text" onClick={() => setDeleting(rule)}>
-                Delete
-              </Button>
-              <Switch checked={rule.Enabled} onChange={(event) => run(host.call('rules.save', { rule: { ...rule, Enabled: event.target.checked } }))} slotProps={{ input: { 'aria-label': `${rule.Name} on` } }} />
-            </li>
-          );
-        })}
-      </ul>
+            );
+          }}
+        />
+      )}
 
       {editing && <RuleEditor key={editing.Id} onClose={() => setEditing(null)} onSaved={setRules} rule={editing} />}
       {deleting && (

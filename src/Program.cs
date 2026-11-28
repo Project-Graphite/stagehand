@@ -133,12 +133,8 @@ namespace Stagehand
                 SpotifyLyrics.Listen(lyrics => window.Dispatcher.BeginInvoke(new Action(() => window.SetSpotifyLyrics(lyrics))));
                 var automations = new Automations(settings, window, new Gaming(window), lighting);
                 music = new MusicSync(settings, window, lighting, () => switches);
-                var activeProfile = LightingProfiles.Load().ActiveSignature();
                 Settings.WatchDataFile(LightingProfiles.FileName, app.Dispatcher, () =>
                 {
-                    var next = LightingProfiles.Load().ActiveSignature();
-                    if (next == activeProfile) return;
-                    activeProfile = next;
                     lighting.Reapply();
                     music.Stop();
                 });

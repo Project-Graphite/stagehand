@@ -67,13 +67,17 @@ namespace Stagehand
             };
         }
 
+        public bool Compact;
+        public bool Details = true;
+
         public void Set(string value, string detail, string caption, double? fraction, Color tone)
         {
             Value.Text = value;
             Value.Foreground = Graphite.Brush(tone);
             Detail.Text = detail ?? "";
             Caption.Text = caption ?? "";
-            bar.Visibility = fraction.HasValue ? Visibility.Visible : Visibility.Hidden;
+            Detail.Visibility = Caption.Visibility = Details && !Compact ? Visibility.Visible : Visibility.Collapsed;
+            bar.Visibility = Compact ? Visibility.Collapsed : fraction.HasValue ? Visibility.Visible : Visibility.Hidden;
             fill.ScaleX = Math.Max(0, Math.Min(1, fraction ?? 0));
         }
     }
@@ -84,15 +88,21 @@ namespace Stagehand
 
         public const int HotGpuTemperature = 85;
 
-        public static void Show(Meter[] meters, HardwareReading reading)
+        public static void Show(Meter[] meters, HardwareReading reading, bool[] enabled = null, Color? ink = null)
         {
-            meters[0].Set(Percent(reading.CpuLoad), reading.CpuClockGhz?.ToString("0.0' GHz'"), reading.CpuName, reading.CpuLoad / 100, Graphite.Ink);
+            var text = ink ?? Graphite.Ink;
+            meters[0].Set(Percent(reading.CpuLoad), reading.CpuClockGhz?.ToString("0.0' GHz'"), reading.CpuName, reading.CpuLoad / 100, text);
             var temperature = reading.GpuTemperature;
             meters[1].Set(temperature.HasValue ? temperature + "°" : "—", Join(Percent(reading.GpuLoad), reading.GpuPowerWatts?.ToString("0' W'"), reading.GpuFanPercent.HasValue ? "fan " + reading.GpuFanPercent + "%" : null),
-                reading.GpuName, reading.GpuLoad / 100, temperature >= HotGpuTemperature ? Graphite.Hot : temperature >= HotGpuTemperature - 10 ? Graphite.Wip : Graphite.Ink);
-            meters[2].Set(reading.VramUsedGb?.ToString("0.0") ?? "—", reading.VramTotalGb?.ToString("'of '0' GB'"), null, reading.VramUsedGb / reading.VramTotalGb, Graphite.Ink);
-            meters[3].Set(reading.RamUsedGb.ToString("0.0"), reading.RamTotalGb.ToString("'of '0' GB'"), null, reading.RamTotalGb > 0 ? reading.RamUsedGb / reading.RamTotalGb : (double?)null, Graphite.Ink);
-            meters[1].Root.Visibility = meters[2].Root.Visibility = reading.GpuName == null ? Visibility.Collapsed : Visibility.Visible;
+                reading.GpuName, reading.GpuLoad / 100, temperature >= HotGpuTemperature ? Graphite.Hot : temperature >= HotGpuTemperature - 10 ? Graphite.Wip : text);
+            meters[2].Set(reading.VramUsedGb?.ToString("0.0") ?? "—", reading.VramTotalGb?.ToString("'of '0' GB'"), null, reading.VramUsedGb / reading.VramTotalGb, text);
+            meters[3].Set(reading.RamUsedGb.ToString("0.0"), reading.RamTotalGb.ToString("'of '0' GB'"), null, reading.RamTotalGb > 0 ? reading.RamUsedGb / reading.RamTotalGb : (double?)null, text);
+            bool On(int index) => enabled == null || enabled[index];
+            Visibility Shown(bool present, int index) => present && On(index) ? Visibility.Visible : Visibility.Collapsed;
+            meters[0].Root.Visibility = Shown(true, 0);
+            meters[1].Root.Visibility = Shown(reading.GpuName != null, 1);
+            meters[2].Root.Visibility = Shown(reading.GpuName != null, 2);
+            meters[3].Root.Visibility = Shown(true, 3);
         }
 
         static string Percent(double? value) => value.HasValue ? value.Value.ToString("0") + "%" : "—";

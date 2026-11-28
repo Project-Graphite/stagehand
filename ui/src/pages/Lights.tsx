@@ -1,12 +1,17 @@
-import { EmptyState, PageHeader, SegmentedControl, Toggle } from '@project-graphite/ui';
+import { Disclosure, EmptyState, PageHeader, SectionHeading, Tabs, Toggle } from '../components/ui/index.ts';
+import { useState } from 'react';
 import { host, type CaseDevice, type Settings } from '../bridge.ts';
-import { ProfilePicker, ThemesSection } from '../components/Lighting.tsx';
+import { fav } from '../favourites.ts';
+import { ThemesSection } from '../components/Lighting.tsx';
+import { MusicSyncPanel } from '../components/MusicSyncPanel.tsx';
+import { ProfileCards } from '../components/ProfileCards.tsx';
 import { ProfileEditor } from '../components/ProfileEditor.tsx';
-import { Note, Row, Section } from '../components/Section.tsx';
 import { ids } from '../format.ts';
 import { useStore } from '../store.tsx';
 
-function Devices({ title, devices, field }: { title: string; devices: CaseDevice[]; field: 'LightsExcluded' | 'ScreensExcluded' }) {
+type Tab = 'profiles' | 'themes' | 'music';
+
+function PowerScope({ title, devices, field }: { title: string; devices: CaseDevice[]; field: 'LightsExcluded' | 'ScreensExcluded' }) {
   const { settings, update } = useStore();
   if (devices.length === 0) return null;
   const excluded = ids(settings[field]);
@@ -16,22 +21,38 @@ function Devices({ title, devices, field }: { title: string; devices: CaseDevice
     update({ [field]: [...excluded].join(',') } as Partial<Settings>);
   };
   return (
-    <Section title={title} description="What the switch turns off.">
+    <div>
+      <p className="px-4 pt-3 text-small text-muted">{title}</p>
       {devices.map((device) => (
         <Toggle checked={!excluded.has(device.id)} key={device.id} label={device.name} onChange={(included) => set(device.id, included)} />
       ))}
-    </Section>
+    </div>
+  );
+}
+
+function Profiles() {
+  const { lighting } = useStore();
+  return (
+    <div className="grid gap-8">
+      <section className="grid gap-3">
+        <SectionHeading description="A profile remembers the effect, colours, speed, brightness and direction of every light. It comes back after lights off, music sync and automations." title="Profiles" />
+        <ProfileCards />
+        {lighting && lighting.profiles.length === 0 && <p className="text-small text-muted">No profiles yet. Create one to control every light from here; until then the lights keep what L-Connect last set.</p>}
+      </section>
+      <ProfileEditor />
+    </div>
   );
 }
 
 export function Lights() {
-  const { caseState, setCaseState, lighting, settings, update } = useStore();
+  const { caseState, setCaseState } = useStore();
+  const [tab, setTab] = useState<Tab>('profiles');
 
   if (!caseState.available) {
     return (
       <div className="grid gap-8">
         <PageHeader title="Lights" />
-        <EmptyState icon="sparkles" title="L-Connect 3 isn't running" variant="page">
+        <EmptyState icon="sparkles" title="L-Connect 3 isn't running">
           Stagehand switches the case lights and screens through Lian Li L-Connect 3. Start it, then reopen this page.
         </EmptyState>
       </div>
@@ -39,41 +60,33 @@ export function Lights() {
   }
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6">
       <PageHeader title="Lights" />
-      <Section title="Power" description="These switch right away.">
-        <Toggle checked={!caseState.lightsOff} label="RGB lighting" onChange={async (on) => setCaseState(await host.call('case.setLights', { on }))} />
-        <Toggle checked={!caseState.screensOff} description="Screens can take a few seconds to switch." label="Screens" onChange={async (on) => setCaseState(await host.call('case.setScreens', { on }))} />
-      </Section>
-
-      <Section title="Colour profile" description="A profile remembers the effect, colours, speed, brightness and direction of every light. It comes back after lights off, music sync and automations.">
-        <ProfilePicker manage />
-        {lighting && lighting.profiles.length === 0 && <Note>No profiles yet. Create one to control every light from here; until then the lights keep what L-Connect last set.</Note>}
-      </Section>
-      <ProfileEditor />
-      <ThemesSection />
-
-      <Section title="Music sync" description="While music plays, the motherboard, RAM and GPU lights follow it LED by LED. Your normal lighting comes back when it stops.">
-        <Toggle checked={settings.MusicSync} label="Sync lights to music" onChange={(MusicSync) => update({ MusicSync })} />
-        <Row label="Effect">
-          <SegmentedControl
-            label="Effect"
-            onChange={(MusicSyncMode) => update({ MusicSyncMode })}
-            options={(['Spectrum', 'Pulse', 'Wave', 'Meter'] as const).map((value) => ({ value, label: value }))}
-            value={settings.MusicSyncMode}
-          />
-        </Row>
-        <Toggle
-          checked={settings.MusicSyncFans}
-          description="They glow with the loudness, one colour each, about once a second."
-          disabled={!settings.MusicSync}
-          label="Fans and cooler follow along"
-          onChange={(MusicSyncFans) => update({ MusicSyncFans })}
-        />
-      </Section>
-
-      <Devices devices={caseState.lightDevices} field="LightsExcluded" title="Lighting devices" />
-      <Devices devices={caseState.screenDevices} field="ScreensExcluded" title="Screens" />
+      <div className="grid gap-2.5">
+        <div className="panel-rows">
+          <Toggle checked={!caseState.lightsOff} favourite={fav.caseLights} label="RGB lighting" onChange={async (on) => setCaseState(await host.call('case.setLights', { on }))} />
+          <Toggle checked={!caseState.screensOff} description="Screens can take a few seconds to switch." favourite={fav.caseScreens} label="Screens" onChange={async (on) => setCaseState(await host.call('case.setScreens', { on }))} />
+        </div>
+        {(caseState.lightDevices.length > 0 || caseState.screenDevices.length > 0) && (
+          <Disclosure description="Untick anything the switches should leave alone." title="What the switches control">
+            <PowerScope devices={caseState.lightDevices} field="LightsExcluded" title="Lighting devices" />
+            <PowerScope devices={caseState.screenDevices} field="ScreensExcluded" title="Screens" />
+          </Disclosure>
+        )}
+      </div>
+      <Tabs
+        label="Lights sections"
+        onChange={setTab}
+        tabs={[
+          { value: 'profiles', label: 'Profiles' },
+          { value: 'themes', label: 'Themes' },
+          { value: 'music', label: 'Music sync' },
+        ]}
+        value={tab}
+      />
+      {tab === 'profiles' && <Profiles />}
+      {tab === 'themes' && <ThemesSection />}
+      {tab === 'music' && <MusicSyncPanel />}
     </div>
   );
 }

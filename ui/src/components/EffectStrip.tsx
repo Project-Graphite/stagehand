@@ -1,0 +1,33 @@
+import './lighting.css';
+import { previewKind, rainbowStops } from '../lighting.ts';
+
+const dark = '#0b0c0f';
+const gradient = (colours: string[]) => `linear-gradient(90deg, ${colours.join(', ')})`;
+const dots = Array.from({ length: 14 }, (_, index) => index);
+
+export function EffectStrip({ effect, colours, live, size = 'small' }: { effect: number; colours: string[]; live?: boolean; size?: 'small' | 'large' }) {
+  const kind = previewKind(effect);
+  const palette = colours.length > 0 ? colours : rainbowStops;
+  const first = palette[0]!;
+  const second = palette[1] ?? first;
+  return (
+    <div aria-hidden="true" className="fx" data-live={live} data-size={size}>
+      {kind === 'rainbow' && <div className="fx-fill fx-flow" style={{ background: gradient(rainbowStops) }} />}
+      {kind === 'morph' && <div className="fx-fill fx-morph" style={{ background: gradient([rainbowStops[0]!, rainbowStops[2]!]) }} />}
+      {kind === 'solid' && <div className="fx-fill" style={{ background: first }} />}
+      {kind === 'pulse' && <div className="fx-fill fx-pulse" style={{ background: gradient(palette.length > 1 ? palette : [first, first]) }} />}
+      {kind === 'flow' && <div className="fx-fill fx-flow" style={{ background: gradient(palette.length === 1 ? [dark, first, dark, first, dark] : [...palette, first]) }} />}
+      {kind === 'meteor' && <div className="fx-head" style={{ background: gradient(['transparent', ...palette]) }} />}
+      {kind === 'sparkle' &&
+        dots.map((index) => (
+          <span className="fx-dot" key={index} style={{ left: `${index * 7.2 + 1}%`, background: colours.length > 0 ? palette[index % palette.length] : rainbowStops[index % 6], animationDelay: `${((index * 7) % 14) * 0.12}s` }} />
+        ))}
+      {kind === 'ripple' && (
+        <>
+          <div className="fx-fill" style={{ background: first }} />
+          <div className="fx-ring" style={{ background: `radial-gradient(closest-side, ${second}, transparent)` }} />
+        </>
+      )}
+    </div>
+  );
+}

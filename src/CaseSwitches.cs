@@ -18,6 +18,7 @@ namespace Stagehand
         public string LightingBefore = "";
         public bool CoolerScreenWasOn;
         public Dictionary<string, int> FanScreenBrightnessBefore = new Dictionary<string, int>();
+        public Dictionary<string, int> FanScreenLastLevel = new Dictionary<string, int>();
         public int CaseScreenBrightnessBefore;
         public int CaseScreenBacklightBefore;
         public string ScreensSwitched = "";
@@ -43,6 +44,8 @@ namespace Stagehand
         public const string CoolerScreen = "cooler", FanScreens = "fans", CaseScreen = "case";
 
         public static HashSet<string> Ids(string list) => new HashSet<string>((list ?? "").Split(',').Where(id => id.Length > 0));
+
+        public int FanScreenRestoreLevel(string hubId) => FanScreenLastLevel.TryGetValue(hubId, out var level) && level > 0 ? level : 100;
 
         public async Task SetLightsOffAsync(bool off, string excluded)
         {
@@ -89,7 +92,11 @@ namespace Stagehand
                 if (kinds.Contains(FanScreens))
                     foreach (var fans in (await LConnect.Controllers(LConnect.FanScreenType)).Take(1))
                         foreach (var group in await LConnect.FanScreenGroups(fans))
-                            FanScreenBrightnessBefore[(string)group["HubID"]] = Convert.ToInt32(group["Brightness"]);
+                        {
+                            var hubId = (string)group["HubID"];
+                            var level = Convert.ToInt32(group["Brightness"]);
+                            FanScreenBrightnessBefore[hubId] = FanScreenLastLevel[hubId] = level > 0 ? level : FanScreenRestoreLevel(hubId);
+                        }
                 if (kinds.Contains(CaseScreen))
                 {
                     var screen = await LConnect.CaseScreen(LConnect.CaseScreenStandalone);
@@ -149,18 +156,22 @@ namespace Stagehand
         public const int CoolerType = 17104896, FanScreenType = 16998400;
         public const string CaseScreenDisplayMode = "vid_1a86&pid_ad26", CaseScreenStandalone = "vid_1cbe&pid_a092";
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
-        static readonly HttpClient Http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11021/"), Timeout = TimeSpan.FromSeconds(10) };
+        static readonly HttpClient Http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11021/"), Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        public static readonly string DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Lian-Li", "L-Connect 3") + Path.DirectorySeparatorChar;
 
-        public static async Task<string> Post(string query, string body)
+        public static async Task<string> Post(string query, string body, int seconds = 10)
         {
-            var response = await Http.PostAsync("?" + query, new StringContent(body, Encoding.UTF8, "application/json"));
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsStringAsync();
+            using (var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(seconds)))
+            {
+                var response = await Http.PostAsync("?" + query, new StringContent(body, Encoding.UTF8, "application/json"), timeout.Token);
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadAsStringAsync();
+            }
         }
 
-        public static async Task<object> Device(string path, string type, string body)
+        public static async Task<object> Device(string path, string type, string body, int seconds = 10)
         {
-            var reply = Json.Deserialize<Dictionary<string, object>>(await Post("action=Device&devicePath=" + Uri.EscapeDataString(Convert.ToBase64String(Encoding.UTF8.GetBytes(path))) + "&type=" + type, body));
+            var reply = Json.Deserialize<Dictionary<string, object>>(await Post("action=Device&devicePath=" + Uri.EscapeDataString(Convert.ToBase64String(Encoding.UTF8.GetBytes(path))) + "&type=" + type, body, seconds));
             if (!(bool)reply["Success"]) throw new InvalidOperationException(type + " failed: " + reply["Message"]);
             return reply["Data"];
         }
@@ -168,18 +179,22 @@ namespace Stagehand
         public const string SetLighting = "action=SetOpenRgbLightEffect";
         const int HoldSpeed = 50000000;
 
-        public static string Solid(string lighting, Color colour, HashSet<string> skip) => Effect(lighting, 3, null, colour, id => !skip.Contains(id));
+        public static string Solid(string lighting, Color colour, HashSet<string> skip) => Effect(lighting, 3, null, null, new[] { colour }, id => !skip.Contains(id));
 
-        public static string Hold(string lighting, HashSet<string> held) => Effect(lighting, 6, HoldSpeed, Colors.Black, held.Contains);
+        public static string Hold(string lighting, HashSet<string> held) => Effect(lighting, 6, HoldSpeed, null, new[] { Colors.Black }, held.Contains);
 
-        static string Effect(string lighting, int uiEffect, int? speed, Color colour, Func<string, bool> selected)
+        public static string Look(string lighting, FanLook look, HashSet<string> shown) =>
+            Effect(lighting, look.Effect, look.Speed > 0 ? 8 - look.Speed : (int?)null, look.Brightness > 0 ? Math.Min(255, 64 * (look.Brightness - 1)) : (int?)null, look.Colours, shown.Contains);
+
+        static string Effect(string lighting, int uiEffect, int? speed, int? brightness, Color[] colours, Func<string, bool> selected)
         {
             var body = Json.Deserialize<Dictionary<string, object>>(lighting);
             body["SelectedList"] = ((IEnumerable)body["MacList"]).Cast<object>().Zip(((IEnumerable)body["SelectedList"]).Cast<object>(), (id, was) => (bool)was && selected(Convert.ToString(id))).ToList();
             var effect = (Dictionary<string, object>)body["LightEffectSet"];
             effect["UIEffect"] = uiEffect;
-            effect["UserColors"] = new[] { LightingPayload.ColourJson(colour) };
+            effect["UserColors"] = colours.Select(LightingPayload.ColourJson).ToArray();
             if (speed != null) effect["SpeedType"] = speed;
+            if (brightness != null) effect["BrightnessType"] = brightness;
             return Json.Serialize(body);
         }
 
@@ -189,7 +204,7 @@ namespace Stagehand
             return index < 0 ? 0 : Convert.ToInt32(((IEnumerable)Json.Deserialize<Dictionary<string, object>>(lighting)[list]).Cast<object>().ElementAt(index));
         }
 
-        public static readonly string SavedLightingPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Lian-Li", "L-Connect 3", "device", Md5("openrgb"), Md5("openrgblighting") + ".0");
+        public static readonly string SavedLightingPath = Path.Combine(DataFolder, "device", Md5("openrgb"), Md5("openrgblighting") + ".0");
 
         public static string SavedLighting()
         {

@@ -1,44 +1,18 @@
-import { Banner, Button, ConfirmDialog, Dialog, Icon, Menu, SegmentedControl, Select, TextField } from '@project-graphite/ui';
+import { Badge, Banner, Button, ConfirmDialog, Dialog, Icon, Menu, OptionGrid, Row, SectionHeading, SegmentedControl, Select, TextField } from './ui/index.ts';
+import './lighting.css';
 import { useState } from 'react';
-import { host, type LightingProfile, type LightingTheme } from '../bridge.ts';
+import { host, type LightingTheme } from '../bridge.ts';
+import { fav } from '../favourites.ts';
+import { profileColours, stripColours } from '../lighting.ts';
 import { useStore } from '../store.tsx';
-import { Note, Row, Section } from './Section.tsx';
+import { EffectStrip } from './EffectStrip.tsx';
 
 const keep = 'keep';
 
-function NameDialog({ title, initial, onClose, onSubmit }: { title: string; initial: string; onClose: () => void; onSubmit: (name: string) => Promise<void> }) {
-  const [name, setName] = useState(initial);
-  const [error, setError] = useState('');
-  const submit = async () => {
-    try {
-      await onSubmit(name.trim());
-      onClose();
-    } catch (failure) {
-      setError((failure as Error).message);
-    }
-  };
-  return (
-    <Dialog onClose={onClose} title={title}>
-      <div className="mt-5 grid gap-5">
-        <TextField autoFocus error={error} label="Name" onChange={(event) => setName(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && name.trim() && submit()} value={name} />
-        <div className="flex justify-end gap-3">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button disabled={!name.trim()} onClick={submit} variant="primary">
-            Save
-          </Button>
-        </div>
-      </div>
-    </Dialog>
-  );
-}
-
-export function ProfilePicker({ manage }: { manage?: boolean }) {
+export function ProfilePicker() {
   const { lighting, setLighting } = useStore();
-  const [dialog, setDialog] = useState<'new' | 'copy' | 'rename' | 'delete' | null>(null);
   const [error, setError] = useState('');
-  if (!lighting || (!manage && lighting.profiles.length === 0)) return null;
-  const active = lighting.profiles.find((profile) => profile.Id === lighting.activeProfile);
-  const close = () => setDialog(null);
+  if (!lighting || lighting.profiles.length === 0) return null;
   const apply = async (id: string) => {
     setError('');
     try {
@@ -47,68 +21,21 @@ export function ProfilePicker({ manage }: { manage?: boolean }) {
       setError((failure as Error).message);
     }
   };
-  const select = (
-    <Select size="small"
-      aria-label="Lighting profile"
-      disabled={!lighting.available || lighting.profiles.length === 0}
-      onChange={apply}
-      options={lighting.profiles.map((profile) => ({ value: profile.Id, label: profile.Name }))}
-      placeholder="No profile"
-      value={active?.Id ?? ''}
-    />
-  );
-  if (!manage) {
-    return (
-      <Row hint={error && <span className="text-danger">{error}</span>} label="Lighting profile">
-        {select}
-      </Row>
-    );
-  }
   return (
-    <>
-      <Row hint={error ? <span className="text-danger">{error}</span> : 'Each profile is a complete set of lighting settings.'} label="Profile">
-        {select}
-        <Button disabled={!lighting.available} onClick={() => setDialog('new')} size="small" variant="secondary">
-          New
-        </Button>
-        {active && (
-          <Menu
-            items={[
-              { label: 'Duplicate', onSelect: () => setDialog('copy') },
-              { label: 'Rename', onSelect: () => setDialog('rename') },
-              { label: 'Delete', onSelect: () => setDialog('delete'), separated: true },
-            ]}
-            label="Profile actions"
-            trigger={<Icon name="more" size={18} />}
-            triggerLabel="Profile actions"
-          />
-        )}
-      </Row>
-      {dialog === 'new' && (
-        <NameDialog initial="" onClose={close} onSubmit={async (name) => setLighting(await host.call('lighting.profile.create', { name, copyFrom: '' }))} title="New profile" />
-      )}
-      {dialog === 'copy' && active && (
-        <NameDialog initial={`${active.Name} copy`} onClose={close} onSubmit={async (name) => setLighting(await host.call('lighting.profile.create', { name, copyFrom: active.Id }))} title="Duplicate profile" />
-      )}
-      {dialog === 'rename' && active && (
-        <NameDialog initial={active.Name} onClose={close} onSubmit={async (name) => setLighting(await host.call('lighting.profile.save', { profile: { ...active, Name: name } }))} title="Rename profile" />
-      )}
-      {dialog === 'delete' && active && (
-        <ConfirmDialog
-          confirmLabel="Delete"
-          onClose={close}
-          onConfirm={async () => setLighting(await host.call('lighting.profile.delete', { id: active.Id }))}
-          title={`Delete ${active.Name}?`}
-          tone="danger"
-        >
-          The lights keep their current look until you apply another profile.
-        </ConfirmDialog>
-      )}
-    </>
+    <Row hint={error && <span className="text-danger">{error}</span>} label="Lighting profile">
+      <Select size="small"
+        aria-label="Lighting profile"
+        disabled={!lighting.available}
+        onChange={apply}
+        options={lighting.profiles.map((profile) => ({ value: profile.Id, label: profile.Name }))}
+        placeholder="No profile"
+        value={lighting.activeProfile}
+      />
+    </Row>
   );
 }
 
-function useApplyTheme() {
+export function useApplyTheme() {
   const { lighting, setLighting, reloadLighting } = useStore();
   const [pending, setPending] = useState<LightingTheme | null>(null);
   const [error, setError] = useState('');
@@ -216,6 +143,13 @@ function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => 
 
 const blankTheme: LightingTheme = { Id: '', Name: '', Profile: '', Screen: 'Stagehand', Template: '' };
 
+export function ThemeStrip({ theme }: { theme: LightingTheme }) {
+  const { lighting } = useStore();
+  const profile = lighting!.profiles.find((existing) => existing.Id === theme.Profile);
+  if (!profile) return <div aria-hidden="true" className="fx"><div className="fx-fill" style={{ background: 'repeating-linear-gradient(135deg, var(--color-line) 0 6px, var(--color-line-soft) 6px 12px)' }} /></div>;
+  return profile.Together ? <EffectStrip colours={stripColours(profile.All)} effect={profile.All.Effect} /> : <EffectStrip colours={profileColours(profile, lighting!.effects)} effect={3} />;
+}
+
 export function ThemesSection() {
   const { lighting, setLighting } = useStore();
   const { apply, dialog, error } = useApplyTheme();
@@ -223,34 +157,42 @@ export function ThemesSection() {
   const [deleting, setDeleting] = useState<LightingTheme | null>(null);
   if (!lighting) return null;
   return (
-    <Section
-      action={
-        <Button disabled={!lighting.available} onClick={() => setEditing({ ...blankTheme, Profile: lighting.activeProfile })} size="small" variant="secondary">
-          New theme
-        </Button>
-      }
-      description="A theme is a lighting profile plus what the case screen shows."
-      title="Themes"
-    >
-      {lighting.themes.length === 0 && <Note>No themes yet.</Note>}
-      {lighting.themes.map((theme) => (
-        <Row
-          hint={`${lighting.profiles.find((profile: LightingProfile) => profile.Id === theme.Profile)?.Name ?? 'Current lighting'} · ${theme.Screen === 'L-Connect' ? 'L-Connect screen' : 'Stagehand lyrics'}`}
-          key={theme.Id}
-          label={theme.Id === lighting.activeTheme ? `${theme.Name} (active)` : theme.Name}
-        >
-          <Button disabled={!lighting.available} onClick={() => apply(theme)} size="small" variant="secondary">
-            Apply
-          </Button>
-          <Button onClick={() => setEditing(theme)} size="small" variant="text">
-            Edit
-          </Button>
-          <Button onClick={() => setDeleting(theme)} size="small" variant="text">
-            Delete
-          </Button>
-        </Row>
-      ))}
-      {error && <Note>{error}</Note>}
+    <div className="grid gap-4">
+      <SectionHeading description="A theme is a lighting profile plus what the case screen shows. Applying one switches both." title="Themes" />
+      {error && <Banner tone="danger">{error}</Banner>}
+      <OptionGrid min="14rem">
+        {lighting.themes.map((theme) => {
+          const active = theme.Id === lighting.activeTheme;
+          return (
+            <div className="profile-card" data-active={active} data-fav={fav.theme(theme.Id)} key={theme.Id}>
+              <button aria-label={`Apply ${theme.Name}`} aria-pressed={active} className="grid gap-2.5 bg-transparent p-0 text-left disabled:opacity-55" disabled={!lighting.available} onClick={() => apply(theme)} type="button">
+                <ThemeStrip theme={theme} />
+                <span className="flex min-w-0 items-center gap-2 pr-9">
+                  <span className="truncate text-body">{theme.Name}</span>
+                  {active && <Badge tone="accent">Active</Badge>}
+                </span>
+              </button>
+              <p className="-mt-1.5 truncate pr-9 text-small text-muted">
+                {lighting.profiles.find((profile) => profile.Id === theme.Profile)?.Name ?? 'Current lighting'} · {theme.Screen === 'L-Connect' ? 'L-Connect screen' : 'Stagehand lyrics'}
+              </p>
+              <div className="absolute right-1.5 bottom-1.5">
+                <Menu
+                  items={[
+                    { label: 'Edit', icon: 'edit', onSelect: () => setEditing(theme) },
+                    { label: 'Delete', icon: 'trash', tone: 'danger', onSelect: () => setDeleting(theme), separated: true },
+                  ]}
+                  label={`${theme.Name} actions`}
+                  size="small"
+                />
+              </div>
+            </div>
+          );
+        })}
+        <button className="profile-card min-h-28" data-new="true" disabled={!lighting.available} onClick={() => setEditing({ ...blankTheme, Profile: lighting.activeProfile })} type="button">
+          <Icon name="plus" size={20} />
+          <span className="text-small">New theme</span>
+        </button>
+      </OptionGrid>
       {editing && <ThemeDialog onClose={() => setEditing(null)} theme={editing} />}
       {deleting && (
         <ConfirmDialog
@@ -264,6 +206,6 @@ export function ThemesSection() {
         </ConfirmDialog>
       )}
       {dialog}
-    </Section>
+    </div>
   );
 }

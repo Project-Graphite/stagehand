@@ -1,6 +1,7 @@
-import { Button, Dialog, SegmentedControl, TextField } from '@project-graphite/ui';
+import { Button, Dialog, SegmentedControl, TextField } from './ui/index.ts';
 import { useEffect, useState } from 'react';
 import { host, type WallpaperItem, type WallpaperList } from '../bridge.ts';
+import { fav } from '../favourites.ts';
 
 function Preview({ item }: { item: WallpaperItem }) {
   return item.preview ? <img alt="" loading="lazy" src={item.preview} /> : <span className="wallpaper-blank" />;
@@ -36,6 +37,7 @@ function Chooser({ list, value, onChoose, onClose }: { list: WallpaperItem[]; va
               <button
                 aria-pressed={item.file === value}
                 className="wallpaper-card"
+                data-fav={fav.wallpaper(item.file)}
                 key={item.file}
                 onClick={() => {
                   onChoose(item.file);

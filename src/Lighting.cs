@@ -47,8 +47,6 @@ namespace Stagehand
 
         public LightingTheme FindTheme(string id) => Themes.FirstOrDefault(theme => theme.Id == id) ?? throw new InvalidOperationException("That theme no longer exists.");
 
-        public string ActiveSignature() => Active == null ? "" : new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(Active);
-
         public Dictionary<string, object> Library() => new Dictionary<string, object>
         {
             ["profiles"] = Profiles,

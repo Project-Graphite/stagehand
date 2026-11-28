@@ -18,6 +18,7 @@ namespace Stagehand
         Color? colour;
         bool pulse, breath, stopping;
         Task pump = Task.CompletedTask;
+        public volatile bool Syncing;
 
         public CaseLighting(Func<CaseSwitches> switches)
         {
@@ -56,6 +57,7 @@ namespace Stagehand
 
         public Task Refresh()
         {
+            if (Syncing) return Task.CompletedTask;
             if (pump.IsCompleted) pump = Pump();
             return pump;
         }

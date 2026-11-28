@@ -20,6 +20,8 @@ namespace Stagehand
         public List<int> Zones = new List<int>();
         public List<int> Warmth = new List<int>();
         public List<bool> Reverse = new List<bool>();
+        public DeviceLighting Setting;
+        public Color[] Palette;
         public byte[] Packet;
     }
 
@@ -138,52 +140,72 @@ namespace Stagehand
         const int Bands = 32;
         const double FrameSeconds = 1.0 / 60, TravelSeconds = 0.55;
         readonly OpenRgbClient client;
+        readonly Settings settings;
         readonly string lighting;
         readonly HashSet<string> openRgbIds;
         readonly Func<string> mode;
         readonly Func<Color> accent;
         readonly List<Glow> glows = new List<Glow>();
+        readonly List<KeyValuePair<Glow, FanLook>> due = new List<KeyValuePair<Glow, FanLook>>();
         readonly Thread thread;
         readonly List<double[]> pulses = new List<double[]>();
         readonly MusicAnalysis analysis = new MusicAnalysis(Bands);
+        readonly MusicEnergy energy = new MusicEnergy();
+        static readonly int[] AutoEffects = { 4, 11, 6, 21 }, AutoSpeeds = { 1, 2, 4, 5 };
         volatile bool stopping;
         Task posting = Task.CompletedTask;
-        double peak, fanLevel;
+        double peak, fanLevel, cycle;
+        bool fromProfile, classic;
+        string fanStyle;
 
         sealed class Glow
         {
-            public readonly HashSet<string> Skip;
-            public readonly double Every, Step;
-            public readonly Func<double> Level;
-            public double At = -1;
-            public Color? Shown;
+            public readonly string Id;
+            public readonly bool Cooler;
+            public readonly DeviceLighting Setting;
+            public readonly Color[] Palette;
+            public double At = -100, Looked = -100;
+            public FanLook Shown;
 
-            public Glow(HashSet<string> skip, double every, double step, Func<double> level)
+            public Glow(string id, DeviceLighting setting, Color[] palette)
             {
-                Skip = skip;
-                Every = every;
-                Step = step;
-                Level = level;
+                Id = id;
+                Cooler = id == "HS2";
+                Setting = setting;
+                Palette = palette;
             }
         }
 
-        public MusicLights(OpenRgbClient client, string lighting, Func<string> mode, Func<Color> accent, bool withFans)
+        public MusicLights(OpenRgbClient client, Settings settings, string lighting, Func<string> mode, Func<Color> accent, bool withFans)
         {
             this.client = client;
+            this.settings = settings;
             this.lighting = lighting;
             this.mode = mode;
             this.accent = accent;
             openRgbIds = LConnect.OpenRgbIds(lighting);
+            var profile = LightingProfiles.Load().Active;
+            DeviceLighting SettingOf(string id) => profile?.Devices.FirstOrDefault(device => device.Id == id);
+            Color[] PaletteOf(DeviceLighting setting)
+            {
+                var colours = setting == null ? null : (profile.Together ? profile.All : setting.Effect).Colors;
+                return colours == null || colours.Count == 0 ? null : colours.Select(colour => (Color)ColorConverter.ConvertFromString(colour)).ToArray();
+            }
             var everything = LConnect.DeviceIds(lighting).ToList();
-            if (withFans && everything.Contains("HS2")) glows.Add(new Glow(new HashSet<string>(everything.Where(id => id != "HS2")), 0.5, 0.15, () => Math.Pow(analysis.Loudness, 1.3)));
-            if (withFans && everything.Any(id => id.Contains(":"))) glows.Add(new Glow(new HashSet<string>(everything.Where(id => !id.Contains(":"))), 1, 0.18, () => 0.12 + 0.88 * fanLevel));
+            if (withFans)
+                foreach (var id in everything.Where(id => id == "HS2" || id.Contains(":")))
+                    glows.Add(new Glow(id, SettingOf(id), PaletteOf(SettingOf(id))));
             var zone = 0;
             foreach (var device in client.Devices)
+            {
+                device.Setting = SettingOf(device.Index.ToString());
+                device.Palette = PaletteOf(device.Setting);
                 foreach (var leds in device.Zones)
                 {
                     device.Warmth.Add(LConnect.DeviceSetting(lighting, "ColorTempList", zone.ToString()));
                     device.Reverse.Add(LConnect.DeviceSetting(lighting, "DirectionList", zone++.ToString()) == 1);
                 }
+            }
             thread = new Thread(Run) { IsBackground = true, Name = "music lights" };
             thread.Start();
         }
@@ -213,8 +235,12 @@ namespace Stagehand
                     last = now;
                     spectrum.Update();
                     Listen(spectrum.Decibels, dt);
+                    cycle = (cycle + dt * 40) % 360;
                     var style = mode();
-                    var tint = accent();
+                    var source = settings.MusicSyncColor;
+                    fromProfile = source == "Profile";
+                    classic = source == "Default" || source == "Rainbow";
+                    var tint = source == "Rainbow" ? Hue(cycle, 1) : accent();
                     foreach (var device in client.Devices)
                     {
                         if (device.Slow && (frame & 1) == 1) continue;
@@ -250,28 +276,64 @@ namespace Stagehand
 
         void Listen(double[] decibels, double dt)
         {
+            analysis.Sensitivity = settings.MusicSyncSensitivity;
+            analysis.Release = settings.MusicSyncSmoothing / 0.12;
             analysis.Update(decibels, dt);
             if (analysis.Onset > 0) pulses.Add(new[] { 0.0, 0.55 + 0.45 * analysis.Onset });
             foreach (var pulse in pulses) pulse[0] += dt / TravelSeconds;
             pulses.RemoveAll(pulse => pulse[0] > 1.3);
             peak = Math.Max(analysis.Loudness, peak - dt * 0.45);
-            fanLevel += (analysis.Loudness - fanLevel) * (1 - Math.Exp(-dt));
+            fanLevel += (analysis.Loudness - fanLevel) * (1 - Math.Exp(-dt * 3));
+            energy.Update(analysis, dt);
         }
 
         void Ambient(double now, Color tint)
         {
             if (!posting.IsCompleted) return;
             posting.GetAwaiter().GetResult();
+            var animated = settings.MusicSyncFanStyle == "Animated";
+            if (settings.MusicSyncFanStyle != fanStyle)
+            {
+                fanStyle = settings.MusicSyncFanStyle;
+                foreach (var glow in glows) glow.Shown = null;
+            }
+            due.Clear();
             foreach (var glow in glows)
             {
-                var wanted = Lit(tint, glow.Level(), 0);
-                if (now - glow.At < glow.Every || glow.Shown is Color shown && Math.Max(Math.Abs(wanted.R - shown.R), Math.Max(Math.Abs(wanted.G - shown.G), Math.Abs(wanted.B - shown.B))) < glow.Step * 255) continue;
-                posting = LConnect.Post(LConnect.SetLighting, LConnect.Solid(lighting, wanted, glow.Skip));
-                glow.At = now;
-                glow.Shown = wanted;
-                return;
+                if (now - glow.At < (animated ? glow.Cooler ? 1.5 : 3.5 : glow.Cooler ? 0.5 : 1) || now - glow.Looked < 0.2) continue;
+                glow.Looked = now;
+                var look = animated ? AnimatedLook(glow, tint) : BrightnessLook(glow, tint);
+                if (glow.Shown == null || !look.Near(glow.Shown, animated ? 0.12 : glow.Cooler ? 0.15 : 0.08)) due.Add(new KeyValuePair<Glow, FanLook>(glow, look));
+            }
+            if (due.Count == 0) return;
+            var first = due[0].Value;
+            var group = due.Where(item => item.Value.Near(first, 1 / 255.0)).ToList();
+            posting = LConnect.Post(LConnect.SetLighting, LConnect.Look(lighting, first, new HashSet<string>(group.Select(item => item.Key.Id))));
+            foreach (var item in group)
+            {
+                item.Key.At = now;
+                item.Key.Shown = item.Value;
             }
         }
+
+        FanLook BrightnessLook(Glow glow, Color tint)
+        {
+            var level = glow.Cooler ? Math.Pow(analysis.Loudness, 1.3) : 0.12 + 0.88 * fanLevel;
+            return new FanLook(3, 0, 0, new[] { Cap(Lit(GlowTint(glow, tint), level * settings.MusicSyncFanIntensity, 0)) });
+        }
+
+        FanLook AnimatedLook(Glow glow, Color tint)
+        {
+            var follow = glow.Cooler ? energy.Follow : energy.Level;
+            var section = energy.Drop ? 3 : glow.Cooler ? Math.Min(3, (int)(follow * 4)) : energy.Bucket;
+            var info = LightingEffects.All.FirstOrDefault(effect => effect.Id == settings.MusicSyncFanEffect) ?? LightingEffects.Find(AutoEffects[section]);
+            var strength = Math.Min(1, settings.MusicSyncFanIntensity * (energy.Drop ? 1 : 0.3 + 0.7 * follow)) * settings.MusicSyncBrightness;
+            return new FanLook(info.Id, info.Speed ? AutoSpeeds[section] : 3, Math.Max(2, Math.Min(5, (int)Math.Round(1 + 4 * strength))), MusicColours.Palette(GlowTint(glow, tint), info.Colors.Length));
+        }
+
+        Color GlowTint(Glow glow, Color tint) => Gain(glow.Setting, fromProfile && glow.Palette != null ? glow.Palette[0] : tint);
+
+        static Color Gain(DeviceLighting setting, Color colour) => setting == null || !LightingPayload.HasGains(setting) ? colour : LightingPayload.Adjust(colour, setting);
 
         void Paint(OpenRgbDevice device, string style, Color tint)
         {
@@ -283,7 +345,8 @@ namespace Stagehand
                 {
                     var place = (led + 0.5) / leds;
                     if (device.Reverse[zone]) place = 1 - place;
-                    var colour = Warm(leds == 1 ? Pulse(tint) : Colour(style, tint, place, leds), device.Warmth[zone]);
+                    var shade = fromProfile && device.Palette != null ? MusicColours.Gradient(device.Palette, place) : tint;
+                    var colour = Cap(Warm(Gain(device.Setting, leds == 1 ? Pulse(shade) : Colour(style, shade, place, leds)), device.Warmth[zone]));
                     device.Packet[at] = colour.R;
                     device.Packet[at + 1] = colour.G;
                     device.Packet[at + 2] = colour.B;
@@ -309,7 +372,8 @@ namespace Stagehand
             var last = (int)Math.Ceiling((place + 0.5 / leds) * Bands - 1e-9) - 1;
             var level = 0.0;
             for (var band = Math.Max(0, first); band <= Math.Min(Bands - 1, Math.Max(first, last)); band++) level = Math.Max(level, analysis.Bands[band]);
-            return Hue(place * 280, 0.02 + 0.98 * level * level);
+            var strength = 0.02 + 0.98 * level * level;
+            return classic ? Hue(place * 280, strength) : Lit(tint, strength, 0);
         }
 
         Color Pulse(Color tint) => Lit(tint, 0.06 + 0.94 * Math.Max(Math.Pow(analysis.Bass, 1.5), analysis.Beat), 0.25 * analysis.Beat);
@@ -323,6 +387,12 @@ namespace Stagehand
             return warmth < 0
                 ? Color.FromRgb(Shift(colour.R, 1 - 0.8 * strength), Shift(colour.G, 1 - 0.2 * strength), Shift(colour.B, 1 + 0.9 * strength))
                 : Color.FromRgb(Shift(colour.R, 1 + 0.9 * strength), Shift(colour.G, 1 + 0.15 * strength), Shift(colour.B, 1 - 0.8 * strength));
+        }
+
+        Color Cap(Color colour)
+        {
+            var cap = settings.MusicSyncBrightness;
+            return cap >= 1 ? colour : Color.FromRgb((byte)(colour.R * cap), (byte)(colour.G * cap), (byte)(colour.B * cap));
         }
 
         static Color Lit(Color tint, double brightness, double white)
@@ -386,6 +456,7 @@ namespace Stagehand
             if (lights == null) return;
             lights.Stop();
             lights = null;
+            lighting.Syncing = false;
             lighting.Reapply();
         }
 
@@ -401,11 +472,13 @@ namespace Stagehand
                 {
                     var snapshot = CaseLighting.TakeSnapshot();
                     withFans = settings.MusicSyncFans;
-                    lights = new MusicLights(client, snapshot, () => settings.MusicSyncMode, () => window.CoverAccent, withFans);
+                    lighting.Syncing = true;
+                    lights = new MusicLights(client, settings, snapshot, () => settings.MusicSyncMode, () => settings.MusicSyncColor == "Cover" || settings.MusicSyncColor == "Profile" ? window.CoverAccent : Graphite.ParseColor(settings.MusicSyncColor, window.SceneAccent), withFans);
                     lastFailure = null;
                 }
                 catch
                 {
+                    lighting.Syncing = false;
                     client.Dispose();
                     throw;
                 }

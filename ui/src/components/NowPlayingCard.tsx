@@ -1,11 +1,10 @@
-import Slider from '@mui/material/Slider';
-import { Badge, Button, type BadgeTone } from '@project-graphite/ui';
+import { Badge, Button, Slider } from './ui/index.ts';
 import { useEffect, useRef, useState } from 'react';
 import { host, type NowPlaying, type SpotifyRemote } from '../bridge.ts';
 import { clock, signed } from '../format.ts';
 import { useNowPlaying } from '../store.tsx';
 
-const lyricsLabel: Record<string, [string, BadgeTone]> = {
+const lyricsLabel: Record<string, [string, 'live' | 'wip' | 'muted']> = {
   Synced: ['Synced lyrics', 'live'],
   Unsynced: ['Unsynced lyrics', 'wip'],
   'Not found': ['No lyrics found', 'muted'],
@@ -54,18 +53,17 @@ function Scrubber({ label, value, max, step, onCommit }: { label: string; value:
   useEffect(() => () => window.clearTimeout(release.current), []);
   return (
     <Slider
-      aria-label={label}
+      label={label}
       max={max}
       min={0}
-      onChange={(_, next) => {
+      onChange={(next) => {
         window.clearTimeout(release.current);
         setHeld(next);
       }}
-      onChangeCommitted={(_, next) => {
+      onCommit={(next) => {
         onCommit(next);
         release.current = window.setTimeout(() => setHeld(null), 1500);
       }}
-      size="small"
       step={step}
       value={held ?? value}
     />
@@ -84,7 +82,7 @@ function Seek({ now }: { now: NowPlaying }) {
 
 function Volume({ level }: { level: number }) {
   return (
-    <div className="flex w-56 items-center gap-3 text-muted">
+    <div className="flex w-44 items-center gap-2 text-muted">
       <Glyph glyph="speaker" size={18} />
       <Scrubber label="App volume" max={100} onCommit={(next) => host.call('media.volume', { level: next / 100 })} step={1} value={Math.round(level * 100)} />
     </div>
@@ -107,10 +105,10 @@ function UpNext({ queue }: { queue: SpotifyRemote['queue'] }) {
   return (
     <div className="grid gap-2 border-t border-line-soft pt-3">
       <p className="text-small text-muted">Up next</p>
-      <ul className="grid gap-2">
+      <ul className="flex gap-4 overflow-hidden">
         {queue.map((queued, index) => (
-          <li className="flex items-center gap-3" key={`${queued.title}-${index}`}>
-            {queued.cover ? <img alt="" className="size-9 shrink-0 rounded-md object-cover" src={queued.cover} /> : <div className="size-9 shrink-0 rounded-md bg-raised" />}
+          <li className="flex min-w-0 flex-1 items-center gap-3" key={`${queued.title}-${index}`}>
+            {queued.cover ? <img alt="" className="size-9 shrink-0 rounded-(--radius-mark) object-cover" src={queued.cover} /> : <div className="size-9 shrink-0 rounded-(--radius-mark) bg-raised" />}
             <div className="min-w-0">
               <p className="truncate text-small text-ink">{queued.title}</p>
               <p className="truncate text-micro text-muted">{queued.artist}</p>
@@ -127,10 +125,10 @@ export function NowPlayingCard() {
 
   if (!now) {
     return (
-      <div className="flex items-center gap-4 rounded-(--radius-card) border border-line bg-surface/60 p-4">
-        <div className="size-16 shrink-0 rounded-(--radius-panel) bg-raised" />
+      <div className="panel flex items-center gap-4 p-5">
+        <div className="size-20 shrink-0 rounded-(--radius-panel) bg-raised" />
         <div>
-          <p className="text-h3 text-ink">Nothing playing</p>
+          <p className="text-h2 text-ink">Nothing playing</p>
           <p className="text-small text-muted">Play something in Spotify, a browser or any media app.</p>
         </div>
       </div>
@@ -141,51 +139,56 @@ export function NowPlayingCard() {
   const nudge = (step: number) => host.call('sync.nudge', { step });
 
   return (
-    <div className="grid gap-4 rounded-(--radius-card) border border-line bg-surface/60 p-4">
-      <div className="flex items-center gap-4">
-        {now.artwork ? (
-          <img alt="" className="size-16 shrink-0 rounded-(--radius-panel) object-cover" src={now.artwork} />
-        ) : (
-          <div className="size-16 shrink-0 rounded-(--radius-panel) bg-raised" />
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-h2 text-ink">{now.title}</p>
-          <p className="truncate text-small text-muted">{[now.artist, now.album].filter(Boolean).join(' · ')}</p>
-          {status && (
-            <div className="mt-1.5">
-              <Badge tone={status[1]}>{status[0]}</Badge>
+    <div className="panel relative isolate overflow-hidden">
+      {now.artwork && <img alt="" aria-hidden="true" className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-20 blur-3xl" src={now.artwork} />}
+      <div className="grid gap-4 p-5">
+        <div className="flex gap-5">
+          {now.artwork ? (
+            <img alt="" className="size-32 shrink-0 rounded-(--radius-panel) object-cover shadow-pop" src={now.artwork} />
+          ) : (
+            <div className="size-32 shrink-0 rounded-(--radius-panel) bg-raised" />
+          )}
+          <div className="grid min-w-0 flex-1 content-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-title text-ink">{now.title}</p>
+              <p className="truncate text-body text-muted">{[now.artist, now.album].filter(Boolean).join(' · ')}</p>
+              {status && (
+                <div className="mt-2">
+                  <Badge tone={status[1]}>{status[0]}</Badge>
+                </div>
+              )}
             </div>
-          )}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-1">
+                {now.shuffle !== null && <Transport active={now.shuffle} glyph="shuffle" label={now.shuffle ? 'Shuffle on' : 'Shuffle off'} onClick={() => host.call('media.control', { action: 'shuffle' })} />}
+                <Transport glyph="previous" label="Previous" onClick={() => host.call('media.control', { action: 'previous' })} />
+                <Transport glyph={now.playing ? 'pause' : 'play'} label={now.playing ? 'Pause' : 'Play'} onClick={() => host.call('media.control', { action: 'playPause' })} primary />
+                <Transport glyph="next" label="Next" onClick={() => host.call('media.control', { action: 'next' })} />
+                {now.repeat !== null && (
+                  <Transport active={now.repeat !== 'None'} glyph={now.repeat === 'Track' ? 'repeatOne' : 'repeat'} label={{ None: 'Repeat off', List: 'Repeat all', Track: 'Repeat this song' }[now.repeat]} onClick={() => host.call('media.control', { action: 'repeat' })} />
+                )}
+              </div>
+              <div className="flex items-center gap-4">
+                {now.volume !== null && <Volume level={now.volume} />}
+                {now.spotify && <Like liked={now.spotify.liked} />}
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          {now.shuffle !== null && <Transport active={now.shuffle} glyph="shuffle" label={now.shuffle ? 'Shuffle on' : 'Shuffle off'} onClick={() => host.call('media.control', { action: 'shuffle' })} />}
-          <Transport glyph="previous" label="Previous" onClick={() => host.call('media.control', { action: 'previous' })} />
-          <Transport glyph={now.playing ? 'pause' : 'play'} label={now.playing ? 'Pause' : 'Play'} onClick={() => host.call('media.control', { action: 'playPause' })} primary />
-          <Transport glyph="next" label="Next" onClick={() => host.call('media.control', { action: 'next' })} />
-          {now.repeat !== null && (
-            <Transport active={now.repeat !== 'None'} glyph={now.repeat === 'Track' ? 'repeatOne' : 'repeat'} label={{ None: 'Repeat off', List: 'Repeat all', Track: 'Repeat this song' }[now.repeat]} onClick={() => host.call('media.control', { action: 'repeat' })} />
-          )}
-        </div>
-      </div>
-      {now.durationSeconds > 0 && <Seek now={now} />}
-      {(now.volume !== null || now.spotify) && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {now.volume !== null ? <Volume level={now.volume} /> : <span />}
-          {now.spotify && <Like liked={now.spotify.liked} />}
-        </div>
-      )}
-      {now.spotify && <UpNext queue={now.spotify.queue} />}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3">
-        <p className="text-small text-muted">
-          Lyrics timing for this song: <span className="text-ink">{now.nudgeSeconds === 0 ? 'in sync' : signed(now.nudgeSeconds, 1, 's')}</span>
-        </p>
-        <div className="flex gap-2">
-          <Button size="small" variant="secondary" onClick={() => nudge(0.1)}>
-            Earlier
-          </Button>
-          <Button size="small" variant="secondary" onClick={() => nudge(-0.1)}>
-            Later
-          </Button>
+        {now.durationSeconds > 0 && <Seek now={now} />}
+        {now.spotify && <UpNext queue={now.spotify.queue} />}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3">
+          <p className="text-small text-muted">
+            Lyrics timing for this song: <span className="text-ink">{now.nudgeSeconds === 0 ? 'in sync' : signed(now.nudgeSeconds, 1, 's')}</span>
+          </p>
+          <div className="flex gap-2">
+            <Button size="small" variant="secondary" onClick={() => nudge(0.1)}>
+              Earlier
+            </Button>
+            <Button size="small" variant="secondary" onClick={() => nudge(-0.1)}>
+              Later
+            </Button>
+          </div>
         </div>
       </div>
     </div>

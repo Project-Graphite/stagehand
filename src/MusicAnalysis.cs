@@ -6,6 +6,7 @@ namespace Stagehand
     sealed class MusicAnalysis
     {
         const double Range = 24, FloorDecibels = -105, PeakFall = 8, QuietestBand = 22;
+        public double Sensitivity = 1, Release = 1;
         const int BassBands = 10, KickBands = 8;
         readonly double[] bands, peaks, kickNow, kickBefore, kickEarlier;
         readonly Meter loudness = new Meter(9, 1.5), bass = new Meter(12, 2);
@@ -37,11 +38,12 @@ namespace Stagehand
             {
                 peaks[band] = Math.Max(Math.Max(decibels[band], peaks[band] - PeakFall * dt), FloorDecibels);
                 var ceiling = Math.Max(peaks[band], topPeak - QuietestBand);
-                var target = Math.Max(0, Math.Min(1, (decibels[band] - ceiling + Range) / Range));
-                bands[band] += (target - bands[band]) * (1 - Math.Exp(-dt / (target > bands[band] ? 0.015 : 0.12)));
+                var range = Range * Sensitivity;
+                var target = Math.Max(0, Math.Min(1, (decibels[band] - ceiling + range) / range));
+                bands[band] += (target - bands[band]) * (1 - Math.Exp(-dt / (target > bands[band] ? 0.015 : 0.12 * Release)));
             }
-            loudness.Update(Power(decibels, decibels.Length), dt);
-            bass.Update(Power(decibels, BassBands), dt);
+            loudness.Update(Power(decibels, decibels.Length), dt, Sensitivity, Release);
+            bass.Update(Power(decibels, BassBands), dt, Sensitivity, Release);
             DetectOnset(decibels, dt);
         }
 
@@ -79,11 +81,12 @@ namespace Stagehand
 
             public double Value { get; private set; }
 
-            public void Update(double decibels, double dt)
+            public void Update(double decibels, double dt, double sensitivity, double release)
             {
                 peak = Math.Max(Math.Max(decibels, peak - fall * dt), FloorDecibels);
-                var target = Math.Max(0, Math.Min(1, (decibels - peak + range) / range));
-                Value += (target - Value) * (1 - Math.Exp(-dt / (target > Value ? 0.03 : 0.15)));
+                var scaled = range * sensitivity;
+                var target = Math.Max(0, Math.Min(1, (decibels - peak + scaled) / scaled));
+                Value += (target - Value) * (1 - Math.Exp(-dt / (target > Value ? 0.03 : 0.15 * release)));
             }
         }
     }

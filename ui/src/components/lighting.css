@@ -1,0 +1,182 @@
+.fx {
+  position: relative;
+  height: 1.5rem;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background: #0b0c0f;
+  --fx-dark: #0b0c0f;
+}
+
+.fx[data-size='large'] {
+  height: 2.25rem;
+}
+
+.fx > *,
+.fx::before {
+  animation-play-state: paused;
+}
+
+.fx[data-live='true'] > *,
+.fx[data-live='true']::before,
+:is(.tile, .profile-card):is(:hover, :focus-within, [aria-pressed='true'], [data-active='true']) .fx > *,
+:is(.tile, .profile-card):is(:hover, :focus-within, [aria-pressed='true'], [data-active='true']) .fx::before {
+  animation-play-state: running;
+}
+
+.fx-fill {
+  position: absolute;
+  inset: 0;
+}
+
+.fx-flow {
+  background-size: 200% 100%;
+  animation: fx-flow 3s linear infinite;
+}
+
+.fx-morph {
+  animation: fx-hue 5s linear infinite;
+}
+
+.fx-pulse {
+  animation: fx-breathe 2.4s ease-in-out infinite;
+}
+
+.fx-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  animation: fx-meteor 2.2s linear infinite;
+}
+
+.fx-dot {
+  position: absolute;
+  top: 25%;
+  width: 0.5rem;
+  height: 50%;
+  border-radius: 0.2rem;
+  opacity: 0.15;
+  animation: fx-twinkle 1.6s ease-in-out infinite;
+}
+
+.fx-ring {
+  position: absolute;
+  top: -50%;
+  left: 20%;
+  width: 60%;
+  height: 200%;
+  border-radius: 50%;
+  animation: fx-ripple 2.4s ease-out infinite;
+}
+
+@keyframes fx-flow {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes fx-hue {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
+@keyframes fx-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes fx-meteor {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes fx-twinkle {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes fx-ripple {
+  from {
+    opacity: 0.9;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+.profile-card {
+  position: relative;
+  display: grid;
+  gap: 0.625rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  padding: 0.625rem;
+  transition: border-color var(--duration-fast), background var(--duration-fast);
+}
+
+.profile-card:hover {
+  border-color: color-mix(in srgb, var(--color-muted) 50%, var(--color-line));
+  background: var(--color-raised);
+}
+
+.profile-card[data-active='true'] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface));
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.profile-card[data-new='true'] {
+  place-items: center;
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.profile-card[data-new='true']:hover {
+  color: var(--color-ink);
+}
+
+.device-card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.device-card[data-off='true'] .device-info {
+  opacity: 0.55;
+}
+
+.chip-colour {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  border: 2px solid var(--color-surface);
+  border-radius: 999px;
+  outline: 1px solid var(--color-line);
+  cursor: pointer;
+}
+
+.chip-colour[aria-pressed='true'] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

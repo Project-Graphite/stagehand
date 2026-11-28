@@ -35,7 +35,7 @@ namespace Stagehand
         [StructLayout(LayoutKind.Sequential)] struct ThumbnailProperties { public int Flags; public Bounds Destination, Source; public byte Opacity; public bool Visible, SourceClientAreaOnly; }
 
         const string AppOrigin = "https://app.stagehand/";
-        const string MediaOrigin = "https://media.stagehand/";
+        internal const string MediaOrigin = "https://media.stagehand/";
         static readonly string[] AllowedLinks = { "https://github.com/Project-Graphite/stagehand" };
         static readonly Dictionary<string, string> MediaTypes = new Dictionary<string, string>
         {
@@ -150,6 +150,32 @@ namespace Stagehand
                 case "case.setScreens":
                     await CaseSwitches.Load().SetScreensOffAsync(!(bool)args["on"], settings.ScreensExcluded);
                     return CaseState();
+                case "screens.get": return await CaseScreens.StateAsync();
+                case "screens.templates": return await CaseScreens.TemplatesAsync((string)args["kind"]);
+                case "screens.fan.brightness":
+                    await CaseScreens.SetFanBrightnessAsync((string)args["hubId"], Convert.ToInt32(args["level"]));
+                    return await CaseScreens.StateAsync();
+                case "screens.fan.rotation":
+                    await CaseScreens.SetFanRotationAsync((string)args["hubId"], Convert.ToInt32(args["rotation"]));
+                    return await CaseScreens.StateAsync();
+                case "screens.fan.template":
+                    await CaseScreens.ApplyFanTemplateAsync((string)args["hubId"], Convert.ToInt32(args["pos"]), (string)args["id"], Convert.ToInt32(args["scope"]), (bool)args["all"]);
+                    return await CaseScreens.StateAsync();
+                case "screens.fan.startup":
+                    await CaseScreens.ApplyFanStartupAsync((string)args["hubId"], Convert.ToInt32(args["pos"]), (string)args["id"], (bool)args["all"]);
+                    return await CaseScreens.StateAsync();
+                case "screens.cooler.set":
+                    await CaseScreens.SetCoolerAsync(args);
+                    return await CaseScreens.StateAsync();
+                case "screens.cooler.apply":
+                    await CaseScreens.ApplyCoolerAsync((string)args["kind"], (string)args["id"]);
+                    return await CaseScreens.StateAsync();
+                case "screens.background":
+                    var background = ChooseBackground();
+                    if (background == null) return null;
+                    if (args.ContainsKey("hubId")) await CaseScreens.SetFanBackgroundAsync((string)args["hubId"], Convert.ToInt32(args["pos"]), background);
+                    else await CaseScreens.SetCoolerBackgroundAsync(background);
+                    return await CaseScreens.StateAsync();
                 case "sleep.start":
                     new SleepTimer { Until = DateTime.UtcNow.AddMinutes(Convert.ToDouble(args["minutes"])), Lights = caseAvailable && settings.SleepLights, Screens = caseAvailable && settings.SleepScreens }.Save();
                     return SleepState();
@@ -229,9 +255,10 @@ namespace Stagehand
                 {
                     ["id"] = layout.Id,
                     ["name"] = layout.Name,
+                    ["scrim"] = layout.Scrim,
                     ["slots"] = layout.Slots.Select(slot => new Dictionary<string, object>
                     {
-                        ["label"] = slot.Label, ["default"] = slot.Default, ["weight"] = slot.Fixed == 0 ? slot.Weight : 0, ["fixed"] = slot.Fixed, ["line"] = slot.Line
+                        ["label"] = slot.Label, ["default"] = slot.Default, ["weight"] = slot.Fixed == 0 ? slot.Weight : 0, ["fixed"] = slot.Fixed, ["gap"] = slot.Gap, ["edge"] = slot.Edge, ["minWidth"] = slot.MinWidth, ["line"] = slot.Line, ["tile"] = slot.Tile
                     }).ToList()
                 }).ToList(),
                 ["widgets"] = SceneWidgets.All.Select(widget => new Dictionary<string, string> { ["id"] = widget.Key, ["label"] = widget.Value }).ToList(),
@@ -418,9 +445,15 @@ namespace Stagehand
                 Respond(e, new MemoryStream(track.Artwork), "image/jpeg");
                 return;
             }
-            if (path == "/media" && QueryValue(e.Request.Uri, "path") is string mediaPath && settings.Scenes.Any(scene => string.Equals(scene.MediaPath, mediaPath, StringComparison.OrdinalIgnoreCase))) file = mediaPath;
+            if (path == "/media" && QueryValue(e.Request.Uri, "path") is string mediaPath && (string.Equals(settings.Backdrop.MediaPath, mediaPath, StringComparison.OrdinalIgnoreCase) || settings.Scenes.Any(scene => string.Equals(scene.MediaPath, mediaPath, StringComparison.OrdinalIgnoreCase)))) file = mediaPath;
             else if (path == "/wallpaper" && QueryValue(e.Request.Uri, "file") is string project) file = WallpaperEngine.Find(project)?.PreviewPath;
-            if (file != null && File.Exists(file) && MediaTypes.TryGetValue(Path.GetExtension(file).ToLowerInvariant(), out var type)) Respond(e, File.OpenRead(file), type);
+            else if (path == "/lconnect") file = CaseScreens.Resolve(QueryValue(e.Request.Uri, "path"));
+            else if (path == "/screen-still" && CaseScreens.Still(QueryValue(e.Request.Uri, "key")) is byte[] still)
+            {
+                Respond(e, new MemoryStream(still), "image/jpeg");
+                return;
+            }
+            if (file != null && File.Exists(file) && MediaTypes.TryGetValue(Path.GetExtension(file).ToLowerInvariant(), out var type)) Respond(e, new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), type);
             else Respond(e, null, null);
         }
 

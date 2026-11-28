@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { host, type AppInfo, type CaseState, type HostEvents, type LightingLibrary, type LightingState, type NowPlaying, type PcReading, type Settings, type SleepState } from './bridge.ts';
 
 interface Store {
@@ -43,8 +43,13 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
   const setSettings = useCallback((settings: Settings) => setState((current) => current && { ...current, settings }), []);
   const setApp = useCallback((patch: Partial<AppInfo>) => setState((current) => current && { ...current, app: { ...current.app, ...patch } }), []);
 
-  if (!state) return fallback;
-  return <StoreContext.Provider value={{ ...state, caseState, setCaseState, lighting, setLighting, reloadLighting, update, setSettings, setApp }}>{children}</StoreContext.Provider>;
+  const value = useMemo(
+    () => state && { ...state, caseState, setCaseState, lighting, setLighting, reloadLighting, update, setSettings, setApp },
+    [state, caseState, lighting, setLighting, reloadLighting, update, setSettings, setApp],
+  );
+
+  if (!value) return fallback;
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
 export function useStore() {

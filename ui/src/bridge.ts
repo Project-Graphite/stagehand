@@ -1,19 +1,82 @@
 export type SceneBackground = 'Cover' | 'Media' | 'Wallpaper' | 'Plain';
 export type VisualizerStyle = 'Off' | 'Bars' | 'Mirror' | 'Wave' | 'Ribbon';
 
-export interface Scene {
-  Id: string;
-  Name: string;
+export interface Backdrop {
   Background: SceneBackground;
   MediaPath: string;
   MediaZoom: number;
   MediaFocusX: number;
   MediaFocusY: number;
   WallpaperFile: string;
+  Blur: number;
+  Brightness: number;
+  Saturation: number;
+}
+
+export interface SlotConfig {
+  Weight: number;
+  Fixed: number;
+  Gap: number;
+  Edge: number;
+  MinWidth: number;
+  Line: boolean;
+  Tile: boolean;
+}
+
+export type ClockWeight = 'Light' | 'Regular' | 'Bold';
+export type PcStyle = 'Auto' | 'Tiles' | 'Bars' | 'Compact';
+
+export interface SceneOptions {
+  ClockHour24: boolean;
+  ClockSeconds: boolean;
+  ClockDate: boolean;
+  ClockDateStyle: 'Full' | 'Short' | 'Numeric';
+  ClockScale: number;
+  ClockWeight: ClockWeight;
+  PcCpu: boolean;
+  PcGpu: boolean;
+  PcVram: boolean;
+  PcRam: boolean;
+  PcStyle: PcStyle;
+  PcDetails: boolean;
+  CoverScale: number;
+  CoverRadius: number;
+  CoverShadow: boolean;
+  CoverTitle: boolean;
+  CoverArtist: boolean;
+  DetailsProgress: boolean;
+  DetailsAlbum: boolean;
+  DetailsTrack: boolean;
+  WeatherCondition: boolean;
+  WeatherRange: boolean;
+}
+
+export interface Scene {
+  Id: string;
+  Name: string;
+  UseSharedBackground: boolean;
+  Background: SceneBackground;
+  MediaPath: string;
+  MediaZoom: number;
+  MediaFocusX: number;
+  MediaFocusY: number;
+  WallpaperFile: string;
+  Blur: number;
+  Brightness: number;
+  Saturation: number;
   Layout: string;
   Widgets: string[];
+  Slots: SlotConfig[];
+  Scrim: 'Gradient' | 'Flat' | 'None';
   Visualizer: VisualizerStyle;
+  VisualizerColor: string;
+  VisualizerOpacity: number;
+  VisualizerHeight: number;
+  VisualizerPosition: 'Bottom' | 'Top';
   Dim: number;
+  Accent: string;
+  TextColor: string;
+  Options: SceneOptions;
 }
 
 export interface Settings {
@@ -46,6 +109,27 @@ export interface Settings {
   MusicSync: boolean;
   MusicSyncMode: 'Spectrum' | 'Pulse' | 'Wave' | 'Meter';
   MusicSyncFans: boolean;
+  Backdrop: Backdrop;
+  BackdropMigrated: boolean;
+  TransitionSeconds: number;
+  LyricActiveColor: string;
+  LyricInactiveColor: string;
+  LyricLineSpacing: number;
+  LyricGlow: number;
+  LyricAnimation: number;
+  LyricVisibleLines: number;
+  MusicSyncSensitivity: number;
+  MusicSyncSmoothing: number;
+  MusicSyncBrightness: number;
+  MusicSyncColor: string;
+  MusicSyncFanIntensity: number;
+  MusicSyncFanStyle: 'Brightness' | 'Animated';
+  MusicSyncFanEffect: number;
+  CoverMotion: number;
+  HoverControls: boolean;
+  KeepWindowsOff: boolean;
+  SleepFadeSeconds: number;
+  Favourites: string[];
 }
 
 export interface DisplayInfo {
@@ -58,12 +142,17 @@ export interface SlotInfo {
   default: string;
   weight: number;
   fixed: number;
+  gap: number;
+  edge: number;
+  minWidth: number;
   line: boolean;
+  tile: boolean;
 }
 
 export interface LayoutInfo {
   id: string;
   name: string;
+  scrim: 'Gradient' | 'Flat' | 'None';
   slots: SlotInfo[];
 }
 
@@ -159,6 +248,54 @@ export interface CaseState {
   screenDevices: CaseDevice[];
 }
 
+export interface ScreenPreview {
+  url: string;
+  video: boolean;
+}
+
+export interface FanScreen {
+  pos: number;
+  preview: ScreenPreview | null;
+}
+
+export interface FanGroup {
+  hubId: string;
+  name: string;
+  brightness: number;
+  restoreLevel: number;
+  rotation: number;
+  screens: FanScreen[];
+}
+
+export interface CoolerScreen {
+  on: boolean;
+  brightness: number;
+  offlineClock: boolean;
+  tubeOrientation: number;
+  split: number;
+  content: number;
+  template2d: string;
+  template3d: string;
+  themeInfoId: string;
+  preview: ScreenPreview | null;
+  overlay: string | null;
+}
+
+export interface ScreensState {
+  fans: FanGroup[];
+  cooler: CoolerScreen | null;
+}
+
+export type TemplateKind = 'fan' | 'startup' | 'cooler2d' | 'cooler3d' | 'theme';
+
+export interface ScreenTemplate {
+  id: string;
+  preview: string | null;
+  scope: number;
+  type: number;
+  landscape?: boolean;
+}
+
 export interface EffectInfo {
   Id: number;
   Name: string;
@@ -181,6 +318,9 @@ export interface DeviceLighting {
   Included: boolean;
   Reverse: boolean;
   Warmth: number;
+  Red: number;
+  Green: number;
+  Blue: number;
   Effect: EffectSetting;
 }
 
@@ -287,6 +427,15 @@ export interface HostMethods {
   'lighting.theme.save': [{ theme: LightingTheme }, LightingLibrary];
   'lighting.theme.apply': [{ id: string }, LightingLibrary];
   'lighting.theme.delete': [{ id: string }, LightingLibrary];
+  'screens.get': [void, ScreensState];
+  'screens.templates': [{ kind: TemplateKind }, ScreenTemplate[]];
+  'screens.fan.brightness': [{ hubId: string; level: number }, ScreensState];
+  'screens.fan.rotation': [{ hubId: string; rotation: number }, ScreensState];
+  'screens.fan.template': [{ hubId: string; pos: number; id: string; scope: number; all: boolean }, ScreensState];
+  'screens.fan.startup': [{ hubId: string; pos: number; id: string; all: boolean }, ScreensState];
+  'screens.cooler.set': [Partial<Pick<CoolerScreen, 'on' | 'brightness' | 'offlineClock' | 'tubeOrientation'>>, ScreensState];
+  'screens.cooler.apply': [{ kind: '2d' | '3d' | 'theme'; id: string }, ScreensState];
+  'screens.background': [{ hubId?: string; pos?: number }, ScreensState | null];
   'sleep.start': [{ minutes: number }, SleepState];
   'sleep.cancel': [void, SleepState];
   'sync.nudge': [{ step: number }, number];

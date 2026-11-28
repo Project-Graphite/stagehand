@@ -1,5 +1,5 @@
-import { Banner, Button, Dialog, IconButton, SegmentedControl, Select, TextField, TimePicker } from '@project-graphite/ui';
-import { useEffect, useState } from 'react';
+import { Banner, Button, Dialog, Icon, IconButton, OptionGrid, SegmentedControl, Select, TextField, TimePicker, type IconName } from './ui/index.ts';
+import { useEffect, useState, type ReactNode } from 'react';
 import { host, type ActionType, type AutomationRule, type RuleAction, type RuleTrigger, type TriggerType } from '../bridge.ts';
 import { actionChoices, channelOf, newAction, newTrigger, triggerChoices, type Context } from '../rules.ts';
 import { useStore } from '../store.tsx';
@@ -35,9 +35,19 @@ function TriggerParameters({ trigger, apps, onChange }: { trigger: RuleTrigger; 
         </>
       );
     case 'idle':
-      return <Select size="small" aria-label="Idle for" onChange={(value) => onChange({ Number: Number(value) })} options={numberOptions(minuteChoices, trigger.Number, 'min')} value={String(trigger.Number)} />;
+      return (
+        <div className="flex items-center gap-2 text-small text-muted">
+          Idle for
+          <Select size="small" aria-label="Idle for" onChange={(value) => onChange({ Number: Number(value) })} options={numberOptions(minuteChoices, trigger.Number, 'min')} value={String(trigger.Number)} />
+        </div>
+      );
     case 'gpuHot':
-      return <Select size="small" aria-label="GPU limit" onChange={(value) => onChange({ Number: Number(value) })} options={numberOptions(gpuChoices, trigger.Number, '°C')} value={String(trigger.Number)} />;
+      return (
+        <div className="flex items-center gap-2 text-small text-muted">
+          Above
+          <Select size="small" aria-label="GPU limit" onChange={(value) => onChange({ Number: Number(value) })} options={numberOptions(gpuChoices, trigger.Number, '°C')} value={String(trigger.Number)} />
+        </div>
+      );
     default:
       return null;
   }
@@ -60,14 +70,48 @@ function ActionParameters({ action, context, onChange }: { action: RuleAction; c
   }
 }
 
-function Step({ select, onRemove, removeLabel, children }: { select: React.ReactNode; onRemove?: () => void; removeLabel: string; children: React.ReactNode }) {
+function TypeGrid<T extends string>({ choices, onPick, taken }: { choices: { value: T; label: string; icon: IconName }[]; onPick: (value: T) => void; taken?: (value: T) => boolean }) {
   return (
-    <div className="grid gap-3 rounded-(--radius-panel) border border-line p-3">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">{select}</div>
-        {onRemove && <IconButton icon="x" label={removeLabel} onClick={onRemove} />}
+    <OptionGrid min="10rem">
+      {choices.map((choice) => (
+        <button className="tile disabled:cursor-not-allowed disabled:opacity-45" disabled={taken?.(choice.value)} key={choice.value} onClick={() => onPick(choice.value)} type="button">
+          <Icon className="text-muted" name={choice.icon} size={18} />
+          <span className="text-small">{choice.label}</span>
+        </button>
+      ))}
+    </OptionGrid>
+  );
+}
+
+function Step({ icon, title, onRemove, removeLabel, picker, children }: { icon: IconName; title: string; onRemove?: () => void; removeLabel: string; picker: (done: () => void) => ReactNode; children?: ReactNode }) {
+  const [changing, setChanging] = useState(false);
+  return (
+    <div className="grid gap-3 rounded-(--radius-panel) border border-line bg-surface p-3">
+      <div className="flex items-center gap-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-(--radius-field) bg-raised text-muted">
+          <Icon name={icon} size={16} />
+        </span>
+        <p className="min-w-0 flex-1 text-body">{title}</p>
+        <Button onClick={() => setChanging(!changing)} size="small" variant="text">
+          {changing ? 'Keep' : 'Change'}
+        </Button>
+        {onRemove && <IconButton icon="x" label={removeLabel} onClick={onRemove} size="small" />}
       </div>
-      {children}
+      {changing ? picker(() => setChanging(false)) : children}
+    </div>
+  );
+}
+
+function Adder({ label, children }: { label: string; children: (done: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="grid gap-3">
+      <div>
+        <Button icon={open ? 'x' : 'plus'} onClick={() => setOpen(!open)} size="small" variant="secondary">
+          {open ? 'Cancel' : label}
+        </Button>
+      </div>
+      {open && children(() => setOpen(false))}
     </div>
   );
 }
@@ -83,8 +127,7 @@ export function RuleEditor({ rule, onClose, onSaved }: { rule: AutomationRule; o
 
   const setTrigger = (index: number, patch: Partial<RuleTrigger>) => setDraft({ ...draft, Triggers: draft.Triggers.map((trigger, at) => (at === index ? { ...trigger, ...patch } : trigger)) });
   const setAction = (index: number, next: RuleAction) => setDraft({ ...draft, Actions: draft.Actions.map((action, at) => (at === index ? next : action)) });
-  const usedChannels = (except: number) => new Set(draft.Actions.filter((_, at) => at !== except).map((action) => channelOf(action.Type)));
-  const freeActions = (except: number) => actionChoices.filter((choice) => !usedChannels(except).has(choice.channel));
+  const channelTaken = (except: number) => (type: ActionType) => draft.Actions.some((action, at) => at !== except && channelOf(action.Type) === channelOf(type));
 
   const save = async () => {
     try {
@@ -96,12 +139,12 @@ export function RuleEditor({ rule, onClose, onSaved }: { rule: AutomationRule; o
   };
 
   return (
-    <Dialog onClose={onClose} title={rule.Id ? 'Edit rule' : 'New rule'}>
+    <Dialog onClose={onClose} title={rule.Id ? 'Edit rule' : 'New rule'} width="42rem">
       <div className="mt-5 grid gap-6">
         <TextField autoFocus label="Name" onChange={(event) => setDraft({ ...draft, Name: event.target.value })} value={draft.Name} />
 
         <section className="grid gap-3">
-          <p className="text-body text-ink">When</p>
+          <p className="text-h3">When</p>
           {draft.Triggers.length > 1 && (
             <SegmentedControl<'All' | 'Any'>
               label="Match"
@@ -113,35 +156,83 @@ export function RuleEditor({ rule, onClose, onSaved }: { rule: AutomationRule; o
               value={draft.Match}
             />
           )}
-          {draft.Triggers.map((trigger, index) => (
-            <Step
-              key={index}
-              onRemove={draft.Triggers.length > 1 ? () => setDraft({ ...draft, Triggers: draft.Triggers.filter((_, at) => at !== index) }) : undefined}
-              removeLabel="Remove trigger"
-              select={<Select<TriggerType> size="small" aria-label="Trigger" onChange={(Type) => setTrigger(index, newTrigger(Type))} options={triggerChoices} value={trigger.Type} />}
-            >
-              <TriggerParameters apps={apps} onChange={(patch) => setTrigger(index, patch)} trigger={trigger} />
-            </Step>
-          ))}
-          <Select<TriggerType> size="small" aria-label="Add a trigger" onChange={(Type) => setDraft({ ...draft, Triggers: [...draft.Triggers, newTrigger(Type)] })} options={triggerChoices} placeholder="Add another trigger" value="" />
+          {draft.Triggers.map((trigger, index) => {
+            const choice = triggerChoices.find((candidate) => candidate.value === trigger.Type)!;
+            return (
+              <Step
+                icon={choice.icon}
+                key={index}
+                onRemove={draft.Triggers.length > 1 ? () => setDraft({ ...draft, Triggers: draft.Triggers.filter((_, at) => at !== index) }) : undefined}
+                picker={(done) => (
+                  <TypeGrid<TriggerType>
+                    choices={triggerChoices}
+                    onPick={(Type) => {
+                      setTrigger(index, newTrigger(Type));
+                      done();
+                    }}
+                  />
+                )}
+                removeLabel="Remove condition"
+                title={choice.label}
+              >
+                <TriggerParameters apps={apps} onChange={(patch) => setTrigger(index, patch)} trigger={trigger} />
+              </Step>
+            );
+          })}
+          <Adder label="Add another condition">
+            {(done) => (
+              <TypeGrid<TriggerType>
+                choices={triggerChoices}
+                onPick={(Type) => {
+                  setDraft({ ...draft, Triggers: [...draft.Triggers, newTrigger(Type)] });
+                  done();
+                }}
+              />
+            )}
+          </Adder>
         </section>
 
         <section className="grid gap-3">
-          <p className="text-body text-ink">Then</p>
-          {draft.Actions.map((action, index) => (
-            <Step
-              key={index}
-              onRemove={() => setDraft({ ...draft, Actions: draft.Actions.filter((_, at) => at !== index) })}
-              removeLabel="Remove action"
-              select={<Select<ActionType> size="small" aria-label="Action" onChange={(Type) => setAction(index, newAction(Type, context))} options={freeActions(index)} value={action.Type} />}
-            >
-              <ActionParameters action={action} context={context} onChange={(Value) => setAction(index, { ...action, Value })} />
-            </Step>
-          ))}
-          {freeActions(-1).length > 0 && (
-            <Select<ActionType> size="small" aria-label="Add an action" onChange={(Type) => setDraft({ ...draft, Actions: [...draft.Actions, newAction(Type, context)] })} options={freeActions(-1)} placeholder="Add an action" value="" />
+          <p className="text-h3">Then</p>
+          {draft.Actions.map((action, index) => {
+            const choice = actionChoices.find((candidate) => candidate.value === action.Type)!;
+            return (
+              <Step
+                icon={choice.icon}
+                key={index}
+                onRemove={() => setDraft({ ...draft, Actions: draft.Actions.filter((_, at) => at !== index) })}
+                picker={(done) => (
+                  <TypeGrid<ActionType>
+                    choices={actionChoices}
+                    onPick={(Type) => {
+                      setAction(index, newAction(Type, context));
+                      done();
+                    }}
+                    taken={channelTaken(index)}
+                  />
+                )}
+                removeLabel="Remove action"
+                title={choice.label}
+              >
+                <ActionParameters action={action} context={context} onChange={(Value) => setAction(index, { ...action, Value })} />
+              </Step>
+            );
+          })}
+          {actionChoices.some((choice) => !channelTaken(-1)(choice.value)) && (
+            <Adder label="Add an action">
+              {(done) => (
+                <TypeGrid<ActionType>
+                  choices={actionChoices}
+                  onPick={(Type) => {
+                    setDraft({ ...draft, Actions: [...draft.Actions, newAction(Type, context)] });
+                    done();
+                  }}
+                  taken={channelTaken(-1)}
+                />
+              )}
+            </Adder>
           )}
-          <p className="text-small text-muted">While the rule is active these hold. When it ends, everything goes back to what would show without it. A rule higher in the list wins when two rules want different things.</p>
+          <p className="text-small text-muted">While the rule is active these hold. When it ends, everything goes back to what would show without it. A rule higher in the list wins when two rules want different things. Each part of the case can only be set once, so some actions are greyed out.</p>
         </section>
 
         {draft.Actions.some((action) => action.Type === 'theme') && (

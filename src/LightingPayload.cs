@@ -62,6 +62,9 @@ namespace Stagehand
         public bool Included = true;
         public bool Reverse = false;
         public int Warmth = 0;
+        public int Red = 100;
+        public int Green = 100;
+        public int Blue = 100;
         public EffectSetting Effect = new EffectSetting();
     }
 
@@ -84,6 +87,28 @@ namespace Stagehand
             { "A", 255 }, { "R", colour.R }, { "G", colour.G }, { "B", colour.B }, { "ScA", 1 }, { "ScR", colour.ScR }, { "ScG", colour.ScG }, { "ScB", colour.ScB }
         };
 
+        public static bool HasGains(DeviceLighting device) => device.Red != 100 || device.Green != 100 || device.Blue != 100;
+
+        public static Color Adjust(Color colour, DeviceLighting device)
+        {
+            byte Scale(byte value, int gain) => (byte)Math.Min(255, (int)Math.Round(value * gain / 100.0));
+            return Color.FromRgb(Scale(colour.R, device.Red), Scale(colour.G, device.Green), Scale(colour.B, device.Blue));
+        }
+
+        public static EffectSetting Effective(LightingProfile profile, DeviceLighting device)
+        {
+            var setting = profile.Together ? profile.All : device.Effect;
+            if (!HasGains(device) || setting.Colors.Count == 0) return setting;
+            return new EffectSetting
+            {
+                Effect = setting.Effect,
+                Speed = setting.Speed,
+                Brightness = setting.Brightness,
+                Direction = setting.Direction,
+                Colors = setting.Colors.Select(colour => Adjust((Color)ColorConverter.ConvertFromString(colour), device)).Select(adjusted => "#" + adjusted.R.ToString("X2") + adjusted.G.ToString("X2") + adjusted.B.ToString("X2")).ToList()
+            };
+        }
+
         public static void Validate(LightingProfile profile)
         {
             if (string.IsNullOrWhiteSpace(profile.Name)) throw new InvalidOperationException("A profile needs a name.");
@@ -93,6 +118,7 @@ namespace Stagehand
             {
                 Validate(device.Effect);
                 if (device.Warmth < -100 || device.Warmth > 100) throw new InvalidOperationException("Colour correction goes from -100 to 100.");
+                if (new[] { device.Red, device.Green, device.Blue }.Any(gain => gain < 0 || gain > 200)) throw new InvalidOperationException("Red, green and blue go from 0 to 200 percent.");
             }
         }
 
@@ -130,15 +156,11 @@ namespace Stagehand
             return Json.Serialize(body);
         }
 
-        public static List<string> Calls(LightingProfile profile, List<DeviceLighting> devices)
-        {
-            var included = devices.Where(device => device.Included).ToList();
-            if (included.Count == 0) return new List<string>();
-            if (profile.Together) return new List<string> { Call(devices, profile.All, device => device.Included) };
-            return included.GroupBy(device => Json.Serialize(device.Effect))
-                .Select(group => Call(devices, group.First().Effect, device => group.Contains(device)))
+        public static List<string> Calls(LightingProfile profile, List<DeviceLighting> devices) =>
+            devices.Where(device => device.Included)
+                .GroupBy(device => Json.Serialize(Effective(profile, device)))
+                .Select(group => Call(devices, Effective(profile, group.First()), device => group.Contains(device)))
                 .ToList();
-        }
 
         public static string Baseline(LightingProfile profile)
         {

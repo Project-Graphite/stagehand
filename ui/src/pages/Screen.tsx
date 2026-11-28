@@ -1,58 +1,53 @@
-import { PageHeader, SegmentedControl, Select } from '@project-graphite/ui';
+import { useEffect, useState } from 'react';
+import { BackgroundEditor } from '../components/BackgroundEditor.tsx';
 import { LivePreview } from '../components/LivePreview.tsx';
+import { LyricsLook } from '../components/LyricsLook.tsx';
 import { SceneEditor } from '../components/SceneEditor.tsx';
-import { Row, Section } from '../components/Section.tsx';
+import { SceneList, SituationCards, useGameRule } from '../components/SceneCards.tsx';
+import { PageHeader, SectionHeading } from '../components/ui/index.ts';
 import { useStore } from '../store.tsx';
 
+function useHashParams() {
+  const read = () => new URLSearchParams(location.hash.split('?')[1] ?? '');
+  const [params, setParams] = useState(read);
+  useEffect(() => {
+    const follow = () => setParams(read());
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
+  return params;
+}
+
+const close = () => {
+  location.hash = '#/screen';
+};
+
 export function Screen() {
-  const { settings, update, app } = useStore();
-  const scenes = settings.Scenes.map((scene) => ({ value: scene.Id, label: scene.Name }));
+  const { settings, update } = useStore();
+  const params = useHashParams();
+  const game = useGameRule();
+  const alias = { idle: settings.SceneIdle, music: settings.SceneMusic, game: game.sceneId }[params.get('edit') ?? ''] ?? params.get('edit');
+  const editing = settings.Scenes.find((scene) => scene.Id === (params.get('scene') ?? alias));
 
   return (
     <div className="grid gap-8">
-      <PageHeader title="Screen" />
+      <PageHeader title="Screen">What the case screen shows, and how it looks.</PageHeader>
       <LivePreview />
-
-      <Section title="Which scene shows when" description="Stagehand switches scenes by itself. Pick one for each situation. Rules on the Automations page can take over, for example while a game runs.">
-        <Row label="While music plays">
-          <Select size="small" aria-label="Scene while music plays" onChange={(SceneMusic) => update({ SceneMusic })} options={scenes} value={settings.SceneMusic} />
-        </Row>
-        <Row label="When nothing plays">
-          <Select size="small" aria-label="Scene when nothing plays" onChange={(SceneIdle) => update({ SceneIdle })} options={scenes} value={settings.SceneIdle} />
-        </Row>
-        <Row hint="How long the music has to stay paused first." label="Switch after">
-          <SegmentedControl label="Switch after" onChange={(value) => update({ IdleAfterPauseSeconds: Number(value) })} options={[{ value: '5', label: '5 s' }, { value: '20', label: '20 s' }, { value: '60', label: '1 min' }]} value={String(settings.IdleAfterPauseSeconds)} />
-        </Row>
-      </Section>
-
-      <SceneEditor />
-
-      <Section title="Lyrics" description="How the lyrics widget looks, in every scene.">
-        <Row label="Font">
-          <Select size="small"
-            aria-label="Font"
-            onChange={(LyricFont) => update({ LyricFont })}
-            options={[{ value: '', label: 'Default' }, ...app.fonts.map((font) => ({ value: font, label: font }))]}
-            searchable
-            value={settings.LyricFont}
-          />
-        </Row>
-        <Row label="Size">
-          <SegmentedControl label="Size" onChange={(LyricSize) => update({ LyricSize })} options={(['S', 'M', 'L', 'XL'] as const).map((value) => ({ value, label: value }))} value={settings.LyricSize} />
-        </Row>
-        <Row label="Alignment">
-          <SegmentedControl label="Alignment" onChange={(LyricAlign) => update({ LyricAlign })} options={[{ value: 'Left', label: 'Left' }, { value: 'Center', label: 'Centre' }]} value={settings.LyricAlign} />
-        </Row>
-        <Row label="Highlight">
-          <SegmentedControl label="Highlight" onChange={(Highlight) => update({ Highlight })} options={[{ value: 'Lines', label: 'Line by line' }, { value: 'Words', label: 'Word by word' }]} value={settings.Highlight} />
-        </Row>
-        <Row label="Highlight colour">
-          <SegmentedControl label="Highlight colour" onChange={(HighlightColor) => update({ HighlightColor })} options={[{ value: 'White', label: 'White' }, { value: 'Cover', label: 'From cover' }]} value={settings.HighlightColor} />
-        </Row>
-        <Row hint="For Japanese and Korean songs." label="Romanized lyrics">
-          <SegmentedControl label="Romanized lyrics" onChange={(RomanizeMode) => update({ RomanizeMode })} options={[{ value: 'Off', label: 'Off' }, { value: 'Below', label: 'Below' }, { value: 'Only', label: 'Only' }]} value={settings.RomanizeMode} />
-        </Row>
-      </Section>
+      {editing ? (
+        <SceneEditor key={editing.Id} onClose={close} onOpen={(id) => (location.hash = `#/screen?scene=${encodeURIComponent(id)}`)} scene={editing} />
+      ) : (
+        <>
+          <section className="grid gap-3">
+            <SectionHeading description="Used by every scene, unless a scene has its own." title="Background" />
+            <div className="panel p-4">
+              <BackgroundEditor onChange={(patch) => update({ Backdrop: { ...settings.Backdrop, ...patch } })} value={settings.Backdrop} />
+            </div>
+          </section>
+          <SituationCards />
+          <SceneList />
+          <LyricsLook />
+        </>
+      )}
     </div>
   );
 }

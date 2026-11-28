@@ -28,6 +28,19 @@ namespace Stagehand
         public static Brush Glass(byte topAlpha, byte bottomAlpha) => new LinearGradientBrush(
             Color.FromArgb(topAlpha, Ink.R, Ink.G, Ink.B), Color.FromArgb(bottomAlpha, Ink.R, Ink.G, Ink.B), new System.Windows.Point(0, 0), new System.Windows.Point(0.4, 1));
 
+        public static Color ParseColor(string hex, Color fallback)
+        {
+            if (string.IsNullOrEmpty(hex) || hex[0] != '#' || hex.Length != 7) return fallback;
+            try
+            {
+                return (Color)ColorConverter.ConvertFromString(hex);
+            }
+            catch (FormatException)
+            {
+                return fallback;
+            }
+        }
+
         public static string Clock(double seconds) => TimeSpan.FromSeconds(Math.Max(0, Math.Floor(seconds))).ToString(seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
 
         public static double Settle(double t)
@@ -123,6 +136,27 @@ namespace Stagehand
         public bool MusicSync = false;
         public string MusicSyncMode = "Spectrum";
         public bool MusicSyncFans = true;
+        public Backdrop Backdrop = new Backdrop();
+        public bool BackdropMigrated = false;
+        public double TransitionSeconds = 0.75;
+        public string LyricActiveColor = "";
+        public string LyricInactiveColor = "";
+        public double LyricLineSpacing = 1;
+        public double LyricGlow = 0;
+        public double LyricAnimation = 1;
+        public int LyricVisibleLines = 5;
+        public double MusicSyncSensitivity = 1;
+        public double MusicSyncSmoothing = 0.12;
+        public double MusicSyncBrightness = 1;
+        public string MusicSyncColor = "Default";
+        public double MusicSyncFanIntensity = 1;
+        public string MusicSyncFanStyle = "Animated";
+        public int MusicSyncFanEffect = 0;
+        public double CoverMotion = 1;
+        public bool HoverControls = true;
+        public bool KeepWindowsOff = true;
+        public int SleepFadeSeconds = 60;
+        public List<string> Favourites = new List<string>();
 
         [ScriptIgnore] public string[] Hotkeys => new[] { HotkeyLights, HotkeyScreens };
 
@@ -138,12 +172,19 @@ namespace Stagehand
 
         public static Settings Load()
         {
+            return Parse(File.Exists(FilePath) ? File.ReadAllText(FilePath, Encoding.UTF8) : "{}");
+        }
+
+        public static Settings Parse(string text)
+        {
             var serializer = new JavaScriptSerializer();
-            var text = File.Exists(FilePath) ? File.ReadAllText(FilePath, Encoding.UTF8) : "{}";
             var settings = serializer.Deserialize<Settings>(text);
             if (settings.Scenes.Count == 0) SceneMigration.Apply(settings, serializer.Deserialize<Dictionary<string, object>>(text));
+            if (!settings.BackdropMigrated) BackdropMigration.Apply(settings);
             return settings;
         }
+
+        public Scene Resolve(Scene scene) => scene.UseSharedBackground ? scene.WithBackdrop(Backdrop) : scene;
 
         public void Save()
         {

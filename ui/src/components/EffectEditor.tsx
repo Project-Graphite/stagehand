@@ -1,53 +1,64 @@
-import { SegmentedControl, Select } from '@project-graphite/ui';
+import { ColorSwatches, OptionGrid, OptionTile, SegmentedControl } from './ui/index.ts';
+import { useState } from 'react';
 import type { EffectInfo, EffectSetting } from '../bridge.ts';
 import { Range } from './Controls.tsx';
-import { Row } from './Section.tsx';
+import { EffectStrip } from './EffectStrip.tsx';
 
 const speedNames = ['Slowest', 'Slow', 'Medium', 'Fast', 'Fastest'];
+const presetColours = ['#FF2D2D', '#FF7A00', '#FFD000', '#00E65A', '#00D9FF', '#2D6BFF', '#9B3DFF', '#FF2DAA', '#FFFFFF'];
 
 export function withEffect(effects: EffectInfo[], current: EffectSetting, id: number): EffectSetting {
   const info = effects.find((effect) => effect.Id === id)!;
   return { ...current, Effect: id, Colors: info.Colors.map((fallback, index) => current.Colors[index] ?? fallback) };
 }
 
+function Colours({ value, onChange }: { value: EffectSetting; onChange: (value: EffectSetting) => void }) {
+  const [picked, setPicked] = useState(0);
+  const slot = Math.min(picked, value.Colors.length - 1);
+  const set = (colour: string) => onChange({ ...value, Colors: value.Colors.map((existing, at) => (at === slot ? colour : existing)) });
+  return (
+    <div className="panel-row flex flex-wrap items-center gap-x-6 gap-y-3">
+      <p className="basis-24 text-body">{value.Colors.length > 1 ? 'Colours' : 'Colour'}</p>
+      {value.Colors.length > 1 && (
+        <div aria-label="Colour to edit" className="flex gap-2" role="group">
+          {value.Colors.map((colour, index) => (
+            <button aria-label={`Colour ${index + 1}`} aria-pressed={index === slot} className="chip-colour" key={index} onClick={() => setPicked(index)} style={{ background: colour }} type="button" />
+          ))}
+        </div>
+      )}
+      <ColorSwatches colors={presetColours} label={`Colour ${slot + 1}`} onChange={set} value={value.Colors[slot]!} />
+    </div>
+  );
+}
+
 export function EffectEditor({ effects, value, onChange }: { effects: EffectInfo[]; value: EffectSetting; onChange: (value: EffectSetting) => void }) {
   const info = effects.find((effect) => effect.Id === value.Effect) ?? effects[0]!;
   return (
     <>
-      <Row label="Effect">
-        <Select size="small"
-          aria-label="Effect"
-          onChange={(id) => onChange(withEffect(effects, value, Number(id)))}
-          options={effects.map((effect) => ({ value: String(effect.Id), label: effect.Name }))}
-          value={String(value.Effect)}
-        />
-      </Row>
-      {info.Colors.length > 0 && (
-        <Row label={info.Colors.length > 1 ? 'Colours' : 'Colour'}>
-          <div className="flex gap-2.5">
-            {value.Colors.map((colour, index) => (
-              <input
-                aria-label={`Colour ${index + 1}`}
-                className="colour-input"
-                key={index}
-                onChange={(event) => onChange({ ...value, Colors: value.Colors.map((existing, at) => (at === index ? event.target.value.toUpperCase() : existing)) })}
-                type="color"
-                value={colour.toLowerCase()}
-              />
-            ))}
-          </div>
-        </Row>
-      )}
+      <div className="panel-row grid gap-2.5">
+        <p className="text-body">Effect</p>
+        <OptionGrid min="8rem">
+          {effects.map((effect) => (
+            <OptionTile key={effect.Id} label={effect.Name} onSelect={() => onChange(withEffect(effects, value, effect.Id))} selected={effect.Id === value.Effect}>
+              <EffectStrip colours={effect.Id === value.Effect ? value.Colors : effect.Colors} effect={effect.Id} />
+            </OptionTile>
+          ))}
+        </OptionGrid>
+      </div>
+      {info.Colors.length > 0 && <Colours onChange={onChange} value={value} />}
       {info.Speed && (
-        <Row label="Speed">
+        <div className="panel-row flex items-center justify-between gap-6">
+          <p className="text-body">Speed</p>
           <Range format={(step) => speedNames[step - 1]!} label="Speed" max={5} min={1} onChange={(Speed) => onChange({ ...value, Speed })} step={1} value={value.Speed} />
-        </Row>
+        </div>
       )}
-      <Row label="Brightness">
+      <div className="panel-row flex items-center justify-between gap-6">
+        <p className="text-body">Brightness</p>
         <Range format={(step) => `${(step - 1) * 25}%`} label="Brightness" max={5} min={1} onChange={(Brightness) => onChange({ ...value, Brightness })} step={1} value={value.Brightness} />
-      </Row>
+      </div>
       {info.Direction && (
-        <Row label="Direction">
+        <div className="panel-row flex items-center justify-between gap-6">
+          <p className="text-body">Direction</p>
           <SegmentedControl
             label="Direction"
             onChange={(direction) => onChange({ ...value, Direction: Number(direction) })}
@@ -57,7 +68,7 @@ export function EffectEditor({ effects, value, onChange }: { effects: EffectInfo
             ]}
             value={String(value.Direction)}
           />
-        </Row>
+        </div>
       )}
     </>
   );

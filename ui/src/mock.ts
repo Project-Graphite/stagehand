@@ -1,29 +1,16 @@
-import type { AutomationRule, CaseState, Scene, EffectInfo, EffectSetting, Host, HostEvents, HostMethods, LightingLibrary, Settings, SleepState } from './bridge.ts';
+import type { AutomationRule, CaseState, LayoutInfo, SlotInfo, CoolerScreen, EffectInfo, EffectSetting, Host, HostEvents, HostMethods, LightingLibrary, Scene, ScreensState, ScreenTemplate, Settings, SleepState, TemplateKind } from './bridge.ts';
+import { blankScene } from './scenes.ts';
 
-const scene = (Id: string, Name: string, Layout: string, Widgets: string[], patch: Partial<Scene> = {}): Scene => ({
-  Id,
-  Name,
-  Background: 'Plain',
-  MediaPath: '',
-  MediaZoom: 1,
-  MediaFocusX: 0.5,
-  MediaFocusY: 0.5,
-  WallpaperFile: '',
-  Layout,
-  Widgets,
-  Visualizer: 'Off',
-  Dim: 1,
-  ...patch,
-});
+const scene = (Id: string, Name: string, Layout: string, Widgets: string[], patch: Partial<Scene> = {}): Scene => blankScene({ Id, Name, Layout, Widgets, ...patch });
 
 const settings: Settings = {
   Scenes: [
-    scene('music', 'Music', 'LyricsSide', ['cover', 'lyrics', 'details'], { Background: 'Cover', Visualizer: 'Bars' }),
+    scene('music', 'Music', 'LyricsSide', ['cover', 'lyrics', 'details'], { UseSharedBackground: false, Background: 'Cover', Visualizer: 'Bars' }),
     scene('idle', 'Idle', 'BackgroundOnly', [], { Dim: 0 }),
     scene('game', 'Gaming', 'StatsHud', ['clock', 'pc', 'songline']),
     scene('clock', 'Big clock', 'BigClock', ['clock'], { Dim: 0 }),
     scene('clock-stats', 'Clock and stats', 'ClockStats', ['clock', 'pc'], { Dim: 0 }),
-    scene('weather', 'Weather', 'ClockStats', ['clock', 'weather'], { Background: 'Wallpaper', WallpaperFile: 'G:\\Steam\\431960\\1000\\project.json', Dim: 0.5 }),
+    scene('weather', 'Weather', 'ClockStats', ['clock', 'weather'], { UseSharedBackground: false, Background: 'Wallpaper', WallpaperFile: 'G:\\Steam\\431960\\1000\\project.json', Dim: 0.5 }),
   ],
   SceneMusic: 'music',
   SceneIdle: 'idle',
@@ -53,7 +40,45 @@ const settings: Settings = {
   MusicSync: true,
   MusicSyncMode: 'Spectrum',
   MusicSyncFans: true,
+  Backdrop: { Background: 'Plain', MediaPath: '', MediaZoom: 1, MediaFocusX: 0.5, MediaFocusY: 0.5, WallpaperFile: '', Blur: 0, Brightness: 1, Saturation: 1 },
+  BackdropMigrated: true,
+  TransitionSeconds: 0.75,
+  LyricActiveColor: '',
+  LyricInactiveColor: '',
+  LyricLineSpacing: 1,
+  LyricGlow: 0,
+  LyricAnimation: 1,
+  LyricVisibleLines: 5,
+  MusicSyncSensitivity: 1,
+  MusicSyncSmoothing: 0.12,
+  MusicSyncBrightness: 1,
+  MusicSyncColor: 'Default',
+  MusicSyncFanIntensity: 1,
+  MusicSyncFanStyle: 'Animated',
+  MusicSyncFanEffect: 0,
+  CoverMotion: 1,
+  HoverControls: true,
+  KeepWindowsOff: true,
+  SleepFadeSeconds: 60,
+  Favourites: [],
 };
+
+const slot = (label: string, defaultWidget: string, patch: Partial<SlotInfo> = {}): SlotInfo => ({ label, default: defaultWidget, weight: 1, fixed: 0, gap: 0, edge: 72, minWidth: 0, line: false, tile: false, ...patch });
+
+const layouts: LayoutInfo[] = [
+  { id: 'Lyrics', name: 'Lyrics', scrim: 'Gradient', slots: [slot('Left', 'cover', { weight: 0, fixed: -1, edge: 48, minWidth: 1100 }), slot('Main', 'lyrics', { gap: 52 })] },
+  {
+    id: 'LyricsSide',
+    name: 'Lyrics and side panel',
+    scrim: 'Gradient',
+    slots: [slot('Left', 'cover', { weight: 0, fixed: -1, edge: 48, minWidth: 1100 }), slot('Main', 'lyrics', { gap: 52 }), slot('Right', 'details', { weight: 0, fixed: 384, gap: 40, edge: 40, minWidth: 1450 })],
+  },
+  { id: 'NowPlaying', name: 'Now playing', scrim: 'Gradient', slots: [slot('Left', 'cover', { weight: 0, fixed: -1, edge: 48, minWidth: 1100 }), slot('Main', 'details', { gap: 52 })] },
+  { id: 'BigClock', name: 'Big clock', scrim: 'Gradient', slots: [slot('Main', 'clock')] },
+  { id: 'ClockStats', name: 'Clock and stats', scrim: 'Gradient', slots: [slot('Left', 'clock'), slot('Right', 'pc', { weight: 1.6, gap: 40 })] },
+  { id: 'StatsHud', name: 'Stats HUD', scrim: 'Flat', slots: [slot('Time', 'clock', { edge: 38, tile: true }), slot('Stats', 'pc', { weight: 4, edge: 38, tile: true }), slot('Bottom line', 'songline', { line: true })] },
+  { id: 'BackgroundOnly', name: 'Background only', scrim: 'None', slots: [] },
+];
 
 let caseState: CaseState = {
   available: true,
@@ -117,6 +142,9 @@ let library: LightingLibrary = {
         Included: true,
         Reverse: false,
         Warmth: id === '0' || id === '1' ? 35 : 0,
+        Red: id === '2' ? 90 : 100,
+        Green: 100,
+        Blue: id === '2' ? 120 : 100,
         Effect: id === '0' || id === '1' ? effectSetting(3, ['#FFA040']) : effectSetting(11, ['#8600FF']),
       })),
     },
@@ -125,7 +153,7 @@ let library: LightingLibrary = {
       Name: 'Rainbow',
       Together: true,
       All: effectSetting(1, []),
-      Devices: lightingDevices.map(({ id }) => ({ Id: id, Included: id !== 'HS2', Reverse: false, Warmth: 0, Effect: effectSetting(1, []) })),
+      Devices: lightingDevices.map(({ id }) => ({ Id: id, Included: id !== 'HS2', Reverse: false, Warmth: 0, Red: 100, Green: 100, Blue: 100, Effect: effectSetting(1, []) })),
     },
   ],
   themes: [
@@ -145,6 +173,51 @@ let rules: AutomationRule[] = [
   { Id: 'heat', Name: 'Heat alert', Enabled: false, Match: 'All', Triggers: [trigger('gpuHot', { Number: 85 })], Actions: [{ Type: 'pulseRed', Value: '' }] },
   { Id: 'game', Name: 'Game mode', Enabled: true, Match: 'All', Triggers: [trigger('game')], Actions: [{ Type: 'scene', Value: 'game' }, { Type: 'colour', Value: '#9B3DFF' }] },
 ];
+const art = (width: number, height: number, hue: number) => ({
+  url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},70%,45%)"/><stop offset="1" stop-color="hsl(${hue + 90},70%,18%)"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#g)"/><circle cx="${width / 2}" cy="${height / 2}" r="${Math.min(width, height) / 4}" fill="none" stroke="white" stroke-opacity=".5" stroke-width="${Math.min(width, height) / 40}"/></svg>`)}`,
+  video: false,
+});
+
+const template = (id: string, hue: number, scope = 0, type = 1, landscape = false): ScreenTemplate => ({
+  id,
+  preview: art(scope === 0 ? 400 : landscape ? 400 * (scope + 1) : 400, scope === 0 ? 400 : landscape ? 400 : 400 * (scope + 1), hue).url,
+  scope,
+  type,
+  landscape,
+});
+
+const templateLists: Record<TemplateKind, ScreenTemplate[]> = {
+  fan: [
+    template('400×400', 200, 0, 0),
+    template('gold-cpu', 40, 0, 0),
+    template('wireless compute12', 160, 0, 0),
+    template('time16', 280, 0, 2),
+    template('Clock5', 320, 0, 0),
+    template('Flower-Time13', 330, 0, 2),
+    ...['black-faceA1', 'black-faceB4', 'animal12', 'robot15', 'girl13', 'farm14', 'emotion11'].map((id, index) => template(id, index * 50, 0, 1)),
+    template('20261120-5e1c4c2a', 10, 0, 3),
+    template('surf224', 190, 1, 1, true),
+    template('surfH224', 210, 1, 1, false),
+    template('planet34', 250, 2, 1, true),
+    template('planetH38', 270, 2, 1, false),
+  ],
+  startup: Array.from({ length: 12 }, (_, index) => template(String(index), index * 30, 0, 0)),
+  cooler2d: ['fullscreen_default', '68001', '68002', '68003', '68004', '20261109-c6597023-eba4-452c-9cf4-d1a7a800c2ee'].map((id, index) => ({ ...template(id, index * 55), preview: art(2288, 1080, index * 55).url })),
+  cooler3d: ['3D4fish', '3D1Wave', '3D6robot', '3DFlower', '3D9tech', '3D3Cyberpunk'].map((id, index) => ({ ...template(id, index * 55 + 20), preview: art(300, 182, index * 55 + 20).url })),
+  theme: ['Dynamic3', 'Dynamic1', 'static1', 'Static880-3', 'Dynamic752-4', 'Dynamic1392-2', 'Static1392-5', 'Dynamic880-9'].map((id, index) => ({ ...template(id, index * 40 + 5, 0, id.toLowerCase().startsWith('dynamic') ? 1 : 0), preview: art(2288, 1080, index * 40 + 5).url })),
+};
+
+let screens: ScreensState = {
+  fans: [{ hubId: 'fan-group-1', name: 'TL FX LCD', brightness: 50, restoreLevel: 50, rotation: 0, screens: [{ pos: 1, preview: art(400, 400, 200) }, { pos: 2, preview: art(400, 400, 200) }] }],
+  cooler: { on: true, brightness: 100, offlineClock: false, tubeOrientation: 0, split: 0, content: 1, template2d: '20261109-c6597023-eba4-452c-9cf4-d1a7a800c2ee', template3d: '3D4fish', themeInfoId: 'Dynamic3', preview: art(2288, 1080, 275), overlay: null },
+};
+const changeCooler = (patch: Partial<CoolerScreen>) => (screens = { ...screens, cooler: { ...screens.cooler!, ...patch } });
+const changeFan = (hubId: string, patch: Partial<ScreensState['fans'][number]>) => (screens = { ...screens, fans: screens.fans.map((fan) => (fan.hubId === hubId ? { ...fan, ...patch } : fan)) });
+const showOnFan = (hubId: string, positions: number[], id: string) => {
+  const look = templateLists.fan.find((item) => item.id === id) ?? templateLists.startup[0]!;
+  return changeFan(hubId, { screens: screens.fans.find((fan) => fan.hubId === hubId)!.screens.map((screen) => (positions.includes(screen.pos) ? { ...screen, preview: { url: look.preview!, video: false } } : screen)) });
+};
+
 const runningApps = ['chrome', 'Code', 'Spotify', 'VALORANT-Win64-Shipping', 'steam'];
 let sleep: SleepState = { until: null };
 let nudge = 0;
@@ -208,15 +281,7 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
       startWithWindows: true,
       displays: [{ id: '\\\\.\\DISPLAY9', label: 'DISPLAY9 · 1920 × 464' }],
       fonts: ['Inter', 'Segoe UI', 'Segoe UI Variable Display', 'Yu Gothic UI'],
-      layouts: [
-        { id: 'Lyrics', name: 'Lyrics', slots: [{ label: 'Left', default: 'cover', weight: 0, fixed: -1, line: false }, { label: 'Main', default: 'lyrics', weight: 1, fixed: 0, line: false }] },
-        { id: 'LyricsSide', name: 'Lyrics and side panel', slots: [{ label: 'Left', default: 'cover', weight: 0, fixed: -1, line: false }, { label: 'Main', default: 'lyrics', weight: 1, fixed: 0, line: false }, { label: 'Right', default: 'details', weight: 0, fixed: 384, line: false }] },
-        { id: 'NowPlaying', name: 'Now playing', slots: [{ label: 'Left', default: 'cover', weight: 0, fixed: -1, line: false }, { label: 'Main', default: 'details', weight: 1, fixed: 0, line: false }] },
-        { id: 'BigClock', name: 'Big clock', slots: [{ label: 'Main', default: 'clock', weight: 1, fixed: 0, line: false }] },
-        { id: 'ClockStats', name: 'Clock and stats', slots: [{ label: 'Left', default: 'clock', weight: 1, fixed: 0, line: false }, { label: 'Right', default: 'pc', weight: 1.6, fixed: 0, line: false }] },
-        { id: 'StatsHud', name: 'Stats HUD', slots: [{ label: 'Time', default: 'clock', weight: 1, fixed: 0, line: false }, { label: 'Stats', default: 'pc', weight: 4, fixed: 0, line: false }, { label: 'Bottom line', default: 'songline', weight: 1, fixed: 0, line: true }] },
-        { id: 'BackgroundOnly', name: 'Background only', slots: [] },
-      ],
+      layouts,
       widgets: [
         { id: 'lyrics', label: 'Lyrics' },
         { id: 'cover', label: 'Cover art and title' },
@@ -248,7 +313,7 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'lighting.profile.create': ({ name, copyFrom }) => {
     const source = library.profiles.find((profile) => profile.Id === copyFrom);
     const profile = {
-      ...(source ? structuredClone(source) : { Together: true, All: effectSetting(1, []), Devices: lightingDevices.map(({ id }) => ({ Id: id, Included: true, Reverse: false, Warmth: 0, Effect: effectSetting(1, []) })) }),
+      ...(source ? structuredClone(source) : { Together: true, All: effectSetting(1, []), Devices: lightingDevices.map(({ id }) => ({ Id: id, Included: true, Reverse: false, Warmth: 0, Red: 100, Green: 100, Blue: 100, Effect: effectSetting(1, []) })) }),
       Id: `p${nextId++}`,
       Name: name,
     };
@@ -270,6 +335,29 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
     return (library = { ...library, activeTheme: id, activeProfile: theme.Profile || library.activeProfile });
   },
   'lighting.theme.delete': ({ id }) => (library = { ...library, themes: library.themes.filter((theme) => theme.Id !== id), activeTheme: library.activeTheme === id ? '' : library.activeTheme }),
+  'screens.get': () => screens,
+  'screens.templates': ({ kind }) => templateLists[kind],
+  'screens.fan.brightness': ({ hubId, level }) => {
+    const fan = screens.fans.find((candidate) => candidate.hubId === hubId)!;
+    return changeFan(hubId, { brightness: level, restoreLevel: level === 0 && fan.brightness > 0 ? fan.brightness : fan.restoreLevel });
+  },
+  'screens.fan.rotation': ({ hubId, rotation }) => changeFan(hubId, { rotation }),
+  'screens.fan.template': ({ hubId, pos, id, scope, all }) => showOnFan(hubId, scope > 0 || all ? screens.fans.find((fan) => fan.hubId === hubId)!.screens.map((screen) => screen.pos) : [pos], id),
+  'screens.fan.startup': () => screens,
+  'screens.cooler.set': (patch) => changeCooler(patch),
+  'screens.cooler.apply': ({ kind, id }) =>
+    changeCooler(
+      kind === '2d'
+        ? { content: 1, template2d: id, preview: art(2288, 1080, 60) }
+        : kind === '3d'
+          ? { content: 0, template3d: id, preview: art(2288, 1080, 150) }
+          : { content: 2, themeInfoId: id, preview: art(2288, 1080, 300) },
+    ),
+  'screens.background': ({ hubId, pos }) => {
+    const custom = art(400, 400, 120);
+    if (!hubId) return changeCooler({ content: 2, preview: art(2288, 1080, 120) });
+    return changeFan(hubId, { screens: screens.fans[0]!.screens.map((screen) => (screen.pos === pos ? { ...screen, preview: custom } : screen)) });
+  },
   'sleep.start': ({ minutes }) => (sleep = { until: new Date(Date.now() + minutes * 60000).toISOString() }),
   'sleep.cancel': () => (sleep = { until: null }),
   'sync.nudge': ({ step }) => (nudge = Math.round((nudge + step) * 10) / 10),

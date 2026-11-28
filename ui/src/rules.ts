@@ -1,26 +1,27 @@
+import type { IconName } from './components/ui/index.ts';
 import type { ActionType, AutomationRule, LightingLibrary, RuleAction, RuleTrigger, Scene, TriggerType } from './bridge.ts';
 
-export const triggerChoices: { value: TriggerType; label: string }[] = [
-  { value: 'time', label: 'Between two times' },
-  { value: 'game', label: 'A full-screen game is running' },
-  { value: 'appRunning', label: 'A program is running' },
-  { value: 'appFocused', label: 'A program is in front' },
-  { value: 'musicPlaying', label: 'Music is playing' },
-  { value: 'musicStopped', label: 'Nothing is playing' },
-  { value: 'idle', label: 'The PC has been idle' },
-  { value: 'gpuHot', label: 'The graphics card is hot' },
-  { value: 'locked', label: 'The PC is locked' },
+export const triggerChoices: { value: TriggerType; label: string; icon: IconName }[] = [
+  { value: 'time', label: 'Between two times', icon: 'clock' },
+  { value: 'game', label: 'A full-screen game is running', icon: 'play' },
+  { value: 'appRunning', label: 'A program is running', icon: 'square' },
+  { value: 'appFocused', label: 'A program is in front', icon: 'panelLeft' },
+  { value: 'musicPlaying', label: 'Music is playing', icon: 'music' },
+  { value: 'musicStopped', label: 'Nothing is playing', icon: 'disc' },
+  { value: 'idle', label: 'The PC has been idle', icon: 'power' },
+  { value: 'gpuHot', label: 'The graphics card is hot', icon: 'cpu' },
+  { value: 'locked', label: 'The PC is locked', icon: 'info' },
 ];
 
-export const actionChoices: { value: ActionType; label: string; channel: string }[] = [
-  { value: 'scene', label: 'Show a scene on the case screen', channel: 'scene' },
-  { value: 'profile', label: 'Apply a lighting profile', channel: 'look' },
-  { value: 'theme', label: 'Apply a theme', channel: 'look' },
-  { value: 'lightsOff', label: 'Turn the lights off', channel: 'light' },
-  { value: 'colour', label: 'Light the case in one colour', channel: 'light' },
-  { value: 'pulseRed', label: 'Pulse the lights red', channel: 'light' },
-  { value: 'screensOff', label: 'Turn the screens off', channel: 'screens' },
-  { value: 'volume', label: "Set the playing app's volume", channel: 'volume' },
+export const actionChoices: { value: ActionType; label: string; channel: string; icon: IconName }[] = [
+  { value: 'scene', label: 'Show a scene on the case screen', channel: 'scene', icon: 'monitor' },
+  { value: 'profile', label: 'Apply a lighting profile', channel: 'look', icon: 'sparkles' },
+  { value: 'theme', label: 'Apply a theme', channel: 'look', icon: 'image' },
+  { value: 'lightsOff', label: 'Turn the lights off', channel: 'light', icon: 'power' },
+  { value: 'colour', label: 'Light the case in one colour', channel: 'light', icon: 'sparkles' },
+  { value: 'pulseRed', label: 'Pulse the lights red', channel: 'light', icon: 'warn' },
+  { value: 'screensOff', label: 'Turn the screens off', channel: 'screens', icon: 'panel' },
+  { value: 'volume', label: "Set the playing app's volume", channel: 'volume', icon: 'music' },
 ];
 
 export const channelOf = (type: ActionType) => actionChoices.find((choice) => choice.value === type)!.channel;
@@ -95,8 +96,11 @@ function describeAction(action: RuleAction, context: Context): string {
   }
 }
 
-export function summarize(rule: AutomationRule, context: Context): string {
-  const when = rule.Triggers.map(describeTrigger).join(rule.Match === 'Any' ? ' or ' : ' and ');
-  const then = rule.Actions.map((action) => describeAction(action, context)).join(', ');
-  return `${when.charAt(0).toUpperCase()}${when.slice(1)} — ${then}`;
+const capitalised = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+export function summarize(rule: AutomationRule, context: Context) {
+  return {
+    when: capitalised(rule.Triggers.map(describeTrigger).join(rule.Match === 'Any' ? ' or ' : ' and ')),
+    then: rule.Actions.map((action) => describeAction(action, context)),
+  };
 }

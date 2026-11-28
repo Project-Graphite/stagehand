@@ -1,24 +1,22 @@
-import Slider from '@mui/material/Slider';
-import { Button, Kbd } from '@project-graphite/ui';
+import { Button, ColorSwatches, Kbd, Slider } from './ui/index.ts';
 import { useState } from 'react';
 import { host, type Settings } from '../bridge.ts';
 import { hotkeyLabel } from '../format.ts';
 import { useStore } from '../store.tsx';
 
-export function Range({ label, value, min, max, step, format, onChange }: { label: string; value: number; min: number; max: number; step: number; format: (value: number) => string; onChange: (value: number) => void }) {
+export function Range({ label, value, min, max, step, format, onChange, className = 'w-72' }: { className?: string; label: string; value: number; min: number; max: number; step: number; format: (value: number) => string; onChange: (value: number) => void }) {
   const [shown, setShown] = useState<number | null>(null);
   return (
-    <div className="flex w-72 items-center gap-4">
+    <div className={`flex items-center gap-4 ${className}`}>
       <Slider
-        aria-label={label}
+        label={label}
         max={max}
         min={min}
-        onChange={(_, next) => setShown(next as number)}
-        onChangeCommitted={(_, next) => {
+        onChange={setShown}
+        onCommit={(next) => {
           setShown(null);
-          onChange(next as number);
+          onChange(next);
         }}
-        size="small"
         step={step}
         value={shown ?? value}
       />
@@ -30,21 +28,7 @@ export function Range({ label, value, min, max, step, format, onChange }: { labe
 const gameColors = ['#FF2D2D', '#FF7A00', '#FFD000', '#00E65A', '#00D9FF', '#2D6BFF', '#9B3DFF', '#FF2DAA', '#FFFFFF'];
 
 export function Swatches({ value, onChange }: { value: string; onChange: (color: string) => void }) {
-  return (
-    <div className="flex flex-wrap gap-2.5" role="group" aria-label="Lighting colour">
-      {gameColors.map((color) => (
-        <button
-          aria-label={color}
-          aria-pressed={color === value}
-          className="swatch"
-          key={color}
-          onClick={() => onChange(color)}
-          style={{ background: color }}
-          type="button"
-        />
-      ))}
-    </div>
-  );
+  return <ColorSwatches colors={gameColors} custom={false} label="Lighting colour" onChange={onChange} value={value} />;
 }
 
 const modifierKeys = new Set(['Control', 'Alt', 'Shift', 'Meta']);

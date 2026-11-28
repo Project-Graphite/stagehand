@@ -1,6 +1,7 @@
-import { Button, TextField, Toggle } from '@project-graphite/ui';
+import { Button, TextField, Toggle } from './ui/index.ts';
 import { useState } from 'react';
 import { host, type CityResult } from '../bridge.ts';
+import { fav } from '../favourites.ts';
 import { useStore } from '../store.tsx';
 
 export function WeatherSetup() {
@@ -50,7 +51,7 @@ export function WeatherSetup() {
           ))}
         </div>
       )}
-      <Toggle checked={settings.WeatherFahrenheit} label="Show °F instead of °C" onChange={(WeatherFahrenheit) => update({ WeatherFahrenheit })} />
+      <Toggle checked={settings.WeatherFahrenheit} favourite={fav.setting('WeatherFahrenheit')} label="Show °F instead of °C" onChange={(WeatherFahrenheit) => update({ WeatherFahrenheit })} />
       <p className="text-small text-muted">
         Privacy: the weather comes from Open-Meteo (open-meteo.com), which needs no account or key. Searching sends only the city name you type. While a scene shows the weather, Stagehand sends only that city's coordinates, about every 15 minutes. Nothing else leaves your PC, and nothing is sent while no scene shows it.
       </p>

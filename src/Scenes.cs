@@ -5,22 +5,100 @@ using System.Windows;
 
 namespace Stagehand
 {
+    sealed class Backdrop
+    {
+        public string Background = "Plain";
+        public string MediaPath = "";
+        public double MediaZoom = 1;
+        public double MediaFocusX = 0.5;
+        public double MediaFocusY = 0.5;
+        public string WallpaperFile = "";
+        public double Blur = 0;
+        public double Brightness = 1;
+        public double Saturation = 1;
+    }
+
+    sealed class SlotConfig
+    {
+        public double Weight = 1;
+        public double Fixed = 0;
+        public double Gap = 0;
+        public double Edge = 72;
+        public double MinWidth = 0;
+        public bool Line = false;
+        public bool Tile = false;
+    }
+
+    sealed class SceneOptions
+    {
+        public bool ClockHour24 = true;
+        public bool ClockSeconds = false;
+        public bool ClockDate = true;
+        public string ClockDateStyle = "Full";
+        public double ClockScale = 1;
+        public string ClockWeight = "Light";
+        public bool PcCpu = true;
+        public bool PcGpu = true;
+        public bool PcVram = true;
+        public bool PcRam = true;
+        public string PcStyle = "Auto";
+        public bool PcDetails = true;
+        public double CoverScale = 1;
+        public double CoverRadius = 18;
+        public bool CoverShadow = true;
+        public bool CoverTitle = true;
+        public bool CoverArtist = true;
+        public bool DetailsProgress = true;
+        public bool DetailsAlbum = true;
+        public bool DetailsTrack = true;
+        public bool WeatherCondition = true;
+        public bool WeatherRange = true;
+    }
+
     sealed class Scene
     {
         public string Id = "";
         public string Name = "";
+        public bool UseSharedBackground = true;
         public string Background = "Cover";
         public string MediaPath = "";
         public double MediaZoom = 1;
         public double MediaFocusX = 0.5;
         public double MediaFocusY = 0.5;
         public string WallpaperFile = "";
+        public double Blur = 0;
+        public double Brightness = 1;
+        public double Saturation = 1;
         public string Layout = "LyricsSide";
         public string[] Widgets = new string[0];
+        public SlotConfig[] Slots = new SlotConfig[0];
+        public string Scrim = "Gradient";
         public string Visualizer = "Off";
+        public string VisualizerColor = "";
+        public double VisualizerOpacity = 1;
+        public double VisualizerHeight = 1;
+        public string VisualizerPosition = "Bottom";
         public double Dim = 1;
+        public string Accent = "";
+        public string TextColor = "";
+        public SceneOptions Options = new SceneOptions();
 
         public bool Uses(string widget) => Widgets.Contains(widget);
+
+        public Scene WithBackdrop(Backdrop backdrop)
+        {
+            var copy = (Scene)MemberwiseClone();
+            copy.Background = backdrop.Background;
+            copy.MediaPath = backdrop.MediaPath;
+            copy.MediaZoom = backdrop.MediaZoom;
+            copy.MediaFocusX = backdrop.MediaFocusX;
+            copy.MediaFocusY = backdrop.MediaFocusY;
+            copy.WallpaperFile = backdrop.WallpaperFile;
+            copy.Blur = backdrop.Blur;
+            copy.Brightness = backdrop.Brightness;
+            copy.Saturation = backdrop.Saturation;
+            return copy;
+        }
     }
 
     sealed class SlotSpec
@@ -123,6 +201,15 @@ namespace Stagehand
 
         public static LayoutSpec Find(string id) => All.FirstOrDefault(layout => layout.Id == id) ?? All[0];
 
+        public static LayoutSpec For(Scene scene) => scene.Layout != "Custom" ? Find(scene.Layout) : new LayoutSpec
+        {
+            Id = "Custom", Name = "Custom", Scrim = scene.Scrim,
+            Slots = scene.Slots.Select((slot, index) => new SlotSpec
+            {
+                Label = "Slot " + (index + 1), Weight = slot.Weight, Fixed = slot.Fixed, Gap = slot.Gap, Edge = slot.Edge, MinWidth = slot.MinWidth, Line = slot.Line, Tile = slot.Tile
+            }).ToArray()
+        };
+
         public static string[] Defaults(LayoutSpec layout) => layout.Slots.Select(slot => slot.Default).ToArray();
 
         public static Rect?[] Arrange(LayoutSpec layout, string[] widgets, double width, double height)
@@ -154,6 +241,30 @@ namespace Stagehand
             foreach (var slot in all.Where(slot => layout.Slots[slot].Line))
                 rects[slot] = new Rect(38, height - 80, width - 76, 50);
             return rects;
+        }
+    }
+
+    static class BackdropMigration
+    {
+        static bool Same(Scene scene, Scene source)
+        {
+            if (scene.Background != source.Background) return false;
+            if (scene.Background == "Media")
+                return string.Equals(scene.MediaPath, source.MediaPath, StringComparison.OrdinalIgnoreCase) && scene.MediaZoom == source.MediaZoom
+                       && scene.MediaFocusX == source.MediaFocusX && scene.MediaFocusY == source.MediaFocusY;
+            return scene.Background != "Wallpaper" || string.Equals(scene.WallpaperFile, source.WallpaperFile, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static void Apply(Settings settings)
+        {
+            var source = settings.Scenes.FirstOrDefault(scene => scene.Id == settings.SceneIdle) ?? settings.Scenes[0];
+            settings.Backdrop = new Backdrop
+            {
+                Background = source.Background, MediaPath = source.MediaPath, MediaZoom = source.MediaZoom, MediaFocusX = source.MediaFocusX,
+                MediaFocusY = source.MediaFocusY, WallpaperFile = source.WallpaperFile
+            };
+            foreach (var scene in settings.Scenes) scene.UseSharedBackground = Same(scene, source);
+            settings.BackdropMigrated = true;
         }
     }
 
