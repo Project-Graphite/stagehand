@@ -13,265 +13,46 @@ using System.Windows.Threading;
 
 namespace Stagehand
 {
-    sealed class OpenRgbDevice
+    sealed class MusicLights : LightLoop
     {
-        public uint Index;
-        public bool Slow;
-        public List<int> Zones = new List<int>();
-        public List<int> Warmth = new List<int>();
-        public List<bool> Reverse = new List<bool>();
-        public DeviceLighting Setting;
-        public Color[] Palette;
-        public byte[] Packet;
-    }
-
-    sealed class OpenRgbClient : IDisposable
-    {
-        const uint RequestCount = 0, RequestData = 1, SetClientName = 50, UpdateLeds = 1050, SetCustomMode = 1100;
-        const int Dram = 1, Gpu = 2;
-        readonly TcpClient tcp = new TcpClient { NoDelay = true };
-        readonly NetworkStream stream;
-        public readonly List<OpenRgbDevice> Devices = new List<OpenRgbDevice>();
-
-        public OpenRgbClient()
-        {
-            tcp.Connect("127.0.0.1", 6742);
-            stream = tcp.GetStream();
-            stream.ReadTimeout = stream.WriteTimeout = 2000;
-            Send(0, SetClientName, Encoding.ASCII.GetBytes("Stagehand\0"));
-            Send(0, RequestCount, new byte[0]);
-            var count = BitConverter.ToUInt32(Receive(RequestCount), 0);
-            for (uint index = 0; index < count; index++)
-            {
-                Send(index, RequestData, new byte[0]);
-                var device = Parse(index, Receive(RequestData));
-                if (device.Zones.Sum() == 0) continue;
-                Send(index, SetCustomMode, new byte[0]);
-                Devices.Add(device);
-            }
-        }
-
-        public void Dispose() => tcp.Close();
-
-        public void Show(OpenRgbDevice device) => stream.Write(device.Packet, 0, device.Packet.Length);
-
-        void Send(uint device, uint id, byte[] data)
-        {
-            var packet = Header(device, id, data.Length);
-            data.CopyTo(packet, 16);
-            stream.Write(packet, 0, packet.Length);
-        }
-
-        static byte[] Header(uint device, uint id, int size)
-        {
-            var packet = new byte[16 + size];
-            Encoding.ASCII.GetBytes("ORGB").CopyTo(packet, 0);
-            BitConverter.GetBytes(device).CopyTo(packet, 4);
-            BitConverter.GetBytes(id).CopyTo(packet, 8);
-            BitConverter.GetBytes((uint)size).CopyTo(packet, 12);
-            return packet;
-        }
-
-        byte[] Receive(uint id)
-        {
-            while (true)
-            {
-                var header = Read(16);
-                var data = Read((int)BitConverter.ToUInt32(header, 12));
-                if (BitConverter.ToUInt32(header, 8) == id) return data;
-            }
-        }
-
-        byte[] Read(int size)
-        {
-            var bytes = new byte[size];
-            for (var read = 0; read < size;)
-            {
-                var got = stream.Read(bytes, read, size - read);
-                if (got == 0) throw new IOException("OpenRGB closed the connection");
-                read += got;
-            }
-            return bytes;
-        }
-
-        static OpenRgbDevice Parse(uint index, byte[] data)
-        {
-            var at = 4;
-            int Int() { at += 4; return BitConverter.ToInt32(data, at - 4); }
-            int Short() { at += 2; return BitConverter.ToUInt16(data, at - 2); }
-            void Skip(int width)
-            {
-                var count = Short();
-                at += count * width;
-            }
-
-            var type = Int();
-            for (var text = 0; text < 5; text++) Skip(1);
-            var modes = Short();
-            at += 4;
-            for (var mode = 0; mode < modes; mode++)
-            {
-                Skip(1);
-                at += 36;
-                Skip(4);
-            }
-            var device = new OpenRgbDevice { Index = index, Slow = type == Dram || type == Gpu };
-            var zones = Short();
-            for (var zone = 0; zone < zones; zone++)
-            {
-                Skip(1);
-                at += 12;
-                device.Zones.Add(Int());
-                Skip(1);
-            }
-            var leds = device.Zones.Sum();
-            device.Packet = Header(index, UpdateLeds, 6 + leds * 4);
-            BitConverter.GetBytes((uint)(6 + leds * 4)).CopyTo(device.Packet, 16);
-            BitConverter.GetBytes((ushort)leds).CopyTo(device.Packet, 20);
-            return device;
-        }
-    }
-
-    sealed class MusicLights
-    {
-        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint milliseconds);
-        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeEndPeriod(uint milliseconds);
-
         const int Bands = 32;
-        const double FrameSeconds = 1.0 / 60, TravelSeconds = 0.55;
-        readonly OpenRgbClient client;
+        const double TravelSeconds = 0.55;
         readonly Settings settings;
-        readonly string lighting;
-        readonly HashSet<string> openRgbIds;
         readonly Func<string> mode;
         readonly Func<Color> accent;
-        readonly List<Glow> glows = new List<Glow>();
-        readonly List<KeyValuePair<Glow, FanLook>> due = new List<KeyValuePair<Glow, FanLook>>();
-        readonly Thread thread;
         readonly List<double[]> pulses = new List<double[]>();
         readonly MusicAnalysis analysis = new MusicAnalysis(Bands);
         readonly MusicEnergy energy = new MusicEnergy();
         static readonly int[] AutoEffects = { 4, 11, 6, 21 }, AutoSpeeds = { 1, 2, 4, 5 };
-        volatile bool stopping;
-        Task posting = Task.CompletedTask;
+        AudioSpectrum spectrum;
         double peak, fanLevel, cycle;
-        bool fromProfile, classic;
-        string fanStyle;
-
-        sealed class Glow
-        {
-            public readonly string Id;
-            public readonly bool Cooler;
-            public readonly DeviceLighting Setting;
-            public readonly Color[] Palette;
-            public double At = -100, Looked = -100;
-            public FanLook Shown;
-
-            public Glow(string id, DeviceLighting setting, Color[] palette)
-            {
-                Id = id;
-                Cooler = id == "HS2";
-                Setting = setting;
-                Palette = palette;
-            }
-        }
+        bool fromProfile, classic, animated;
+        string fanStyle, style;
+        Color tint;
 
         public MusicLights(OpenRgbClient client, Settings settings, string lighting, Func<string> mode, Func<Color> accent, bool withFans)
+            : base(client, lighting, LightingProfiles.Load().Active, "music", LConnect.OpenRgbIds(lighting), withFans ? LConnect.DeviceIds(lighting).Where(id => id == "HS2" || id.Contains(":")).ToList() : new List<string>())
         {
-            this.client = client;
             this.settings = settings;
-            this.lighting = lighting;
             this.mode = mode;
             this.accent = accent;
-            openRgbIds = LConnect.OpenRgbIds(lighting);
-            var profile = LightingProfiles.Load().Active;
-            DeviceLighting SettingOf(string id) => profile?.Devices.FirstOrDefault(device => device.Id == id);
-            Color[] PaletteOf(DeviceLighting setting)
-            {
-                var colours = setting == null ? null : (profile.Together ? profile.All : setting.Effect).Colors;
-                return colours == null || colours.Count == 0 ? null : colours.Select(colour => (Color)ColorConverter.ConvertFromString(colour)).ToArray();
-            }
-            var everything = LConnect.DeviceIds(lighting).ToList();
-            if (withFans)
-                foreach (var id in everything.Where(id => id == "HS2" || id.Contains(":")))
-                    glows.Add(new Glow(id, SettingOf(id), PaletteOf(SettingOf(id))));
-            var zone = 0;
-            foreach (var device in client.Devices)
-            {
-                device.Setting = SettingOf(device.Index.ToString());
-                device.Palette = PaletteOf(device.Setting);
-                foreach (var leds in device.Zones)
-                {
-                    device.Warmth.Add(LConnect.DeviceSetting(lighting, "ColorTempList", zone.ToString()));
-                    device.Reverse.Add(LConnect.DeviceSetting(lighting, "DirectionList", zone++.ToString()) == 1);
-                }
-            }
-            thread = new Thread(Run) { IsBackground = true, Name = "music lights" };
-            thread.Start();
+            Begin();
         }
 
-        public bool Failed { get; private set; }
+        protected override void Open() => spectrum = new AudioSpectrum(Bands);
 
-        public void Stop()
-        {
-            stopping = true;
-            thread.Join(12000);
-        }
+        protected override void Close() => spectrum.Stop();
 
-        void Run()
+        protected override void Update(double now, double dt)
         {
-            var spectrum = new AudioSpectrum(Bands);
-            var clock = Stopwatch.StartNew();
-            double last = 0, next = 0;
-            var frame = 0;
-            timeBeginPeriod(1);
-            try
-            {
-                LConnect.Post(LConnect.SetLighting, LConnect.Hold(lighting, openRgbIds)).GetAwaiter().GetResult();
-                while (!stopping)
-                {
-                    var now = clock.Elapsed.TotalSeconds;
-                    var dt = Math.Min(0.1, now - last);
-                    last = now;
-                    spectrum.Update();
-                    Listen(spectrum.Decibels, dt);
-                    cycle = (cycle + dt * 40) % 360;
-                    var style = mode();
-                    var source = settings.MusicSyncColor;
-                    fromProfile = source == "Profile";
-                    classic = source == "Default" || source == "Rainbow";
-                    var tint = source == "Rainbow" ? Hue(cycle, 1) : accent();
-                    foreach (var device in client.Devices)
-                    {
-                        if (device.Slow && (frame & 1) == 1) continue;
-                        Paint(device, style, tint);
-                        client.Show(device);
-                    }
-                    frame++;
-                    Ambient(now, tint);
-                    next = Math.Max(next + FrameSeconds, clock.Elapsed.TotalSeconds - FrameSeconds);
-                    var wait = next - clock.Elapsed.TotalSeconds;
-                    if (wait > 0) Thread.Sleep((int)(wait * 1000));
-                }
-                foreach (var device in client.Devices)
-                {
-                    Array.Clear(device.Packet, 22, device.Packet.Length - 22);
-                    client.Show(device);
-                }
-                posting.GetAwaiter().GetResult();
-                LConnect.Post(LConnect.SetLighting, LConnect.Solid(lighting, Colors.Black, new HashSet<string>(LConnect.DeviceIds(lighting).Except(openRgbIds)))).GetAwaiter().GetResult();
-            }
-            catch (Exception error) when (error is IOException || error is HttpRequestException || error is TaskCanceledException)
-            {
-                Log.Write("music sync: " + error.Message);
-                Failed = true;
-            }
-            finally
-            {
-                timeEndPeriod(1);
-                spectrum.Stop();
-                client.Dispose();
-            }
+            spectrum.Update();
+            Listen(spectrum.Decibels, dt);
+            cycle = (cycle + dt * 40) % 360;
+            style = mode();
+            var source = settings.MusicSyncColor;
+            fromProfile = source == "Profile";
+            classic = source == "Default" || source == "Rainbow";
+            tint = source == "Rainbow" ? Hue(cycle, 1) : accent();
         }
 
         void Listen(double[] decibels, double dt)
@@ -287,35 +68,21 @@ namespace Stagehand
             energy.Update(analysis, dt);
         }
 
-        void Ambient(double now, Color tint)
+        protected override void BeginAmbient()
         {
-            if (!posting.IsCompleted) return;
-            posting.GetAwaiter().GetResult();
-            var animated = settings.MusicSyncFanStyle == "Animated";
+            animated = settings.MusicSyncFanStyle == "Animated";
             if (settings.MusicSyncFanStyle != fanStyle)
             {
                 fanStyle = settings.MusicSyncFanStyle;
-                foreach (var glow in glows) glow.Shown = null;
-            }
-            due.Clear();
-            foreach (var glow in glows)
-            {
-                if (now - glow.At < (animated ? glow.Cooler ? 1.5 : 3.5 : glow.Cooler ? 0.5 : 1) || now - glow.Looked < 0.2) continue;
-                glow.Looked = now;
-                var look = animated ? AnimatedLook(glow, tint) : BrightnessLook(glow, tint);
-                if (glow.Shown == null || !look.Near(glow.Shown, animated ? 0.12 : glow.Cooler ? 0.15 : 0.08)) due.Add(new KeyValuePair<Glow, FanLook>(glow, look));
-            }
-            if (due.Count == 0) return;
-            var first = due[0].Value;
-            var group = due.Where(item => item.Value.Near(first, 1 / 255.0)).ToList();
-            posting = LConnect.Post(LConnect.SetLighting, LConnect.Look(lighting, first, new HashSet<string>(group.Select(item => item.Key.Id))));
-            foreach (var item in group)
-            {
-                item.Key.At = now;
-                item.Key.Shown = item.Value;
+                ForgetLooks();
             }
         }
 
+        protected override double Interval(Glow glow) => animated ? glow.Cooler ? 1.5 : 3.5 : glow.Cooler ? 0.5 : 1;
+
+        protected override double Tolerance(Glow glow) => animated ? 0.12 : glow.Cooler ? 0.15 : 0.08;
+
+        protected override FanLook LookOf(Glow glow) => animated ? AnimatedLook(glow, tint) : BrightnessLook(glow, tint);
         FanLook BrightnessLook(Glow glow, Color tint)
         {
             var level = glow.Cooler ? Math.Pow(analysis.Loudness, 1.3) : 0.12 + 0.88 * fanLevel;
@@ -333,9 +100,7 @@ namespace Stagehand
 
         Color GlowTint(Glow glow, Color tint) => Gain(glow.Setting, fromProfile && glow.Palette != null ? glow.Palette[0] : tint);
 
-        static Color Gain(DeviceLighting setting, Color colour) => setting == null || !LightingPayload.HasGains(setting) ? colour : LightingPayload.Adjust(colour, setting);
-
-        void Paint(OpenRgbDevice device, string style, Color tint)
+        protected override void Paint(OpenRgbDevice device)
         {
             var at = 22;
             for (var zone = 0; zone < device.Zones.Count; zone++)
@@ -378,17 +143,6 @@ namespace Stagehand
 
         Color Pulse(Color tint) => Lit(tint, 0.06 + 0.94 * Math.Max(Math.Pow(analysis.Bass, 1.5), analysis.Beat), 0.25 * analysis.Beat);
 
-        static Color Warm(Color colour, int warmth)
-        {
-            if (warmth == 0 || colour.R + colour.G + colour.B == 0) return colour;
-            var strength = Math.Abs(warmth) / 100.0;
-            var offset = 0.1 * strength * Math.Min(1, Math.Max(colour.R, Math.Max(colour.G, colour.B)) / 32.0);
-            byte Shift(byte value, double scale) => (byte)Math.Round(Math.Max(0, Math.Min(1, (offset + value / 255.0) * scale)) * 255);
-            return warmth < 0
-                ? Color.FromRgb(Shift(colour.R, 1 - 0.8 * strength), Shift(colour.G, 1 - 0.2 * strength), Shift(colour.B, 1 + 0.9 * strength))
-                : Color.FromRgb(Shift(colour.R, 1 + 0.9 * strength), Shift(colour.G, 1 + 0.15 * strength), Shift(colour.B, 1 - 0.8 * strength));
-        }
-
         Color Cap(Color colour)
         {
             var cap = settings.MusicSyncBrightness;
@@ -425,30 +179,38 @@ namespace Stagehand
         readonly LyricsWindow window;
         readonly CaseLighting lighting;
         readonly Func<CaseSwitches> switches;
+        readonly GlitchSync glitch;
         MusicLights lights;
         bool starting, withFans;
         string lastFailure;
         DateTime playedAt = DateTime.MinValue;
 
-        public MusicSync(Settings settings, LyricsWindow window, CaseLighting lighting, Func<CaseSwitches> switches)
+        public MusicSync(Settings settings, LyricsWindow window, CaseLighting lighting, Func<CaseSwitches> switches, GlitchSync glitch)
         {
             this.settings = settings;
             this.window = window;
             this.lighting = lighting;
             this.switches = switches;
+            this.glitch = glitch;
             settings.Changed += Check;
             var tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             tick.Tick += (s, e) => Check();
             tick.Start();
         }
 
+        public bool Wanted { get; private set; }
+
         public void Check()
         {
             if (window.Player.IsPlaying) playedAt = DateTime.UtcNow;
             if (lights != null && (lights.Failed || withFans != settings.MusicSyncFans)) Stop();
-            var wanted = settings.MusicSync && !switches().LightsOff && !lighting.Overriding && (DateTime.UtcNow - playedAt).TotalSeconds < 4;
-            if (wanted && lights == null && !starting) Start();
-            else if (!wanted && lights != null) Stop();
+            Wanted = settings.MusicSync && !switches().LightsOff && !lighting.Overriding && (DateTime.UtcNow - playedAt).TotalSeconds < 4;
+            if (Wanted && lights == null && !starting)
+            {
+                glitch.Stop();
+                Start();
+            }
+            else if (!Wanted && lights != null) Stop();
         }
 
         public void Stop()

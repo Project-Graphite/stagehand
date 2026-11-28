@@ -50,6 +50,37 @@
   animation: fx-meteor 2.2s linear infinite;
 }
 
+.fx-glitch-base {
+  opacity: 0.6;
+  animation: fx-glitch-flicker 3.4s steps(1) infinite;
+}
+
+.fx-glitch-head {
+  width: 34%;
+  animation-duration: 2.4s;
+}
+
+.fx-glitch-echo {
+  width: 22%;
+  opacity: 0.4;
+  animation: fx-meteor 2.4s linear 0.35s infinite;
+}
+
+.fx-glitch-tear {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 20%;
+  width: 24%;
+  opacity: 0;
+  animation: fx-glitch-tear 3.4s steps(1) infinite;
+}
+
+.fx-glitch-flash {
+  opacity: 0;
+  animation: fx-glitch-flash 3.4s steps(1) infinite;
+}
+
 .fx-dot {
   position: absolute;
   top: 25%;
@@ -68,6 +99,62 @@
   height: 200%;
   border-radius: 50%;
   animation: fx-ripple 2.4s ease-out infinite;
+}
+
+@keyframes fx-glitch-flicker {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  22% {
+    opacity: 0.08;
+  }
+  25% {
+    opacity: 0.6;
+  }
+  26% {
+    opacity: 0.2;
+  }
+  29% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes fx-glitch-tear {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  58% {
+    left: 12%;
+    opacity: 0.85;
+  }
+  61% {
+    left: 52%;
+    opacity: 0.85;
+  }
+  64% {
+    opacity: 0;
+  }
+}
+
+@keyframes fx-glitch-flash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  84% {
+    opacity: 0.9;
+  }
+  86% {
+    opacity: 0;
+  }
+  92% {
+    opacity: 0.7;
+  }
+  93% {
+    opacity: 0;
+  }
 }
 
 @keyframes fx-flow {

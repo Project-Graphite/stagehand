@@ -14,11 +14,15 @@ namespace Stagehand
         public string[] Colors = new string[0];
         public bool Speed;
         public bool Direction;
+        public bool Software = false;
+        public bool Amount = false;
         public int DefaultSpeed;
     }
 
     static class LightingEffects
     {
+        public const int Glitch = 1000;
+
         static EffectInfo Effect(int id, string name, bool speed, bool direction, params string[] colors) =>
             new EffectInfo { Id = id, Name = name, Speed = speed, Direction = direction, DefaultSpeed = id == 5 || id == 8 ? 3 : 4, Colors = colors };
 
@@ -41,7 +45,8 @@ namespace Stagehand
             Effect(22, "Warning", true, true, "#FFFF00", "#00FFFF"),
             Effect(29, "Sea flow", true, true, "#000D9B", "#FFFFFF"),
             Effect(30, "Ripple", true, true, "#800036", "#00FFFF"),
-            Effect(26, "Echo", true, true, "#000000", "#00FFFF")
+            Effect(26, "Echo", true, true, "#000000", "#00FFFF"),
+            new EffectInfo { Id = Glitch, Name = "Glitch", Speed = true, Direction = true, Software = true, Amount = true, DefaultSpeed = 3, Colors = new[] { "#00D7FF", "#FF00AA", "#FFFFFF" } }
         };
 
         public static EffectInfo Find(int id) => All.FirstOrDefault(effect => effect.Id == id) ?? throw new InvalidOperationException("Unknown lighting effect " + id + ".");
@@ -54,6 +59,7 @@ namespace Stagehand
         public int Speed = 4;
         public int Brightness = 5;
         public int Direction = 0;
+        public int Amount = 3;
     }
 
     sealed class DeviceLighting
@@ -75,6 +81,8 @@ namespace Stagehand
         public bool Together = true;
         public EffectSetting All = new EffectSetting();
         public List<DeviceLighting> Devices = new List<DeviceLighting>();
+
+        public EffectSetting EffectOf(DeviceLighting device) => Together ? All : device.Effect;
     }
 
     static class LightingPayload
@@ -97,7 +105,7 @@ namespace Stagehand
 
         public static EffectSetting Effective(LightingProfile profile, DeviceLighting device)
         {
-            var setting = profile.Together ? profile.All : device.Effect;
+            var setting = profile.EffectOf(device);
             if (!HasGains(device) || setting.Colors.Count == 0) return setting;
             return new EffectSetting
             {
@@ -105,6 +113,7 @@ namespace Stagehand
                 Speed = setting.Speed,
                 Brightness = setting.Brightness,
                 Direction = setting.Direction,
+                Amount = setting.Amount,
                 Colors = setting.Colors.Select(colour => Adjust((Color)ColorConverter.ConvertFromString(colour), device)).Select(adjusted => "#" + adjusted.R.ToString("X2") + adjusted.G.ToString("X2") + adjusted.B.ToString("X2")).ToList()
             };
         }
@@ -127,13 +136,19 @@ namespace Stagehand
             var info = LightingEffects.Find(setting.Effect);
             if (setting.Colors.Count != info.Colors.Length) throw new InvalidOperationException(info.Name + " takes " + info.Colors.Length + " colours.");
             if (setting.Colors.Any(colour => !Regex.IsMatch(colour, "^#[0-9A-Fa-f]{6}$"))) throw new InvalidOperationException("Colours are written like #RRGGBB.");
-            if (setting.Speed < 1 || setting.Speed > 5 || setting.Brightness < 1 || setting.Brightness > 5) throw new InvalidOperationException("Speed and brightness have 5 steps.");
+            if (setting.Speed < 1 || setting.Speed > 5 || setting.Brightness < 1 || setting.Brightness > 5 || setting.Amount < 1 || setting.Amount > 5) throw new InvalidOperationException("Speed, brightness and glitch amount have 5 steps.");
             if (setting.Direction != 0 && setting.Direction != 1) throw new InvalidOperationException("Direction is 0 or 1.");
         }
+
+        public static bool IsSoftware(EffectSetting setting) => LightingEffects.Find(setting.Effect).Software;
+
+        static EffectSetting Hardware(EffectSetting setting) =>
+            IsSoftware(setting) ? new EffectSetting { Effect = 3, Colors = setting.Colors.Take(1).ToList(), Speed = setting.Speed, Brightness = setting.Brightness } : setting;
 
         public static string Call(List<DeviceLighting> devices, EffectSetting setting, Func<DeviceLighting, bool> selected)
         {
             Validate(setting);
+            setting = Hardware(setting);
             var info = LightingEffects.Find(setting.Effect);
             var body = new Dictionary<string, object>
             {
@@ -165,7 +180,7 @@ namespace Stagehand
         public static string Baseline(LightingProfile profile)
         {
             var first = profile.Devices.FirstOrDefault(device => device.Included) ?? profile.Devices[0];
-            return Call(profile.Devices, profile.Together ? profile.All : first.Effect, device => device.Included);
+            return Call(profile.Devices, profile.EffectOf(first), device => device.Included);
         }
     }
 }

@@ -119,12 +119,14 @@ namespace Stagehand
                 settings.Changed += () => lighting.Refresh();
                 window.SetBlackout(switches.BlacksOutCaseScreen);
                 MusicSync music = null;
+                GlitchSync glitch = null;
                 Settings.WatchDataFile(CaseSwitches.FileName, app.Dispatcher, () =>
                 {
                     switches = CaseSwitches.Load();
                     window.SetBlackout(switches.BlacksOutCaseScreen);
                     lighting.Refresh();
                     music?.Check();
+                    glitch?.Check();
                 });
                 lighting.Refresh();
                 _ = lighting.RestoreAfterStartupAsync();
@@ -132,11 +134,13 @@ namespace Stagehand
                 new MicControl(settings, app.Dispatcher);
                 SpotifyLyrics.Listen(lyrics => window.Dispatcher.BeginInvoke(new Action(() => window.SetSpotifyLyrics(lyrics))));
                 var automations = new Automations(settings, window, new Gaming(window), lighting);
-                music = new MusicSync(settings, window, lighting, () => switches);
+                glitch = new GlitchSync(lighting, () => switches, () => music.Wanted);
+                music = new MusicSync(settings, window, lighting, () => switches, glitch);
                 Settings.WatchDataFile(LightingProfiles.FileName, app.Dispatcher, () =>
                 {
                     lighting.Reapply();
                     music.Stop();
+                    glitch.Reload();
                 });
                 var keepScreensOff = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
                 keepScreensOff.Tick += async (s, e) =>
@@ -158,6 +162,7 @@ namespace Stagehand
                     automations.Stop();
                     wallpaper.Sync(null, "");
                     music.Stop();
+                    glitch.Stop();
                     await lighting.StopAsync();
                     window.FadeOutAndExit(app);
                 };

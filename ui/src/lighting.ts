@@ -26,7 +26,7 @@ export const correctedColour = (hex: string, device: DeviceLighting) => warmColo
 
 export const deviceEffect = (profile: LightingProfile, device: DeviceLighting): EffectSetting => (profile.Together ? profile.All : device.Effect);
 
-export type PreviewKind = 'rainbow' | 'morph' | 'solid' | 'pulse' | 'flow' | 'meteor' | 'sparkle' | 'ripple';
+export type PreviewKind = 'rainbow' | 'morph' | 'solid' | 'pulse' | 'flow' | 'meteor' | 'sparkle' | 'ripple' | 'glitch';
 
 const kinds: Record<number, PreviewKind> = {
   1: 'rainbow',
@@ -47,6 +47,7 @@ const kinds: Record<number, PreviewKind> = {
   27: 'pulse',
   29: 'flow',
   30: 'ripple',
+  1000: 'glitch',
 };
 
 export const previewKind = (effect: number): PreviewKind => kinds[effect] ?? 'solid';

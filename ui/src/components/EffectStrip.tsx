@@ -22,6 +22,15 @@ export function EffectStrip({ effect, colours, live, size = 'small' }: { effect:
         dots.map((index) => (
           <span className="fx-dot" key={index} style={{ left: `${index * 7.2 + 1}%`, background: colours.length > 0 ? palette[index % palette.length] : rainbowStops[index % 6], animationDelay: `${((index * 7) % 14) * 0.12}s` }} />
         ))}
+      {kind === 'glitch' && (
+        <>
+          <div className="fx-fill fx-glitch-base" style={{ background: first }} />
+          <div className="fx-head fx-glitch-head" style={{ background: gradient(['transparent', second]) }} />
+          <div className="fx-head fx-glitch-echo" style={{ background: gradient(['transparent', second]) }} />
+          <div className="fx-glitch-tear" style={{ background: second }} />
+          <div className="fx-fill fx-glitch-flash" style={{ background: palette[2] ?? second }} />
+        </>
+      )}
       {kind === 'ripple' && (
         <>
           <div className="fx-fill" style={{ background: first }} />

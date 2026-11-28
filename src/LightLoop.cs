@@ -1,0 +1,319 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Media;
+
+namespace Stagehand
+{
+    sealed class OpenRgbDevice
+    {
+        public uint Index;
+        public bool Slow;
+        public List<int> Zones = new List<int>();
+        public List<int> Warmth = new List<int>();
+        public List<bool> Reverse = new List<bool>();
+        public DeviceLighting Setting;
+        public Color[] Palette;
+        public byte[] Packet;
+    }
+
+    sealed class OpenRgbClient : IDisposable
+    {
+        const uint RequestCount = 0, RequestData = 1, SetClientName = 50, UpdateLeds = 1050, SetCustomMode = 1100;
+        const int Dram = 1, Gpu = 2;
+        readonly TcpClient tcp = new TcpClient { NoDelay = true };
+        readonly NetworkStream stream;
+        public readonly List<OpenRgbDevice> Devices = new List<OpenRgbDevice>();
+
+        public OpenRgbClient(HashSet<string> only = null)
+        {
+            tcp.Connect("127.0.0.1", 6742);
+            stream = tcp.GetStream();
+            stream.ReadTimeout = stream.WriteTimeout = 2000;
+            Send(0, SetClientName, Encoding.ASCII.GetBytes("Stagehand\0"));
+            Send(0, RequestCount, new byte[0]);
+            var count = BitConverter.ToUInt32(Receive(RequestCount), 0);
+            for (uint index = 0; index < count; index++)
+            {
+                if (only != null && !only.Contains(index.ToString())) continue;
+                Send(index, RequestData, new byte[0]);
+                var device = Parse(index, Receive(RequestData));
+                if (device.Zones.Sum() == 0) continue;
+                Send(index, SetCustomMode, new byte[0]);
+                Devices.Add(device);
+            }
+        }
+
+        public void Dispose() => tcp.Close();
+
+        public void Show(OpenRgbDevice device) => stream.Write(device.Packet, 0, device.Packet.Length);
+
+        void Send(uint device, uint id, byte[] data)
+        {
+            var packet = Header(device, id, data.Length);
+            data.CopyTo(packet, 16);
+            stream.Write(packet, 0, packet.Length);
+        }
+
+        static byte[] Header(uint device, uint id, int size)
+        {
+            var packet = new byte[16 + size];
+            Encoding.ASCII.GetBytes("ORGB").CopyTo(packet, 0);
+            BitConverter.GetBytes(device).CopyTo(packet, 4);
+            BitConverter.GetBytes(id).CopyTo(packet, 8);
+            BitConverter.GetBytes((uint)size).CopyTo(packet, 12);
+            return packet;
+        }
+
+        byte[] Receive(uint id)
+        {
+            while (true)
+            {
+                var header = Read(16);
+                var data = Read((int)BitConverter.ToUInt32(header, 12));
+                if (BitConverter.ToUInt32(header, 8) == id) return data;
+            }
+        }
+
+        byte[] Read(int size)
+        {
+            var bytes = new byte[size];
+            for (var read = 0; read < size;)
+            {
+                var got = stream.Read(bytes, read, size - read);
+                if (got == 0) throw new IOException("OpenRGB closed the connection");
+                read += got;
+            }
+            return bytes;
+        }
+
+        static OpenRgbDevice Parse(uint index, byte[] data)
+        {
+            var at = 4;
+            int Int() { at += 4; return BitConverter.ToInt32(data, at - 4); }
+            int Short() { at += 2; return BitConverter.ToUInt16(data, at - 2); }
+            void Skip(int width)
+            {
+                var count = Short();
+                at += count * width;
+            }
+
+            var type = Int();
+            for (var text = 0; text < 5; text++) Skip(1);
+            var modes = Short();
+            at += 4;
+            for (var mode = 0; mode < modes; mode++)
+            {
+                Skip(1);
+                at += 36;
+                Skip(4);
+            }
+            var device = new OpenRgbDevice { Index = index, Slow = type == Dram || type == Gpu };
+            var zones = Short();
+            for (var zone = 0; zone < zones; zone++)
+            {
+                Skip(1);
+                at += 12;
+                device.Zones.Add(Int());
+                Skip(1);
+            }
+            var leds = device.Zones.Sum();
+            device.Packet = Header(index, UpdateLeds, 6 + leds * 4);
+            BitConverter.GetBytes((uint)(6 + leds * 4)).CopyTo(device.Packet, 16);
+            BitConverter.GetBytes((ushort)leds).CopyTo(device.Packet, 20);
+            return device;
+        }
+    }
+
+    abstract class LightLoop
+    {
+        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint milliseconds);
+        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeEndPeriod(uint milliseconds);
+
+        const double FrameSeconds = 1.0 / 60;
+        readonly OpenRgbClient client;
+        readonly string lighting;
+        readonly HashSet<string> held;
+        readonly string label;
+        readonly List<Glow> glows = new List<Glow>();
+        readonly List<KeyValuePair<Glow, FanLook>> due = new List<KeyValuePair<Glow, FanLook>>();
+        readonly Thread thread;
+        volatile bool stopping;
+        Task posting = Task.CompletedTask;
+
+        protected sealed class Glow
+        {
+            public readonly string Id;
+            public readonly bool Cooler;
+            public readonly DeviceLighting Setting;
+            public readonly Color[] Palette;
+            public double At = -100, Looked = -100, Extra = 0;
+            public FanLook Shown;
+
+            public Glow(string id, DeviceLighting setting, Color[] palette)
+            {
+                Id = id;
+                Cooler = id == "HS2";
+                Setting = setting;
+                Palette = palette;
+            }
+        }
+
+        protected LightLoop(OpenRgbClient client, string lighting, LightingProfile profile, string label, HashSet<string> held, IEnumerable<string> fanIds)
+        {
+            this.client = client;
+            this.lighting = lighting;
+            this.label = label;
+            this.held = held;
+            DeviceLighting SettingOf(string id) => profile?.Devices.FirstOrDefault(device => device.Id == id);
+            Color[] PaletteOf(DeviceLighting setting)
+            {
+                var colours = setting == null ? null : profile.EffectOf(setting).Colors;
+                return colours == null || colours.Count == 0 ? null : colours.Select(colour => (Color)ColorConverter.ConvertFromString(colour)).ToArray();
+            }
+            foreach (var id in fanIds) glows.Add(new Glow(id, SettingOf(id), PaletteOf(SettingOf(id))));
+            var zone = 0;
+            foreach (var device in client.Devices)
+            {
+                device.Setting = SettingOf(device.Index.ToString());
+                device.Palette = PaletteOf(device.Setting);
+                foreach (var leds in device.Zones)
+                {
+                    device.Warmth.Add(LConnect.DeviceSetting(lighting, "ColorTempList", zone.ToString()));
+                    device.Reverse.Add(LConnect.DeviceSetting(lighting, "DirectionList", zone++.ToString()) == 1);
+                }
+            }
+            thread = new Thread(Run) { IsBackground = true, Name = label + " lights" };
+        }
+
+        public bool Failed { get; private set; }
+
+        public void Stop()
+        {
+            stopping = true;
+            thread.Join(12000);
+        }
+
+        protected void Begin() => thread.Start();
+
+        protected virtual void Open()
+        {
+        }
+
+        protected virtual void Close()
+        {
+        }
+
+        protected abstract void Update(double now, double dt);
+
+        protected abstract void Paint(OpenRgbDevice device);
+
+        protected virtual void BeginAmbient()
+        {
+        }
+
+        protected abstract double Interval(Glow glow);
+
+        protected abstract double Tolerance(Glow glow);
+
+        protected abstract FanLook LookOf(Glow glow);
+
+        protected void ForgetLooks()
+        {
+            foreach (var glow in glows) glow.Shown = null;
+        }
+
+        void Run()
+        {
+            Open();
+            var clock = Stopwatch.StartNew();
+            double last = 0, next = 0;
+            var frame = 0;
+            timeBeginPeriod(1);
+            try
+            {
+                LConnect.Post(LConnect.SetLighting, LConnect.Hold(lighting, held)).GetAwaiter().GetResult();
+                while (!stopping)
+                {
+                    var now = clock.Elapsed.TotalSeconds;
+                    var dt = Math.Min(0.1, now - last);
+                    last = now;
+                    Update(now, dt);
+                    foreach (var device in client.Devices)
+                    {
+                        if (device.Slow && (frame & 1) == 1) continue;
+                        Paint(device);
+                        client.Show(device);
+                    }
+                    frame++;
+                    Ambient(now);
+                    next = Math.Max(next + FrameSeconds, clock.Elapsed.TotalSeconds - FrameSeconds);
+                    var wait = next - clock.Elapsed.TotalSeconds;
+                    if (wait > 0) Thread.Sleep((int)(wait * 1000));
+                }
+                foreach (var device in client.Devices)
+                {
+                    Array.Clear(device.Packet, 22, device.Packet.Length - 22);
+                    client.Show(device);
+                }
+                posting.GetAwaiter().GetResult();
+                LConnect.Post(LConnect.SetLighting, LConnect.Solid(lighting, Colors.Black, new HashSet<string>(LConnect.DeviceIds(lighting).Except(held)))).GetAwaiter().GetResult();
+            }
+            catch (Exception error) when (error is IOException || error is HttpRequestException || error is TaskCanceledException)
+            {
+                Log.Write(label + " sync: " + error.Message);
+                Failed = true;
+            }
+            finally
+            {
+                timeEndPeriod(1);
+                Close();
+                client.Dispose();
+            }
+        }
+
+        void Ambient(double now)
+        {
+            if (!posting.IsCompleted) return;
+            posting.GetAwaiter().GetResult();
+            BeginAmbient();
+            due.Clear();
+            foreach (var glow in glows)
+            {
+                if (now - glow.At < Interval(glow) || now - glow.Looked < 0.2) continue;
+                glow.Looked = now;
+                var look = LookOf(glow);
+                if (glow.Shown == null || !look.Near(glow.Shown, Tolerance(glow))) due.Add(new KeyValuePair<Glow, FanLook>(glow, look));
+            }
+            if (due.Count == 0) return;
+            var first = due[0].Value;
+            var group = due.Where(item => item.Value.Near(first, 1 / 255.0)).ToList();
+            posting = LConnect.Post(LConnect.SetLighting, LConnect.Look(lighting, first, new HashSet<string>(group.Select(item => item.Key.Id))));
+            foreach (var item in group)
+            {
+                item.Key.At = now;
+                item.Key.Shown = item.Value;
+            }
+        }
+
+        protected static Color Gain(DeviceLighting setting, Color colour) => setting == null || !LightingPayload.HasGains(setting) ? colour : LightingPayload.Adjust(colour, setting);
+
+        protected static Color Warm(Color colour, int warmth)
+        {
+            if (warmth == 0 || colour.R + colour.G + colour.B == 0) return colour;
+            var strength = Math.Abs(warmth) / 100.0;
+            var offset = 0.1 * strength * Math.Min(1, Math.Max(colour.R, Math.Max(colour.G, colour.B)) / 32.0);
+            byte Shift(byte value, double scale) => (byte)Math.Round(Math.Max(0, Math.Min(1, (offset + value / 255.0) * scale)) * 255);
+            return warmth < 0
+                ? Color.FromRgb(Shift(colour.R, 1 - 0.8 * strength), Shift(colour.G, 1 - 0.2 * strength), Shift(colour.B, 1 + 0.9 * strength))
+                : Color.FromRgb(Shift(colour.R, 1 + 0.9 * strength), Shift(colour.G, 1 + 0.15 * strength), Shift(colour.B, 1 - 0.8 * strength));
+        }
+    }
+}

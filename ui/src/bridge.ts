@@ -306,6 +306,8 @@ export interface EffectInfo {
   Colors: string[];
   Speed: boolean;
   Direction: boolean;
+  Software: boolean;
+  Amount: boolean;
   DefaultSpeed: number;
 }
 
@@ -315,6 +317,7 @@ export interface EffectSetting {
   Speed: number;
   Brightness: number;
   Direction: number;
+  Amount: number;
 }
 
 export interface DeviceLighting {

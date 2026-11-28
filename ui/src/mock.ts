@@ -93,24 +93,25 @@ let caseState: CaseState = {
 
 
 const effects: EffectInfo[] = [
-  { Id: 1, Name: 'Rainbow', Colors: [], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 2, Name: 'Rainbow morph', Colors: [], Speed: true, Direction: false, DefaultSpeed: 4 },
-  { Id: 3, Name: 'Static colour', Colors: ['#00D7FF'], Speed: false, Direction: false, DefaultSpeed: 4 },
-  { Id: 4, Name: 'Breathing', Colors: ['#AA00FF'], Speed: true, Direction: false, DefaultSpeed: 4 },
-  { Id: 6, Name: 'Meteor', Colors: ['#00D7FF'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 5, Name: 'Runway', Colors: ['#FF0000', '#00FFAA'], Speed: true, Direction: false, DefaultSpeed: 3 },
-  { Id: 8, Name: 'Twinkle', Colors: [], Speed: true, Direction: false, DefaultSpeed: 3 },
-  { Id: 9, Name: 'Colour cycle', Colors: ['#0000FF', '#FF0000', '#FFFF00'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 10, Name: 'Cover cycle', Colors: ['#0000FF', '#FF0000'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 11, Name: 'Wave', Colors: ['#8600FF'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 12, Name: 'Meteor shower', Colors: ['#FF0080', '#0000E3', '#F9F900', '#00EC00'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 16, Name: 'Disco', Colors: ['#FF0000', '#008000', '#0000FF', '#FFFF00'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 21, Name: 'Blow up', Colors: ['#FF0000', '#008000'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 27, Name: 'Heartbeat', Colors: ['#7B0037', '#FF7DFF'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 22, Name: 'Warning', Colors: ['#FFFF00', '#00FFFF'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 29, Name: 'Sea flow', Colors: ['#000D9B', '#FFFFFF'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 30, Name: 'Ripple', Colors: ['#800036', '#00FFFF'], Speed: true, Direction: true, DefaultSpeed: 4 },
-  { Id: 26, Name: 'Echo', Colors: ['#000000', '#00FFFF'], Speed: true, Direction: true, DefaultSpeed: 4 },
+  { Id: 1, Name: 'Rainbow', Colors: [], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 2, Name: 'Rainbow morph', Colors: [], Speed: true, Direction: false, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 3, Name: 'Static colour', Colors: ['#00D7FF'], Speed: false, Direction: false, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 4, Name: 'Breathing', Colors: ['#AA00FF'], Speed: true, Direction: false, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 6, Name: 'Meteor', Colors: ['#00D7FF'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 5, Name: 'Runway', Colors: ['#FF0000', '#00FFAA'], Speed: true, Direction: false, Software: false, Amount: false, DefaultSpeed: 3 },
+  { Id: 8, Name: 'Twinkle', Colors: [], Speed: true, Direction: false, Software: false, Amount: false, DefaultSpeed: 3 },
+  { Id: 9, Name: 'Colour cycle', Colors: ['#0000FF', '#FF0000', '#FFFF00'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 10, Name: 'Cover cycle', Colors: ['#0000FF', '#FF0000'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 11, Name: 'Wave', Colors: ['#8600FF'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 12, Name: 'Meteor shower', Colors: ['#FF0080', '#0000E3', '#F9F900', '#00EC00'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 16, Name: 'Disco', Colors: ['#FF0000', '#008000', '#0000FF', '#FFFF00'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 21, Name: 'Blow up', Colors: ['#FF0000', '#008000'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 27, Name: 'Heartbeat', Colors: ['#7B0037', '#FF7DFF'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 22, Name: 'Warning', Colors: ['#FFFF00', '#00FFFF'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 29, Name: 'Sea flow', Colors: ['#000D9B', '#FFFFFF'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 30, Name: 'Ripple', Colors: ['#800036', '#00FFFF'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 26, Name: 'Echo', Colors: ['#000000', '#00FFFF'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
+  { Id: 1000, Name: 'Glitch', Colors: ['#00D7FF', '#FF00AA', '#FFFFFF'], Speed: true, Direction: true, Software: true, Amount: true, DefaultSpeed: 3 },
 ];
 
 const lightingDevices = [
@@ -128,7 +129,7 @@ const lightingDevices = [
 
 caseState.lightDevices = lightingDevices;
 
-const effectSetting = (Effect: number, Colors: string[]): EffectSetting => ({ Effect, Colors, Speed: 4, Brightness: 5, Direction: 0 });
+const effectSetting = (Effect: number, Colors: string[]): EffectSetting => ({ Effect, Colors, Speed: 4, Brightness: 5, Direction: 0, Amount: 3 });
 
 let library: LightingLibrary = {
   profiles: [

@@ -91,7 +91,7 @@ namespace Stagehand
             }
         }
 
-        static async Task<bool> DevicesReady(HashSet<string> devices)
+        public static async Task<bool> DevicesReady(HashSet<string> devices)
         {
             try
             {
