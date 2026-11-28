@@ -32,6 +32,7 @@ namespace Stagehand
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int command);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT value, int size);
         [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module, WinEventProc callback, uint process, uint thread, uint flags);
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
         [DllImport("user32.dll")] static extern int GetMessage(out MSG message, IntPtr hwnd, uint filterMin, uint filterMax);
@@ -41,8 +42,8 @@ namespace Stagehand
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr Hwnd; public uint Message; public IntPtr WParam, LParam; public uint Time; public POINT Point; }
         const int SW_SHOWMAXIMIZED = 3, SW_RESTORE = 9;
-        const int DWMWA_CLOAKED = 14;
-        const uint SWP_NOZORDER = 0x4;
+        const int DWMWA_CLOAKED = 14, DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+        const uint SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4;
         const uint EVENT_SYSTEM_MOVESIZESTART = 0x000A, EVENT_SYSTEM_MOVESIZEEND = 0x000B, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
         const uint WINEVENT_SKIPOWNPROCESS = 0x2;
         const int OBJID_WINDOW = 0;
@@ -141,13 +142,17 @@ namespace Stagehand
         static void MoveOff(IntPtr hwnd, Forms.Screen lyrics)
         {
             if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return;
-            if (!GetWindowRect(hwnd, out var rect) || !lyrics.Bounds.Contains((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2)) return;
+            if (!GetWindowRect(hwnd, out var rect)) return;
+            var frame = DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT visible, Marshal.SizeOf(typeof(RECT))) == 0 ? visible : rect;
+            var bounds = System.Drawing.Rectangle.FromLTRB(frame.Left, frame.Top, frame.Right, frame.Bottom);
+            if (!bounds.IntersectsWith(lyrics.Bounds)) return;
             if ((GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64() & WS_EX_TOOLWINDOW) != 0) return;
             if (GetWindowThreadProcessId(hwnd, out var processId) == 0 || processId == OwnProcess) return;
-            if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0) return;
+            if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return;
             var className = new StringBuilder(64);
             GetClassName(hwnd, className, className.Capacity);
             if (ShellClasses.Contains(className.ToString())) return;
+            if (!lyrics.Bounds.Contains(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2) && NudgeOff(hwnd, rect, bounds, lyrics)) return;
             var home = Forms.Screen.PrimaryScreen;
             if (home.Bounds == lyrics.Bounds) return;
 
@@ -159,6 +164,30 @@ namespace Stagehand
             var height = Math.Min(rect.Bottom - rect.Top, area.Height);
             SetWindowPos(hwnd, IntPtr.Zero, area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
             if (maximized) ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+        }
+
+        static bool NudgeOff(IntPtr hwnd, RECT rect, System.Drawing.Rectangle frame, Forms.Screen lyrics)
+        {
+            var screen = lyrics.Bounds;
+            var shift = new[]
+                {
+                    new System.Drawing.Point(screen.Left - frame.Right, 0),
+                    new System.Drawing.Point(screen.Right - frame.Left, 0),
+                    new System.Drawing.Point(0, screen.Top - frame.Bottom),
+                    new System.Drawing.Point(0, screen.Bottom - frame.Top)
+                }
+                .Where(offset =>
+                {
+                    var moved = frame;
+                    moved.Offset(offset);
+                    return !moved.IntersectsWith(screen) && Forms.Screen.AllScreens.Any(other => other.DeviceName != lyrics.DeviceName && other.WorkingArea.Contains(moved.X + moved.Width / 2, moved.Y + moved.Height / 2));
+                })
+                .OrderBy(offset => Math.Abs(offset.X) + Math.Abs(offset.Y))
+                .Cast<System.Drawing.Point?>()
+                .FirstOrDefault();
+            if (shift == null) return false;
+            SetWindowPos(hwnd, IntPtr.Zero, rect.Left + shift.Value.X, rect.Top + shift.Value.Y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            return true;
         }
 
         static double Distance(System.Drawing.Rectangle r, int x, int y)
