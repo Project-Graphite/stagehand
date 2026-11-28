@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import type { Scene, SceneOptions } from '../bridge.ts';
+import type { Scene, SceneOptions, SlotAlign } from '../bridge.ts';
 import { arrange, compact, designSize, moveWidget, removeWidget, setSlot, widgetIcons, type SceneLayout } from '../scenes.ts';
 import { useStore } from '../store.tsx';
-import { ChoiceField, percent, pixels, SliderField, SwitchField, times } from './Field.tsx';
-import { Button, Icon } from './ui/index.ts';
+import { ChoiceField, Field, percent, pixels, SliderField, SwitchField, times } from './Field.tsx';
+import { Button, Icon, SegmentedControl, type IconName } from './ui/index.ts';
 import { WeatherSetup } from './WeatherSetup.tsx';
 
 type Patch = (patch: Partial<SceneOptions>) => void;
@@ -77,12 +77,53 @@ function WeatherOptions({ options, set }: { options: SceneOptions; set: Patch })
   );
 }
 
+const horizontalAligns: { value: Exclude<SlotAlign, ''>; label: string; icon: IconName }[] = [
+  { value: 'Start', label: 'Left', icon: 'align-left' },
+  { value: 'Center', label: 'Centre', icon: 'align-center' },
+  { value: 'End', label: 'Right', icon: 'align-right' },
+];
+
+const verticalAligns: typeof horizontalAligns = [
+  { value: 'Start', label: 'Top', icon: 'align-top' },
+  { value: 'Center', label: 'Middle', icon: 'align-middle' },
+  { value: 'End', label: 'Bottom', icon: 'align-bottom' },
+];
+
+function AlignField({ label, choices, value, onChange }: { label: string; choices: typeof horizontalAligns; value: Exclude<SlotAlign, ''>; onChange: (value: Exclude<SlotAlign, ''>) => void }) {
+  return (
+    <Field label={label}>
+      <SegmentedControl
+        label={label}
+        onChange={onChange}
+        options={choices.map((choice) => ({
+          value: choice.value,
+          label: (
+            <span className="grid place-items-center" title={choice.label}>
+              <Icon name={choice.icon} size={16} />
+              <span className="sr-only">{choice.label}</span>
+            </span>
+          ),
+        }))}
+        value={value}
+      />
+    </Field>
+  );
+}
+
+const lyricSizes: { value: Scene['LyricSize']; label: string }[] = [
+  { value: 'Inherit', label: 'Same as other scenes' },
+  { value: 'S', label: 'S' },
+  { value: 'M', label: 'M' },
+  { value: 'L', label: 'L' },
+  { value: 'XL', label: 'XL' },
+];
+
 const notes: Record<string, string> = {
-  lyrics: 'Colours, size, spacing and animation are under Lyrics look, and apply in every scene.',
+  lyrics: 'Colours, spacing and animation are under Lyrics look, and apply in every scene.',
   songline: 'Runs along the bottom of the screen with the song and its current line.',
 };
 
-export function ModuleInspector({ scene, widget, layout, onOptions, onLayout }: { scene: Scene; widget: string; layout: SceneLayout; onOptions: Patch; onLayout: (layout: SceneLayout) => void }) {
+export function ModuleInspector({ scene, widget, layout, onOptions, onLayout, onScene }: { scene: Scene; widget: string; layout: SceneLayout; onOptions: Patch; onLayout: (layout: SceneLayout) => void; onScene: (patch: Partial<Scene>) => void }) {
   const { app } = useStore();
   const design = designSize(app.lyricsScreen);
   const shown = compact(layout);
@@ -111,12 +152,20 @@ export function ModuleInspector({ scene, widget, layout, onOptions, onLayout }: 
       </div>
 
       {notes[widget] && <p className="text-small text-muted">{notes[widget]}</p>}
+      {widget === 'lyrics' && <ChoiceField hint="Overrides the size from Lyrics look in this scene only." label="Lyrics size" onChange={(LyricSize) => onScene({ LyricSize })} options={lyricSizes} value={scene.LyricSize} />}
       {widget === 'clock' && <ClockOptions options={options} set={onOptions} />}
       {widget === 'pc' && <PcOptions options={options} set={onOptions} />}
       {widget === 'cover' && <CoverOptions options={options} set={onOptions} />}
       {widget === 'details' && <DetailsOptions options={options} set={onOptions} />}
       {widget === 'weather' && <WeatherOptions options={options} set={onOptions} />}
       {widget === 'clock' && <SwitchField checked={config.Tile} label="In a card" onChange={(Tile) => set({ Tile })} />}
+
+      {widget !== 'lyrics' && !config.Tile && (
+        <Group title="Alignment">
+          <AlignField choices={horizontalAligns} label="Horizontal" onChange={(AlignX) => set({ AlignX })} value={config.AlignX || (widget === 'songline' ? 'Start' : 'Center')} />
+          {widget !== 'songline' && <AlignField choices={verticalAligns} label="Vertical" onChange={(AlignY) => set({ AlignY })} value={config.AlignY || 'Center'} />}
+        </Group>
+      )}
 
       {!config.Line && (
         <Group title="Position">

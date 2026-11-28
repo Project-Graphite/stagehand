@@ -182,7 +182,7 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
           </div>
           <div className="panel p-4">
             {selected ? (
-              <ModuleInspector layout={layout} onLayout={applyLayout} onOptions={(patch) => edit({ Options: { ...scene.Options, ...patch } })} scene={scene} widget={selected} />
+              <ModuleInspector layout={layout} onLayout={applyLayout} onOptions={(patch) => edit({ Options: { ...scene.Options, ...patch } })} onScene={edit} scene={scene} widget={selected} />
             ) : (
               <EmptyState icon="plus" title="No modules yet">
                 Add one from the list. This scene shows only the background until you do.

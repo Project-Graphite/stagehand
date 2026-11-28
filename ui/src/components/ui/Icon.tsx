@@ -36,6 +36,12 @@ const paths = {
   play: 'M7 4l13 8-13 8z',
   upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
   star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z',
+  'align-left': 'M4 5v14M8 8h12M8 16h7',
+  'align-center': 'M12 4v16M6 8h12M8 16h8',
+  'align-right': 'M20 5v14M4 8h12M9 16h7',
+  'align-top': 'M5 4h14M8 8v12M16 8v8',
+  'align-middle': 'M4 12h16M8 6v12M16 8v8',
+  'align-bottom': 'M5 20h14M8 4v12M16 8v8',
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
 } as const;
 

@@ -21,8 +21,11 @@ export interface SlotConfig {
   MinWidth: number;
   Line: boolean;
   Tile: boolean;
+  AlignX: SlotAlign;
+  AlignY: SlotAlign;
 }
 
+export type SlotAlign = '' | 'Start' | 'Center' | 'End';
 export type ClockWeight = 'Light' | 'Regular' | 'Bold';
 export type PcStyle = 'Auto' | 'Tiles' | 'Bars' | 'Compact';
 
@@ -64,6 +67,7 @@ export interface Scene {
   Blur: number;
   Brightness: number;
   Saturation: number;
+  LyricSize: 'Inherit' | 'S' | 'M' | 'L' | 'XL';
   Layout: string;
   Widgets: string[];
   Slots: SlotConfig[];

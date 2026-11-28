@@ -27,6 +27,8 @@ namespace Stagehand
         public double MinWidth = 0;
         public bool Line = false;
         public bool Tile = false;
+        public string AlignX = "";
+        public string AlignY = "";
     }
 
     sealed class SceneOptions
@@ -69,6 +71,7 @@ namespace Stagehand
         public double Blur = 0;
         public double Brightness = 1;
         public double Saturation = 1;
+        public string LyricSize = "Inherit";
         public string Layout = "LyricsSide";
         public string[] Widgets = new string[0];
         public SlotConfig[] Slots = new SlotConfig[0];
@@ -112,6 +115,8 @@ namespace Stagehand
         public double MinWidth;
         public bool Tile;
         public bool Line;
+        public string AlignX = "";
+        public string AlignY = "";
     }
 
     sealed class LayoutSpec
@@ -206,7 +211,7 @@ namespace Stagehand
             Id = "Custom", Name = "Custom", Scrim = scene.Scrim,
             Slots = scene.Slots.Select((slot, index) => new SlotSpec
             {
-                Label = "Slot " + (index + 1), Weight = slot.Weight, Fixed = slot.Fixed, Gap = slot.Gap, Edge = slot.Edge, MinWidth = slot.MinWidth, Line = slot.Line, Tile = slot.Tile
+                Label = "Slot " + (index + 1), Weight = slot.Weight, Fixed = slot.Fixed, Gap = slot.Gap, Edge = slot.Edge, MinWidth = slot.MinWidth, Line = slot.Line, Tile = slot.Tile, AlignX = slot.AlignX, AlignY = slot.AlignY
             }).ToArray()
         };
 

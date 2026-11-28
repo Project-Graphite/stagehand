@@ -390,6 +390,25 @@ namespace Stagehand
             return scale;
         }
 
+        static HorizontalAlignment AlignX(string value, HorizontalAlignment natural) =>
+            value == "Start" ? HorizontalAlignment.Left : value == "End" ? HorizontalAlignment.Right : value == "Center" ? HorizontalAlignment.Center : natural;
+
+        static VerticalAlignment AlignY(string value, VerticalAlignment natural) =>
+            value == "Start" ? VerticalAlignment.Top : value == "End" ? VerticalAlignment.Bottom : value == "Center" ? VerticalAlignment.Center : natural;
+
+        SlotSpec SpecOf(LayoutSpec layout, string widget)
+        {
+            var slot = Array.IndexOf(shown.Widgets, widget);
+            return slot >= 0 && slot < layout.Slots.Length ? layout.Slots[slot] : new SlotSpec();
+        }
+
+        void Align(LayoutSpec layout, string widget, FrameworkElement child, HorizontalAlignment x, VerticalAlignment y)
+        {
+            var spec = SpecOf(layout, widget);
+            child.HorizontalAlignment = AlignX(spec.AlignX, x);
+            child.VerticalAlignment = AlignY(spec.AlignY, y);
+        }
+
         void Relayout()
         {
             root.Width = designWidth;
@@ -425,8 +444,9 @@ namespace Stagehand
 
             var cover = RectOf(SceneWidgets.Cover);
             var artSize = cover == null ? 0 : Math.Min(cover.Value.Width, Math.Max(220, Math.Min(560, designHeight - 112))) * options.CoverScale;
-            var artLeft = cover == null ? 0 : cover.Value.X + (cover.Value.Width - artSize) / 2;
-            var artTop = (designHeight - artSize - 80) / 2;
+            var coverSpec = SpecOf(layout, SceneWidgets.Cover);
+            var artLeft = cover == null ? 0 : coverSpec.AlignX == "Start" ? cover.Value.X : coverSpec.AlignX == "End" ? cover.Value.Right - artSize : cover.Value.X + (cover.Value.Width - artSize) / 2;
+            var artTop = cover == null || coverSpec.AlignY == "Center" || coverSpec.AlignY == "" ? (designHeight - artSize - 80) / 2 : coverSpec.AlignY == "Start" ? cover.Value.Y : cover.Value.Bottom - artSize - 80;
             foreach (var element in new FrameworkElement[] { artShadow, artImage, artFrame })
             {
                 element.Width = element.Height = artSize;
@@ -465,6 +485,7 @@ namespace Stagehand
             statsPanel.Width = details == null ? StatsWidth : Math.Max(StatsWidth, Math.Min(640, details.Value.Width));
             detailsInner = statsPanel.Width - 56;
             albumValue.MaxWidth = trackValue.MaxWidth = detailsInner - 100;
+            Align(layout, SceneWidgets.Details, statsPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
             statsPanel.CacheMode = new BitmapCache(renderScale * PlaceScaled(detailsHost, details, statsPanel, 16, 1));
 
             var pc = RectOf(SceneWidgets.Pc);
@@ -473,11 +494,15 @@ namespace Stagehand
             foreach (var meter in pcMeters.Concat(pcTileMeters)) meter.Details = options.PcDetails;
             ShowHardware();
             PlaceFlat(pcTilesHost, tiles ? pc : null);
+            Align(layout, SceneWidgets.Pc, pcPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
             pcPanel.CacheMode = new BitmapCache(renderScale * PlaceScaled(pcPanelHost, tiles ? null : pc, pcPanel, 16, 1));
 
             var clock = RectOf(SceneWidgets.Clock);
             var clockInTile = clock != null && layout.Slots[Array.IndexOf(shown.Widgets, SceneWidgets.Clock)].Tile;
             PlaceFlat(clockTileHost, clockInTile ? clock : null);
+            Align(layout, SceneWidgets.Clock, clockBare, HorizontalAlignment.Center, VerticalAlignment.Center);
+            Align(layout, SceneWidgets.Weather, weatherBare, HorizontalAlignment.Center, VerticalAlignment.Center);
+            Align(layout, SceneWidgets.SongLine, songLine, HorizontalAlignment.Stretch, VerticalAlignment.Bottom);
             PlaceScaled(clockHost, clockInTile ? null : clock, clockBare, 32, 2, options.ClockScale);
             PlaceScaled(weatherHost, RectOf(SceneWidgets.Weather), weatherBare, 32, 1.6);
             PlaceFlat(songLineHost, RectOf(SceneWidgets.SongLine));
@@ -892,7 +917,14 @@ namespace Stagehand
 
         FontFamily LyricFont => string.IsNullOrWhiteSpace(settings.LyricFont) ? Graphite.Sans : new FontFamily(settings.LyricFont + ", " + Graphite.Sans.Source);
 
-        double LyricScale => settings.LyricSize == "S" ? 0.8 : settings.LyricSize == "L" ? 1.2 : settings.LyricSize == "XL" ? 1.4 : 1;
+        double LyricScale
+        {
+            get
+            {
+                var size = shown != null && shown.LyricSize != "Inherit" ? shown.LyricSize : settings.LyricSize;
+                return size == "S" ? 0.8 : size == "L" ? 1.2 : size == "XL" ? 1.4 : 1;
+            }
+        }
 
         void PollPlayback()
         {

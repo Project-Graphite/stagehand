@@ -39,6 +39,7 @@ export const blankScene = (patch: Partial<Scene>): Scene => ({
   Blur: 0,
   Brightness: 1,
   Saturation: 1,
+  LyricSize: 'Inherit',
   Layout: 'Lyrics',
   Widgets: [],
   Slots: [],
@@ -88,7 +89,7 @@ export function designSize(screen: AppInfo['lyricsScreen']) {
   return { width: Math.round(width / scale), height: Math.round(height / scale) };
 }
 
-export const slotConfigOf = (slot: SlotInfo): SlotConfig => ({ Weight: slot.weight || 1, Fixed: slot.fixed, Gap: slot.gap, Edge: slot.edge, MinWidth: slot.minWidth, Line: slot.line, Tile: slot.tile });
+export const slotConfigOf = (slot: SlotInfo): SlotConfig => ({ Weight: slot.weight || 1, Fixed: slot.fixed, Gap: slot.gap, Edge: slot.edge, MinWidth: slot.minWidth, Line: slot.line, Tile: slot.tile, AlignX: '', AlignY: '' });
 
 export function layoutOf(scene: Scene, layouts: LayoutInfo[]): SceneLayout {
   if (scene.Layout === 'Custom') return { configs: scene.Slots, widgets: scene.Slots.map((_, index) => scene.Widgets[index] ?? ''), scrim: scene.Scrim };
@@ -140,6 +141,8 @@ export function newSlot(widget: string, previous: SlotConfig | undefined): SlotC
     MinWidth: 0,
     Line: widget === 'songline',
     Tile: false,
+    AlignX: '',
+    AlignY: '',
   };
 }
 
