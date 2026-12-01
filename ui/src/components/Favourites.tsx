@@ -15,8 +15,6 @@ interface Handle {
   remove: () => void;
 }
 
-const coolerContent = { '2d': 1, '3d': 0, theme: 2 } as const;
-
 function useSource<T>(needed: boolean, load: () => Promise<T>) {
   const [value, setValue] = useState<T | null>();
   useEffect(() => {
@@ -200,7 +198,7 @@ function ScreenTemplateCard({ handle, template, aspect, active, caption, apply }
 
 function coolerActive(cooler: CoolerScreen, kind: CoolerKind, id: string) {
   const current = { '2d': cooler.template2d, '3d': cooler.template3d, theme: cooler.themeInfoId }[kind];
-  return cooler.content === coolerContent[kind] && current === id;
+  return cooler.look === kind && current === id;
 }
 
 export function Favourites() {
@@ -275,13 +273,14 @@ export function Favourites() {
       case 'cooler': {
         const { kind: coolerKind, rest: templateId } = parseFavourite(rest);
         const list = coolerTemplates[coolerKind as CoolerKind];
-        if (!screens?.cooler || !list) return null;
+        const cooler = screens?.cooler;
+        if (!cooler || !list) return null;
         const template = list.find((candidate) => candidate.id === templateId);
         if (!template) return 'gone';
         return (
           <ScreenTemplateCard
-            active={coolerActive(screens.cooler, coolerKind as CoolerKind, templateId)}
-            apply={async () => setScreens(await host.call('screens.cooler.apply', { kind: coolerKind as CoolerKind, id: templateId }))}
+            active={coolerActive(cooler, coolerKind as CoolerKind, templateId)}
+            apply={async () => setScreens(await host.call('screens.cooler.apply', { kind: coolerKind as CoolerKind, id: templateId, onBackground: cooler.themeOnBackground }))}
             aspect="2288 / 1080"
             caption="Show on the cooler screen"
             handle={handle}

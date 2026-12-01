@@ -181,6 +181,7 @@ namespace Stagehand
             var settings = serializer.Deserialize<Settings>(text);
             if (settings.Scenes.Count == 0) SceneMigration.Apply(settings, serializer.Deserialize<Dictionary<string, object>>(text));
             if (!settings.BackdropMigrated) BackdropMigration.Apply(settings);
+            LayoutMigration.Apply(settings, serializer.Deserialize<Dictionary<string, object>>(text));
             return settings;
         }
 

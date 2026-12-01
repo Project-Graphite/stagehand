@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { host, type AutomationRule, type Scene } from '../bridge.ts';
 import { fav } from '../favourites.ts';
-import { blankScene, layoutOf } from '../scenes.ts';
+import { blankScene } from '../scenes.ts';
 import { useStore } from '../store.tsx';
 import { Range } from './Controls.tsx';
 import { SceneThumb } from './SceneCanvas.tsx';
@@ -104,7 +104,7 @@ export function SceneList() {
         {settings.Scenes.map((scene) => (
           <div className="panel grid gap-2 p-2" data-fav={fav.scene(scene.Id)} key={scene.Id}>
             <button aria-label={`Edit ${scene.Name}`} className="block rounded-field bg-transparent p-0 text-left transition-opacity hover:opacity-85" onClick={() => openScene(scene.Id)} type="button">
-              <SceneThumb layout={layoutOf(scene, app.layouts)} scene={scene} />
+              <SceneThumb scene={scene} />
             </button>
             <div className="flex items-center gap-2 px-1">
               <div className="min-w-0 flex-1">

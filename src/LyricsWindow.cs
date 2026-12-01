@@ -86,6 +86,52 @@ namespace Stagehand
         }
     }
 
+    sealed class FitBox : Decorator
+    {
+        public double Padding;
+        public double MaxScale = 1;
+        public bool FitWidth = true;
+        public double CacheScale;
+        readonly ScaleTransform zoom = new ScaleTransform();
+        double cachedAt;
+
+        public void Limit(double maxScale)
+        {
+            MaxScale = maxScale;
+            InvalidateMeasure();
+        }
+
+        protected override Size MeasureOverride(Size available)
+        {
+            Child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var natural = Child.DesiredSize;
+            var scale = MaxScale;
+            if (natural.Height > 0) scale = Math.Min(scale, Math.Max(1, available.Height - 2 * Padding) / natural.Height);
+            if (FitWidth && natural.Width > 0) scale = Math.Min(scale, Math.Max(1, available.Width - 2 * Padding) / natural.Width);
+            zoom.ScaleX = zoom.ScaleY = scale;
+            return new Size(Math.Min(available.Width, natural.Width * scale), Math.Min(available.Height, natural.Height * scale));
+        }
+
+        protected override Size ArrangeOverride(Size final)
+        {
+            var child = (FrameworkElement)Child;
+            var scale = zoom.ScaleX;
+            var natural = child.DesiredSize;
+            var width = child.HorizontalAlignment == HorizontalAlignment.Stretch ? final.Width / scale : Math.Min(natural.Width, final.Width / scale);
+            var height = child.VerticalAlignment == VerticalAlignment.Stretch ? final.Height / scale : Math.Min(natural.Height, final.Height / scale);
+            var x = (final.Width - width * scale) * (child.HorizontalAlignment == HorizontalAlignment.Left ? 0 : child.HorizontalAlignment == HorizontalAlignment.Right ? 1 : 0.5);
+            var y = (final.Height - height * scale) * (child.VerticalAlignment == VerticalAlignment.Top ? 0 : child.VerticalAlignment == VerticalAlignment.Bottom ? 1 : 0.5);
+            child.Arrange(new Rect(x, y, width, height));
+            child.RenderTransform = zoom;
+            if (CacheScale > 0 && cachedAt != CacheScale * scale)
+            {
+                cachedAt = CacheScale * scale;
+                child.CacheMode = new BitmapCache(cachedAt);
+            }
+            return final;
+        }
+    }
+
     sealed class CoverLayer
     {
         public Canvas Canvas;
@@ -145,7 +191,7 @@ namespace Stagehand
         readonly TextBlock emptyDetail = Text(22, Graphite.Muted, FontWeights.Normal);
         readonly Bubble emptyBubble = new Bubble(16);
         readonly Border statsPanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        readonly Grid detailsHost = new Grid();
+        readonly FitBox detailsHost = new FitBox { Padding = 16 };
         readonly TextBlock sourceText = Text(16, Graphite.Ink, FontWeights.SemiBold);
         readonly TextBlock elapsedText = Text(46, Graphite.Ink, FontWeights.Normal);
         readonly TextBlock remainingText = Text(22, Graphite.Muted, FontWeights.Normal);
@@ -196,24 +242,25 @@ namespace Stagehand
         readonly Meter clockTile = new Meter("TIME", HudLook);
         readonly Meter[] pcTileMeters = Meters.Create(HudLook);
         readonly System.Windows.Controls.Primitives.UniformGrid pcTiles = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Center };
-        readonly Grid pcTilesHost = new Grid();
+        readonly FitBox pcTilesHost = new FitBox();
         readonly Border pcPanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        readonly Grid pcPanelHost = new Grid();
+        readonly FitBox pcPanelHost = new FitBox { Padding = 16 };
         readonly Meter[] pcMeters = Meters.Create(new MeterLook { LabelColor = Soft });
-        readonly Grid clockTileHost = new Grid();
+        readonly FitBox clockTileHost = new FitBox();
         readonly TextBlock clockTime = Text(150, Graphite.Ink, FontWeights.Light), clockDay = Text(34, Graphite.Ink, FontWeights.SemiBold), clockDate = Text(26, Graphite.Muted, FontWeights.Normal);
         readonly StackPanel clockBare = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = TextShadow() };
-        readonly Grid clockHost = new Grid();
+        readonly FitBox clockHost = new FitBox { Padding = 32 };
         readonly TextBlock weatherLabel = Text(18, Soft, FontWeights.SemiBold), weatherTemperature = Text(120, Graphite.Ink, FontWeights.Light), weatherCondition = Text(34, Graphite.Ink, FontWeights.SemiBold), weatherRange = Text(26, Graphite.Muted, FontWeights.Normal);
         readonly StackPanel weatherBare = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = TextShadow() };
-        readonly Grid weatherHost = new Grid();
+        readonly FitBox weatherHost = new FitBox { Padding = 32 };
         readonly WeatherWatcher weather = new WeatherWatcher();
         readonly TextBlock songLineTitle = Text(21, Graphite.Ink, FontWeights.SemiBold), songLineLyric = Text(21, Graphite.Muted, FontWeights.Normal);
-        readonly StackPanel songLine = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 14, 10, 0) };
-        readonly Grid songLineHost = new Grid();
+        readonly DockPanel songLine = new DockPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 14, 10, 0) };
+        readonly FitBox songLineHost = new FitBox { FitWidth = false };
         readonly DispatcherTimer clockTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         Scene shown;
-        Rect?[] slotRects = new Rect?[0];
+        WidgetPlacement[] placements = new WidgetPlacement[0];
+        Dictionary<string, FrameworkElement[]> widgetElements;
         double lyricsHeight, detailsInner = StatsWidth - 56;
         bool transparent;
         string ruleScene = "";
@@ -363,13 +410,11 @@ namespace Stagehand
             designHeight = Math.Round(height / scale);
         }
 
-        Rect? RectOf(string widget)
-        {
-            var slot = shown == null ? -1 : Array.IndexOf(shown.Widgets, widget);
-            return slot >= 0 && slot < slotRects.Length ? slotRects[slot] : null;
-        }
+        WidgetPlacement PlacementOf(string widget) => placements.FirstOrDefault(placement => placement.Widget == widget);
 
-        static void PlaceFlat(Grid host, Rect? rect)
+        static Rect? RectOf(WidgetPlacement placement) => placement == null ? (Rect?)null : new Rect(placement.X, placement.Y, placement.Width, placement.Height);
+
+        static void PlaceFlat(FrameworkElement host, Rect? rect)
         {
             host.Visibility = rect == null ? Visibility.Collapsed : Visibility.Visible;
             if (rect == null) return;
@@ -379,15 +424,10 @@ namespace Stagehand
             Canvas.SetTop(host, rect.Value.Y);
         }
 
-        static double PlaceScaled(Grid host, Rect? rect, FrameworkElement child, double padding, double maxScale, double factor = 1)
+        static void PlaceFitted(FitBox host, WidgetPlacement placement, double maxScale)
         {
-            PlaceFlat(host, rect);
-            if (rect == null) return 1;
-            child.LayoutTransform = Transform.Identity;
-            child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var scale = Math.Min(maxScale, Math.Min((rect.Value.Width - 2 * padding) / child.DesiredSize.Width, (rect.Value.Height - 2 * padding) / child.DesiredSize.Height)) * factor;
-            child.LayoutTransform = new ScaleTransform(scale, scale);
-            return scale;
+            PlaceFlat(host, RectOf(placement));
+            if (placement != null) host.Limit(maxScale * placement.Scale);
         }
 
         static HorizontalAlignment AlignX(string value, HorizontalAlignment natural) =>
@@ -396,17 +436,10 @@ namespace Stagehand
         static VerticalAlignment AlignY(string value, VerticalAlignment natural) =>
             value == "Start" ? VerticalAlignment.Top : value == "End" ? VerticalAlignment.Bottom : value == "Center" ? VerticalAlignment.Center : natural;
 
-        SlotSpec SpecOf(LayoutSpec layout, string widget)
+        static void Align(WidgetPlacement placement, FrameworkElement child, HorizontalAlignment x, VerticalAlignment y)
         {
-            var slot = Array.IndexOf(shown.Widgets, widget);
-            return slot >= 0 && slot < layout.Slots.Length ? layout.Slots[slot] : new SlotSpec();
-        }
-
-        void Align(LayoutSpec layout, string widget, FrameworkElement child, HorizontalAlignment x, VerticalAlignment y)
-        {
-            var spec = SpecOf(layout, widget);
-            child.HorizontalAlignment = AlignX(spec.AlignX, x);
-            child.VerticalAlignment = AlignY(spec.AlignY, y);
+            child.HorizontalAlignment = AlignX(placement?.AlignX, x);
+            child.VerticalAlignment = AlignY(placement?.AlignY, y);
         }
 
         void Relayout()
@@ -420,6 +453,7 @@ namespace Stagehand
             lineCache = new BitmapCache(renderScale);
             lyricsHost.CacheMode = visualizer.CacheMode = new BitmapCache(renderScale);
             artShadow.CacheMode = new BitmapCache(renderScale);
+            detailsHost.CacheScale = pcPanelHost.CacheScale = renderScale;
 
             var showThumb = designWidth >= 1300;
             foreach (var element in new FrameworkElement[] { videoThumbBack, videoThumb, videoThumbFrame })
@@ -430,23 +464,23 @@ namespace Stagehand
             }
             Canvas.SetLeft(videoDetails, showThumb ? 720 : 72);
             videoDetails.Width = designWidth - (showThumb ? 720 : 72) - 80;
-            if (shown != null) PlaceWidgets(renderScale);
+            if (shown != null) PlaceWidgets();
             layoutDirty = true;
         }
 
-        void PlaceWidgets(double renderScale)
+        void PlaceWidgets()
         {
-            var layout = SceneLayouts.For(shown);
             var options = shown.Options;
-            slotRects = SceneLayouts.Arrange(layout, shown.Widgets, designWidth, designHeight);
+            placements = SceneLayouts.Place(shown, designWidth, designHeight);
+            for (var i = 0; i < placements.Length; i++)
+                foreach (var element in widgetElements[placements[i].Widget]) Panel.SetZIndex(element, i);
             UpdateClock();
             UpdateWeather();
 
-            var cover = RectOf(SceneWidgets.Cover);
-            var artSize = cover == null ? 0 : Math.Min(cover.Value.Width, Math.Max(220, Math.Min(560, designHeight - 112))) * options.CoverScale;
-            var coverSpec = SpecOf(layout, SceneWidgets.Cover);
-            var artLeft = cover == null ? 0 : coverSpec.AlignX == "Start" ? cover.Value.X : coverSpec.AlignX == "End" ? cover.Value.Right - artSize : cover.Value.X + (cover.Value.Width - artSize) / 2;
-            var artTop = cover == null || coverSpec.AlignY == "Center" || coverSpec.AlignY == "" ? (designHeight - artSize - 80) / 2 : coverSpec.AlignY == "Start" ? cover.Value.Y : cover.Value.Bottom - artSize - 80;
+            var cover = PlacementOf(SceneWidgets.Cover);
+            var artSize = cover == null ? 0 : Math.Max(0, Math.Min(Math.Min(cover.Width, cover.Height - 80), Math.Min(cover.Width, Math.Max(220, Math.Min(560, cover.Height - 112))) * cover.Scale));
+            var artLeft = cover == null ? 0 : cover.AlignX == "Start" ? cover.X : cover.AlignX == "End" ? cover.X + cover.Width - artSize : cover.X + (cover.Width - artSize) / 2;
+            var artTop = cover == null ? 0 : cover.AlignY == "Start" ? cover.Y : cover.AlignY == "End" ? cover.Y + cover.Height - artSize - 80 : cover.Y + (cover.Height - artSize - 80) / 2;
             foreach (var element in new FrameworkElement[] { artShadow, artImage, artFrame })
             {
                 element.Width = element.Height = artSize;
@@ -465,51 +499,52 @@ namespace Stagehand
             Canvas.SetLeft(artistText, artLeft);
             Canvas.SetTop(artistText, artTop + artSize + (options.CoverTitle ? 50 : 12));
 
-            var lyrics = RectOf(SceneWidgets.Lyrics);
+            var lyrics = PlacementOf(SceneWidgets.Lyrics);
             lyricsHost.Visibility = lyrics == null ? Visibility.Collapsed : Visibility.Visible;
             if (lyrics != null)
             {
-                lyricsWidth = lyrics.Value.Width;
-                lyricsHeight = lyrics.Value.Height;
-                Canvas.SetLeft(lyricsHost, lyrics.Value.X);
-                Canvas.SetTop(lyricsHost, lyrics.Value.Y);
+                lyricsWidth = lyrics.Width;
+                lyricsHeight = lyrics.Height;
+                Canvas.SetLeft(lyricsHost, lyrics.X);
+                Canvas.SetTop(lyricsHost, lyrics.Y);
                 lyricsViewport.Width = lyricsStack.Width = emptyState.Width = lyricsWidth;
                 lyricsViewport.Height = lyricsHeight;
                 ((LinearGradientBrush)lyricsViewport.OpacityMask).EndPoint = new Point(0, lyricsHeight);
             }
 
-            var details = RectOf(SceneWidgets.Details);
+            var details = PlacementOf(SceneWidgets.Details);
             foreach (var part in detailsProgress) part.Visibility = options.DetailsProgress ? Visibility.Visible : Visibility.Collapsed;
             albumRow.Visibility = options.DetailsAlbum ? Visibility.Visible : Visibility.Collapsed;
             trackRow.Visibility = options.DetailsTrack ? Visibility.Visible : Visibility.Collapsed;
-            statsPanel.Width = details == null ? StatsWidth : Math.Max(StatsWidth, Math.Min(640, details.Value.Width));
+            statsPanel.Width = details == null ? StatsWidth : Math.Max(StatsWidth, Math.Min(640, details.Width));
             detailsInner = statsPanel.Width - 56;
             albumValue.MaxWidth = trackValue.MaxWidth = detailsInner - 100;
-            Align(layout, SceneWidgets.Details, statsPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
-            statsPanel.CacheMode = new BitmapCache(renderScale * PlaceScaled(detailsHost, details, statsPanel, 16, 1));
+            Align(details, statsPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
+            PlaceFitted(detailsHost, details, 1);
 
-            var pc = RectOf(SceneWidgets.Pc);
-            var tiles = pc != null && (options.PcStyle == "Tiles" || (options.PcStyle != "Bars" && options.PcStyle != "Compact" && pc.Value.Width / pc.Value.Height >= 1.8));
+            var pc = PlacementOf(SceneWidgets.Pc);
+            var tiles = pc != null && (options.PcStyle == "Tiles" || (options.PcStyle != "Bars" && options.PcStyle != "Compact" && pc.Width / pc.Height >= 1.8));
             foreach (var meter in pcMeters) meter.Compact = options.PcStyle == "Compact";
             foreach (var meter in pcMeters.Concat(pcTileMeters)) meter.Details = options.PcDetails;
             ShowHardware();
-            PlaceFlat(pcTilesHost, tiles ? pc : null);
-            Align(layout, SceneWidgets.Pc, pcPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
-            pcPanel.CacheMode = new BitmapCache(renderScale * PlaceScaled(pcPanelHost, tiles ? null : pc, pcPanel, 16, 1));
+            PlaceFitted(pcTilesHost, tiles ? pc : null, 1);
+            Align(pc, pcPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
+            PlaceFitted(pcPanelHost, tiles ? null : pc, 1);
 
-            var clock = RectOf(SceneWidgets.Clock);
-            var clockInTile = clock != null && layout.Slots[Array.IndexOf(shown.Widgets, SceneWidgets.Clock)].Tile;
-            PlaceFlat(clockTileHost, clockInTile ? clock : null);
-            Align(layout, SceneWidgets.Clock, clockBare, HorizontalAlignment.Center, VerticalAlignment.Center);
-            Align(layout, SceneWidgets.Weather, weatherBare, HorizontalAlignment.Center, VerticalAlignment.Center);
-            Align(layout, SceneWidgets.SongLine, songLine, HorizontalAlignment.Stretch, VerticalAlignment.Bottom);
-            PlaceScaled(clockHost, clockInTile ? null : clock, clockBare, 32, 2, options.ClockScale);
-            PlaceScaled(weatherHost, RectOf(SceneWidgets.Weather), weatherBare, 32, 1.6);
-            PlaceFlat(songLineHost, RectOf(SceneWidgets.SongLine));
+            var clock = PlacementOf(SceneWidgets.Clock);
+            var clockInTile = clock != null && clock.Tile;
+            PlaceFitted(clockTileHost, clockInTile ? clock : null, 1);
+            Align(clock, clockBare, HorizontalAlignment.Center, VerticalAlignment.Center);
+            Align(PlacementOf(SceneWidgets.Weather), weatherBare, HorizontalAlignment.Center, VerticalAlignment.Center);
+            Align(PlacementOf(SceneWidgets.SongLine), songLine, HorizontalAlignment.Stretch, VerticalAlignment.Bottom);
+            PlaceFitted(clockHost, clockInTile ? null : clock, 2);
+            PlaceFitted(weatherHost, PlacementOf(SceneWidgets.Weather), 1.6);
+            PlaceFitted(songLineHost, PlacementOf(SceneWidgets.SongLine), 1);
 
-            scrim.Visibility = layout.Scrim == "None" || shown.Dim <= 0 ? Visibility.Collapsed : Visibility.Visible;
+            var scrimStyle = SceneLayouts.ScrimOf(shown);
+            scrim.Visibility = scrimStyle == "None" || shown.Dim <= 0 ? Visibility.Collapsed : Visibility.Visible;
             byte Alpha(double value) => (byte)Math.Min(255, value * shown.Dim);
-            scrim.Fill = layout.Scrim == "Flat"
+            scrim.Fill = scrimStyle == "Flat"
                 ? Graphite.Brush(Graphite.Paper, Alpha(0xA0))
                 : new LinearGradientBrush(new GradientStopCollection
                 {
@@ -558,6 +593,16 @@ namespace Stagehand
                 host.IsHitTestVisible = false;
                 widgetLayer.Children.Add(host);
             }
+            widgetElements = new Dictionary<string, FrameworkElement[]>
+            {
+                [SceneWidgets.Lyrics] = new FrameworkElement[] { lyricsHost },
+                [SceneWidgets.Cover] = new FrameworkElement[] { artShadow, artImage, artFrame, titleText, artistText },
+                [SceneWidgets.Details] = new FrameworkElement[] { detailsHost },
+                [SceneWidgets.SongLine] = new FrameworkElement[] { songLineHost },
+                [SceneWidgets.Clock] = new FrameworkElement[] { clockHost, clockTileHost },
+                [SceneWidgets.Pc] = new FrameworkElement[] { pcPanelHost, pcTilesHost },
+                [SceneWidgets.Weather] = new FrameworkElement[] { weatherHost }
+            };
 
             content.Children.Add(videoLayer);
             BuildVideo();
@@ -689,7 +734,7 @@ namespace Stagehand
             stack.Children.Add(trackRow = StatRow("TRACK", trackValue));
 
             FillPanel(statsPanel, stack, 12);
-            detailsHost.Children.Add(statsPanel);
+            detailsHost.Child = statsPanel;
         }
 
         static DropShadowEffect TextShadow() => new DropShadowEffect { Color = Colors.Black, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.8, RenderingBias = RenderingBias.Performance };
@@ -718,9 +763,9 @@ namespace Stagehand
                 stack.Children.Add(row);
             }
             FillPanel(pcPanel, stack, 8);
-            pcPanelHost.Children.Add(pcPanel);
+            pcPanelHost.Child = pcPanel;
             foreach (var meter in pcTileMeters) pcTiles.Children.Add(meter.Tile(Graphite.Glass(0x1C, 0x06), Graphite.Brush(Graphite.Ink, 0x2A)));
-            pcTilesHost.Children.Add(pcTiles);
+            pcTilesHost.Child = pcTiles;
         }
 
         void BuildClock()
@@ -729,8 +774,8 @@ namespace Stagehand
             clockTime.HorizontalAlignment = clockDay.HorizontalAlignment = clockDate.HorizontalAlignment = HorizontalAlignment.Center;
             clockDay.Margin = new Thickness(0, 0, 0, 2);
             foreach (var text in new[] { clockTime, clockDay, clockDate }) clockBare.Children.Add(text);
-            clockHost.Children.Add(clockBare);
-            clockTileHost.Children.Add(new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { clockTile.Tile(Graphite.Glass(0x1C, 0x06), Graphite.Brush(Graphite.Ink, 0x2A)) } });
+            clockHost.Child = clockBare;
+            clockTileHost.Child = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { clockTile.Tile(Graphite.Glass(0x1C, 0x06), Graphite.Brush(Graphite.Ink, 0x2A)) } };
         }
 
         void UpdateClock()
@@ -755,7 +800,7 @@ namespace Stagehand
                 text.HorizontalAlignment = HorizontalAlignment.Center;
                 weatherBare.Children.Add(text);
             }
-            weatherHost.Children.Add(weatherBare);
+            weatherHost.Child = weatherBare;
             UpdateWeather();
         }
 
@@ -783,7 +828,7 @@ namespace Stagehand
             songLineLyric.Margin = new Thickness(18, 0, 0, 0);
             songLine.Children.Add(songLineTitle);
             songLine.Children.Add(songLineLyric);
-            songLineHost.Children.Add(songLine);
+            songLineHost.Child = songLine;
         }
 
         void UpdateSongLine(bool active)
@@ -922,7 +967,7 @@ namespace Stagehand
             get
             {
                 var size = shown != null && shown.LyricSize != "Inherit" ? shown.LyricSize : settings.LyricSize;
-                return size == "S" ? 0.8 : size == "L" ? 1.2 : size == "XL" ? 1.4 : 1;
+                return (size == "S" ? 0.8 : size == "L" ? 1.2 : size == "XL" ? 1.4 : 1) * (PlacementOf(SceneWidgets.Lyrics)?.Scale ?? 1);
             }
         }
 
@@ -1303,7 +1348,7 @@ namespace Stagehand
             var position = watcher.Predict();
             AnimateControls(dt);
             UpdateStats(position);
-            if (RectOf(SceneWidgets.Lyrics) == null) return;
+            if (PlacementOf(SceneWidgets.Lyrics) == null) return;
 
             lyricsFade = Glide(lyricsFade, 1, dt, 5);
             lyricsStack.Opacity = lyricsFade;

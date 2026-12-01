@@ -18,17 +18,17 @@ namespace Stagehand
         public double Saturation = 1;
     }
 
-    sealed class SlotConfig
+    sealed class WidgetPlacement
     {
-        public double Weight = 1;
-        public double Fixed = 0;
-        public double Gap = 0;
-        public double Edge = 72;
-        public double MinWidth = 0;
-        public bool Line = false;
-        public bool Tile = false;
+        public string Widget = "";
+        public double X = 0;
+        public double Y = 0;
+        public double Width = 0;
+        public double Height = 0;
+        public double Scale = 1;
         public string AlignX = "";
         public string AlignY = "";
+        public bool Tile = false;
     }
 
     sealed class SceneOptions
@@ -37,7 +37,6 @@ namespace Stagehand
         public bool ClockSeconds = false;
         public bool ClockDate = true;
         public string ClockDateStyle = "Full";
-        public double ClockScale = 1;
         public string ClockWeight = "Light";
         public bool PcCpu = true;
         public bool PcGpu = true;
@@ -45,7 +44,6 @@ namespace Stagehand
         public bool PcRam = true;
         public string PcStyle = "Auto";
         public bool PcDetails = true;
-        public double CoverScale = 1;
         public double CoverRadius = 18;
         public bool CoverShadow = true;
         public bool CoverTitle = true;
@@ -74,7 +72,7 @@ namespace Stagehand
         public string LyricSize = "Inherit";
         public string Layout = "LyricsSide";
         public string[] Widgets = new string[0];
-        public SlotConfig[] Slots = new SlotConfig[0];
+        public WidgetPlacement[] Placements = new WidgetPlacement[0];
         public string Scrim = "Gradient";
         public string Visualizer = "Off";
         public string VisualizerColor = "";
@@ -86,7 +84,7 @@ namespace Stagehand
         public string TextColor = "";
         public SceneOptions Options = new SceneOptions();
 
-        public bool Uses(string widget) => Widgets.Contains(widget);
+        public bool Uses(string widget) => Layout == SceneLayouts.Custom ? Placements.Any(placement => placement.Widget == widget) : Widgets.Contains(widget);
 
         public Scene WithBackdrop(Backdrop backdrop)
         {
@@ -204,20 +202,27 @@ namespace Stagehand
             new LayoutSpec { Id = "BackgroundOnly", Name = "Background only", Scrim = "None" }
         };
 
+        public const string Custom = "Custom";
+        public const double BaseWidth = 1920, BaseHeight = 464;
+
         public static LayoutSpec Find(string id) => All.FirstOrDefault(layout => layout.Id == id) ?? All[0];
 
-        public static LayoutSpec For(Scene scene) => scene.Layout != "Custom" ? Find(scene.Layout) : new LayoutSpec
-        {
-            Id = "Custom", Name = "Custom", Scrim = scene.Scrim,
-            Slots = scene.Slots.Select((slot, index) => new SlotSpec
-            {
-                Label = "Slot " + (index + 1), Weight = slot.Weight, Fixed = slot.Fixed, Gap = slot.Gap, Edge = slot.Edge, MinWidth = slot.MinWidth, Line = slot.Line, Tile = slot.Tile, AlignX = slot.AlignX, AlignY = slot.AlignY
-            }).ToArray()
-        };
+        public static string ScrimOf(Scene scene) => scene.Layout == Custom ? scene.Scrim : Find(scene.Layout).Scrim;
 
         public static string[] Defaults(LayoutSpec layout) => layout.Slots.Select(slot => slot.Default).ToArray();
 
-        public static Rect?[] Arrange(LayoutSpec layout, string[] widgets, double width, double height)
+        public static WidgetPlacement[] Place(Scene scene, double width, double height)
+        {
+            if (scene.Layout != Custom) return Arrange(Find(scene.Layout), scene.Widgets, width, height);
+            double sx = width / BaseWidth, sy = height / BaseHeight;
+            return scene.Placements.Select(placement => new WidgetPlacement
+            {
+                Widget = placement.Widget, X = placement.X * sx, Y = placement.Y * sy, Width = placement.Width * sx, Height = placement.Height * sy,
+                Scale = placement.Scale, AlignX = placement.AlignX, AlignY = placement.AlignY, Tile = placement.Tile
+            }).ToArray();
+        }
+
+        public static WidgetPlacement[] Arrange(LayoutSpec layout, string[] widgets, double width, double height)
         {
             var rects = new Rect?[layout.Slots.Length];
             bool Shown(int slot) => slot < widgets.Length && !string.IsNullOrEmpty(widgets[slot]) && width >= layout.Slots[slot].MinWidth;
@@ -245,7 +250,42 @@ namespace Stagehand
             }
             foreach (var slot in all.Where(slot => layout.Slots[slot].Line))
                 rects[slot] = new Rect(38, height - 80, width - 76, 50);
-            return rects;
+            return all.Select(slot => new WidgetPlacement
+            {
+                Widget = widgets[slot], X = rects[slot].Value.X, Y = rects[slot].Value.Y, Width = rects[slot].Value.Width, Height = rects[slot].Value.Height,
+                AlignX = layout.Slots[slot].AlignX, AlignY = layout.Slots[slot].AlignY, Tile = layout.Slots[slot].Tile
+            }).ToArray();
+        }
+    }
+
+    static class LayoutMigration
+    {
+        public static void Apply(Settings settings, Dictionary<string, object> raw)
+        {
+            if (!raw.TryGetValue("Scenes", out var list) || !(list is System.Collections.ArrayList scenes)) return;
+            var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
+            for (var i = 0; i < scenes.Count && i < settings.Scenes.Count; i++)
+            {
+                var source = (Dictionary<string, object>)scenes[i];
+                var scene = settings.Scenes[i];
+                var options = source.TryGetValue("Options", out var value) && value is Dictionary<string, object> found ? found : new Dictionary<string, object>();
+                var clockScale = SceneMigration.Get(options, "ClockScale", 1.0);
+                var coverScale = SceneMigration.Get(options, "CoverScale", 1.0);
+                var slots = source.TryGetValue("Slots", out var slotList) && slotList != null ? serializer.ConvertToType<SlotSpec[]>(slotList) : new SlotSpec[0];
+                var oldCustom = scene.Layout == SceneLayouts.Custom && scene.Placements.Length == 0 && slots.Length > 0;
+                if (!oldCustom && clockScale == 1 && coverScale == 1) continue;
+                if (scene.Layout != SceneLayouts.Custom || oldCustom)
+                {
+                    scene.Placements = oldCustom
+                        ? SceneLayouts.Arrange(new LayoutSpec { Slots = slots }, scene.Widgets, SceneLayouts.BaseWidth, SceneLayouts.BaseHeight)
+                        : SceneLayouts.Place(scene, SceneLayouts.BaseWidth, SceneLayouts.BaseHeight);
+                    scene.Scrim = SceneLayouts.ScrimOf(scene);
+                    scene.Layout = SceneLayouts.Custom;
+                    scene.Widgets = new string[0];
+                }
+                foreach (var placement in scene.Placements)
+                    placement.Scale *= placement.Widget == SceneWidgets.Clock ? clockScale : placement.Widget == SceneWidgets.Cover ? coverScale : 1;
+            }
         }
     }
 

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { host, type Backdrop, type Scene, type VisualizerStyle } from '../bridge.ts';
-import { addWidget, compact, customPatch, layoutOf, widgetIcons, type SceneLayout } from '../scenes.ts';
+import { host, type Backdrop, type Scene, type VisualizerStyle, type WidgetPlacement } from '../bridge.ts';
+import { customPatch, designSize, newPlacement, placementsOf, presetPatch, scrimOf, widgetIcons } from '../scenes.ts';
 import { useStore } from '../store.tsx';
 import { BackgroundEditor } from './BackgroundEditor.tsx';
 import { ChoiceField, ColourField, percent, SliderField, SwitchField } from './Field.tsx';
-import { ModuleInspector } from './ModuleInspector.tsx';
+import { ModuleInspector, type Order } from './ModuleInspector.tsx';
 import { SceneCanvas, SceneThumb } from './SceneCanvas.tsx';
 import { Badge, Button, ColorSwatches, ConfirmDialog, EmptyState, Icon, Menu, OptionGrid, OptionTile, Tabs, TextField } from './ui/index.ts';
 
@@ -77,11 +77,17 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
   const { settings, update, setSettings, app } = useStore();
   const [tab, setTab] = useState<EditorTab>('modules');
   const [deleting, setDeleting] = useState(false);
-  const layout = compact(layoutOf(scene, app.layouts));
+  const placements = placementsOf(scene, app.layouts, designSize(app.lyricsScreen));
   const [picked, setPicked] = useState('');
-  const selected = layout.widgets.includes(picked) ? picked : (layout.widgets[0] ?? '');
+  const index = Math.max(0, placements.findIndex((item) => item.Widget === picked));
+  const selected = placements[index];
   const edit = (patch: Partial<Scene>) => update({ Scenes: settings.Scenes.map((candidate) => (candidate.Id === scene.Id ? { ...candidate, ...patch } : candidate)) });
-  const applyLayout = (next: SceneLayout) => edit(customPatch(next));
+  const place = (next: WidgetPlacement[]) => edit(customPatch(scene, app.layouts, next));
+  const reorder = (order: Order) => {
+    const rest = placements.filter((_, position) => position !== index);
+    const to = order === 'back' ? 0 : order === 'front' ? rest.length : order === 'backward' ? index - 1 : index + 1;
+    place([...rest.slice(0, to), placements[index]!, ...rest.slice(to)]);
+  };
   const showing = settings.SceneOverride === scene.Id;
 
   const duplicate = () => {
@@ -128,8 +134,8 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
       </div>
 
       <div className="grid gap-2">
-        <SceneCanvas onLayout={applyLayout} onSelect={setPicked} scene={scene} selected={selected} />
-        <p className="text-micro text-muted">Click a module to edit it. Drag it to reorder, or drag the lines between modules and at the edges to resize and pad. Alt and the arrow keys reorder from the keyboard.</p>
+        <SceneCanvas onChange={place} onSelect={setPicked} scene={scene} selected={selected?.Widget ?? ''} />
+        <p className="text-micro text-muted">Drag a module to move it and its handles to resize it. Modules snap to the edges, the centre and each other; hold Alt to place freely. Arrow keys nudge the selected module, Shift moves 10 px.</p>
       </div>
 
       <Tabs label="Scene settings" onChange={setTab} tabs={tabs} value={tab} />
@@ -141,7 +147,7 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
               <h3 className="text-h3">Modules</h3>
               <OptionGrid min="8.5rem">
                 {app.widgets.map((widget) => {
-                  const used = layout.widgets.includes(widget.id);
+                  const used = placements.some((item) => item.Widget === widget.id);
                   return (
                     <OptionTile
                       key={widget.id}
@@ -153,10 +159,10 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
                       }
                       onSelect={() => {
                         if (used) return setPicked(widget.id);
-                        applyLayout(addWidget(layout, widget.id));
+                        place([...placements, newPlacement(widget.id)]);
                         setPicked(widget.id);
                       }}
-                      selected={used && widget.id === selected}
+                      selected={used && widget.id === selected?.Widget}
                     >
                       <span className="grid size-8 place-items-center rounded-field bg-raised text-muted">
                         <Icon name={widgetIcons[widget.id] ?? 'square'} size={16} />
@@ -170,11 +176,12 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
               <div className="flex items-center gap-2">
                 <h3 className="text-h3">Starting points</h3>
                 {scene.Layout === 'Custom' && <Badge tone="accent">Custom layout</Badge>}
+                <span className="text-micro text-muted">Picking one replaces the layout.</span>
               </div>
               <OptionGrid min="11rem">
                 {app.layouts.map((preset) => (
-                  <OptionTile key={preset.id} label={preset.name} onSelect={() => edit({ Layout: preset.id, Widgets: preset.slots.map((slot) => slot.default), Slots: [] })} selected={scene.Layout === preset.id}>
-                    <SceneThumb layout={layoutOf({ ...scene, Layout: preset.id, Widgets: preset.slots.map((slot) => slot.default) }, app.layouts)} scene={scene} />
+                  <OptionTile key={preset.id} label={preset.name} onSelect={() => edit(presetPatch(preset))} selected={scene.Layout === preset.id}>
+                    <SceneThumb scene={{ ...scene, ...presetPatch(preset) }} />
                   </OptionTile>
                 ))}
               </OptionGrid>
@@ -182,7 +189,17 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
           </div>
           <div className="panel p-4">
             {selected ? (
-              <ModuleInspector layout={layout} onLayout={applyLayout} onOptions={(patch) => edit({ Options: { ...scene.Options, ...patch } })} onScene={edit} scene={scene} widget={selected} />
+              <ModuleInspector
+                first={index === 0}
+                item={selected}
+                last={index === placements.length - 1}
+                onOptions={(patch) => edit({ Options: { ...scene.Options, ...patch } })}
+                onOrder={reorder}
+                onPlacement={(patch) => place(placements.map((item, position) => (position === index ? { ...item, ...patch } : item)))}
+                onRemove={() => place(placements.filter((_, position) => position !== index))}
+                onScene={edit}
+                scene={scene}
+              />
             ) : (
               <EmptyState icon="plus" title="No modules yet">
                 Add one from the list. This scene shows only the background until you do.
@@ -203,9 +220,9 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
             <ChoiceField
               hint="How the dimming is spread over the screen."
               label="Dimming shape"
-              onChange={(Scrim) => edit({ ...customPatch(layout), Scrim })}
+              onChange={(Scrim) => edit({ ...customPatch(scene, app.layouts, placements), Scrim })}
               options={[{ value: 'Gradient', label: 'Gradient' }, { value: 'Flat', label: 'Even' }, { value: 'None', label: 'None' }]}
-              value={layout.scrim}
+              value={scrimOf(scene, app.layouts)}
             />
           </div>
         </div>

@@ -168,14 +168,28 @@ namespace Stagehand
                     await CaseScreens.SetCoolerAsync(args);
                     return await CaseScreens.StateAsync();
                 case "screens.cooler.apply":
-                    await CaseScreens.ApplyCoolerAsync((string)args["kind"], (string)args["id"]);
+                    await CaseScreens.ApplyCoolerAsync((string)args["kind"], (string)args["id"], (bool)args["onBackground"]);
                     return await CaseScreens.StateAsync();
                 case "screens.background":
                     var background = ChooseBackground();
                     if (background == null) return null;
-                    if (args.ContainsKey("hubId")) await CaseScreens.SetFanBackgroundAsync((string)args["hubId"], Convert.ToInt32(args["pos"]), background);
-                    else await CaseScreens.SetCoolerBackgroundAsync(background);
+                    await CaseScreens.SetFanBackgroundAsync((string)args["hubId"], Convert.ToInt32(args["pos"]), background);
                     return await CaseScreens.StateAsync();
+                case "screens.cooler.background":
+                    var wallpaper = args.TryGetValue("wallpaper", out var project) ? (string)project : null;
+                    var coolerFile = wallpaper == null ? ChooseBackground() : null;
+                    if (wallpaper == null && coolerFile == null) return null;
+                    await CaseScreens.SetCoolerBackgroundAsync(coolerFile, wallpaper, wallpaper != null && (bool)args["still"], (bool)args["underTheme"]);
+                    return await CaseScreens.StateAsync();
+                case "screens.cooler.screensaver":
+                    await CaseScreens.SetCoolerScreensaverAsync((string)args["mode"], Convert.ToInt32(args["interval"]), Convert.ToInt32(args["seconds"]));
+                    return await CaseScreens.StateAsync();
+                case "screens.cooler.widgets": return await CaseScreens.ThemeWidgetsAsync((string)args["id"]);
+                case "screens.cooler.widget": return await CaseScreens.SetThemeWidgetAsync((string)args["id"], args["setting"]);
+                case "screens.cooler.theme.save":
+                    await CaseScreens.SaveThemeAsync((string)args["id"], (bool)args["onBackground"]);
+                    return await CaseScreens.StateAsync();
+                case "screens.cooler.theme.reset": return await CaseScreens.ResetThemeAsync((string)args["id"]);
                 case "sleep.start":
                     new SleepTimer { Until = DateTime.UtcNow.AddMinutes(Convert.ToDouble(args["minutes"])), Lights = caseAvailable && settings.SleepLights, Screens = caseAvailable && settings.SleepScreens }.Save();
                     return SleepState();

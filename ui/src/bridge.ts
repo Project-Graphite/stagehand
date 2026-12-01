@@ -13,19 +13,19 @@ export interface Backdrop {
   Saturation: number;
 }
 
-export interface SlotConfig {
-  Weight: number;
-  Fixed: number;
-  Gap: number;
-  Edge: number;
-  MinWidth: number;
-  Line: boolean;
+export interface WidgetPlacement {
+  Widget: string;
+  X: number;
+  Y: number;
+  Width: number;
+  Height: number;
+  Scale: number;
+  AlignX: WidgetAlign;
+  AlignY: WidgetAlign;
   Tile: boolean;
-  AlignX: SlotAlign;
-  AlignY: SlotAlign;
 }
 
-export type SlotAlign = '' | 'Start' | 'Center' | 'End';
+export type WidgetAlign = '' | 'Start' | 'Center' | 'End';
 export type ClockWeight = 'Light' | 'Regular' | 'Bold';
 export type PcStyle = 'Auto' | 'Tiles' | 'Bars' | 'Compact';
 
@@ -34,7 +34,6 @@ export interface SceneOptions {
   ClockSeconds: boolean;
   ClockDate: boolean;
   ClockDateStyle: 'Full' | 'Short' | 'Numeric';
-  ClockScale: number;
   ClockWeight: ClockWeight;
   PcCpu: boolean;
   PcGpu: boolean;
@@ -42,7 +41,6 @@ export interface SceneOptions {
   PcRam: boolean;
   PcStyle: PcStyle;
   PcDetails: boolean;
-  CoverScale: number;
   CoverRadius: number;
   CoverShadow: boolean;
   CoverTitle: boolean;
@@ -70,7 +68,7 @@ export interface Scene {
   LyricSize: 'Inherit' | 'S' | 'M' | 'L' | 'XL';
   Layout: string;
   Widgets: string[];
-  Slots: SlotConfig[];
+  Placements: WidgetPlacement[];
   Scrim: 'Gradient' | 'Flat' | 'None';
   Visualizer: VisualizerStyle;
   VisualizerColor: string;
@@ -277,12 +275,54 @@ export interface CoolerScreen {
   offlineClock: boolean;
   tubeOrientation: number;
   split: number;
-  content: number;
+  look: CoolerLook;
+  themeOnBackground: boolean;
   template2d: string;
   template3d: string;
   themeInfoId: string;
   preview: ScreenPreview | null;
   overlay: string | null;
+  background: { name: string; preview: ScreenPreview } | null;
+  screensaver: CoolerScreensaver;
+}
+
+export type CoolerLook = '2d' | '3d' | 'theme' | 'background';
+
+export interface CoolerScreensaver {
+  mode: 'black' | 'animation' | 'video' | 'off';
+  interval: number;
+  seconds: number;
+}
+
+export interface WidgetColour {
+  A: number;
+  R: number;
+  G: number;
+  B: number;
+}
+
+export interface WidgetSetting {
+  Key: string;
+  Visible: boolean;
+  ZoomRate: number;
+  DataSourceName: string | null;
+  FontFamiliy: number;
+  Text1: string;
+  MainColors: WidgetColour[] | null;
+  Colors1: WidgetColour[] | null;
+  Colors2: WidgetColour[] | null;
+}
+
+export interface ThemeWidget {
+  key: string;
+  type: number;
+  sources: { id: string; label: string }[];
+  setting: WidgetSetting;
+}
+
+export interface ThemeWidgets {
+  widgets: ThemeWidget[];
+  preview: string | null;
 }
 
 export interface ScreensState {
@@ -441,8 +481,14 @@ export interface HostMethods {
   'screens.fan.template': [{ hubId: string; pos: number; id: string; scope: number; all: boolean }, ScreensState];
   'screens.fan.startup': [{ hubId: string; pos: number; id: string; all: boolean }, ScreensState];
   'screens.cooler.set': [Partial<Pick<CoolerScreen, 'on' | 'brightness' | 'offlineClock' | 'tubeOrientation'>>, ScreensState];
-  'screens.cooler.apply': [{ kind: '2d' | '3d' | 'theme'; id: string }, ScreensState];
-  'screens.background': [{ hubId?: string; pos?: number }, ScreensState | null];
+  'screens.cooler.apply': [{ kind: CoolerLook; id: string; onBackground: boolean }, ScreensState];
+  'screens.background': [{ hubId: string; pos: number }, ScreensState | null];
+  'screens.cooler.background': [{ underTheme: boolean; wallpaper?: string; still?: boolean }, ScreensState | null];
+  'screens.cooler.screensaver': [{ mode: CoolerScreensaver['mode']; interval: number; seconds: number }, ScreensState];
+  'screens.cooler.widgets': [{ id: string }, ThemeWidgets];
+  'screens.cooler.widget': [{ id: string; setting: WidgetSetting }, string | null];
+  'screens.cooler.theme.save': [{ id: string; onBackground: boolean }, ScreensState];
+  'screens.cooler.theme.reset': [{ id: string }, ThemeWidgets];
   'sleep.start': [{ minutes: number }, SleepState];
   'sleep.cancel': [void, SleepState];
   'sync.nudge': [{ step: number }, number];

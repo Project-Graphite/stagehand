@@ -1,16 +1,28 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
+using Microsoft.Win32;
 
 namespace Stagehand
 {
     static class CaseScreens
     {
         const int ApplySeconds = 60, BackgroundSeconds = 900;
+        const string OnBackground = "-on-", BlackSaver = "stagehand-black-", DefaultSaver = "ScreenSaverDefault";
+        const string Fit = "scale=2288:1080:force_original_aspect_ratio=increase,crop=2288:1080,setsar=1,fps=30";
+        const string Encode = "-pix_fmt yuv420p -c:v libx264 -x264opts bframes=0 -profile:v baseline -preset superfast -crf 25 -r 30";
+        static readonly string[] Pictures = { ".png", ".jpg", ".jpeg", ".bmp", ".webp" };
+        static readonly string Uploaded = Path.Combine(LConnect.DataFolder, "uploaded", "hydroshift-ii-oled-curve");
+        static readonly string Backgrounds = Path.Combine(Uploaded, "fullscreen"), Composed = Path.Combine(Uploaded, "dynamic-themeinfo"), Savers = Path.Combine(Uploaded, "screen-saver");
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         static readonly Dictionary<string, string> CoolerSettings = new Dictionary<string, string>
         {
@@ -100,6 +112,13 @@ namespace Stagehand
         {
             var overlay = await Optional(path, "GetOverlaySnapshot", "0") as string;
             var content = Convert.ToInt32(await LConnect.Device(path, "GetAppliedFullScreenContentType", ""));
+            var shown = content == 0 ? null : await Optional(path, "GetPreviewBackground", "0") as Dictionary<string, object>;
+            var shownName = Path.GetFileNameWithoutExtension(shown?["FilePath"] as string ?? "");
+            var own = await OwnBackgroundAsync(path);
+            var onOwn = content == 2 && own != null && (shownName == Name(own) || shownName.EndsWith(OnBackground + Name(own), StringComparison.Ordinal));
+            var saver = (Dictionary<string, object>)await LConnect.Device(path, "GetScreenSaverSettings", "");
+            var saverName = Path.GetFileNameWithoutExtension((string)saver["VideoPath"] ?? "");
+            var black = saverName.StartsWith(BlackSaver, StringComparison.Ordinal);
             return new
             {
                 on = (bool)await LConnect.Device(path, "GetIsScreenOn", ""),
@@ -107,13 +126,54 @@ namespace Stagehand
                 offlineClock = (bool)await LConnect.Device(path, "GetOfflineModeClock", ""),
                 tubeOrientation = Convert.ToInt32(await LConnect.Device(path, "GetTubeOrientation", "")),
                 split = Convert.ToInt32(await LConnect.Device(path, "GetScreenSplitType", "")),
-                content,
+                look = content == 0 ? "3d" : content == 1 ? "2d" : onOwn && !Drawn(overlay) ? "background" : "theme",
+                themeOnBackground = onOwn,
                 template2d = (string)await LConnect.Device(path, "GetFullScreen2DSelectedTemplateId", ""),
                 template3d = (string)await LConnect.Device(path, "GetFullScreen3DSelectedTemplateId", ""),
                 themeInfoId = (string)await LConnect.Device(path, "GetThemeInfoId", "0"),
-                preview = content == 0 ? null : Preview(await Optional(path, "GetPreviewBackground", "0"), "cooler"),
-                overlay = FileUrl(overlay)
+                preview = Preview(shown, "cooler"),
+                overlay = FileUrl(overlay),
+                background = own == null ? null : new { name = Title(own), preview = new { url = FileUrl(own), video = !Pictures.Contains(Path.GetExtension(own).ToLowerInvariant()) } },
+                screensaver = new
+                {
+                    mode = saverName == "" ? "off" : black ? "black" : saverName == DefaultSaver ? "animation" : "video",
+                    interval = Convert.ToInt32(saver["Interval"]),
+                    seconds = black ? int.Parse(saverName.Substring(BlackSaver.Length)) : 60
+                }
             };
+        }
+
+        static async Task<string> OwnBackgroundAsync(string path) =>
+            await LConnect.Device(path, "GetCustomThemeImageVideoFilePath", "0") is string file && File.Exists(file) ? file : null;
+
+        static string Name(string file) => Path.GetFileNameWithoutExtension(file);
+
+        static string Title(string file)
+        {
+            var parts = Name(file).Split(new[] { '-' }, 3);
+            return parts.Length == 3 && parts[0] == "stagehand" ? parts[2] : Name(file);
+        }
+
+        static bool Drawn(string overlay)
+        {
+            if (overlay == null) return false;
+            try
+            {
+                using (var image = new Bitmap(new MemoryStream(File.ReadAllBytes(overlay))))
+                {
+                    var data = image.LockBits(new Rectangle(0, 0, image.Width, image.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                    var pixels = new byte[data.Stride * data.Height];
+                    Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+                    image.UnlockBits(data);
+                    for (var alpha = 3; alpha < pixels.Length; alpha += 4)
+                        if (pixels[alpha] != 0) return true;
+                    return false;
+                }
+            }
+            catch (Exception error) when (error is IOException || error is ArgumentException)
+            {
+                return true;
+            }
         }
 
         public static async Task<List<object>> TemplatesAsync(string kind)
@@ -184,26 +244,186 @@ namespace Stagehand
                 if (!CoolerSettings.TryGetValue(change.Key, out var type)) throw new InvalidOperationException("Unknown cooler setting " + change.Key);
                 await LConnect.Device(path, type, Json.Serialize(change.Value));
             }
+            await KeepAsync(path);
         }
 
-        public static async Task ApplyCoolerAsync(string kind, string id)
+        public static async Task ApplyCoolerAsync(string kind, string id, bool onBackground)
         {
             var path = await CoolerPath();
             if (kind == "2d") await LConnect.Device(path, "Apply2DTemplate", Json.Serialize(id), ApplySeconds);
             else if (kind == "3d") await LConnect.Device(path, "Apply3DTemplate", Json.Serialize(id), ApplySeconds);
-            else if (kind == "theme")
-            {
-                await LConnect.Device(path, "SetThemeInfoId", Json.Serialize(new { ThemeInfoID = id, ScreenType = 0 }));
-                await LConnect.Device(path, "ApplyThemeInfo", "0", ApplySeconds);
-            }
+            else if (kind == "theme") await ApplyThemeAsync(path, id, onBackground ? await OwnBackgroundAsync(path) : null);
+            else if (kind == "background") await ShowBackgroundAsync(path, await OwnBackgroundAsync(path));
             else throw new InvalidOperationException("Unknown cooler look " + kind);
+            await KeepAsync(path);
         }
 
-        public static async Task SetCoolerBackgroundAsync(string file)
+        static Task KeepAsync(string path) => LConnect.Device(path, "SaveProfile", "");
+
+        static async Task ShowBackgroundAsync(string path, string file)
+        {
+            await LConnect.Device(path, "SetCustomThemeImageVideoFilePath", Json.Serialize(new { ScreenType = 0, FilePath = file }));
+            await LConnect.Device(path, "ApplyBackgroundOnlyCustomTheme", "0", ApplySeconds);
+        }
+
+        static async Task ApplyThemeAsync(string path, string id, string background)
+        {
+            var animation = await LConnect.Device(path, "GetThemeInfoVideoPath", Json.Serialize(id)) as string;
+            var name = "stagehand-theme-" + DateTime.Now.Ticks + OnBackground + (background == null ? "black" : Name(background));
+            var shown = animation == null ? background ?? "" : await RenderAsync(Composed, name, background, animation);
+            await LConnect.Device(path, "SetCustomThemeDynamicModularsVideoPath", Json.Serialize(new { ScreenType = 0, FilePath = shown }));
+            await LConnect.Device(path, "SetThemeInfoId", Json.Serialize(new { ThemeInfoID = id, ScreenType = 0 }));
+            await LConnect.Device(path, "ApplyThemeInfo", "0", ApplySeconds);
+            if (animation != null) Prune(Composed, name);
+        }
+
+        public static async Task SetCoolerBackgroundAsync(string file, string wallpaper, bool still, bool underTheme)
         {
             var path = await CoolerPath();
-            await LConnect.Device(path, "SetCustomThemeImageVideoFilePath", Json.Serialize(new { ScreenType = 0, FilePath = file }));
-            await LConnect.Device(path, "ApplyBackgroundOnlyCustomTheme", "0", BackgroundSeconds);
+            var source = wallpaper == null ? file : still ? WallpaperEngine.Find(wallpaper).PreviewPath : WallpaperVideo(wallpaper);
+            var title = wallpaper == null ? Path.GetFileNameWithoutExtension(file) : WallpaperEngine.Find(wallpaper).Title;
+            var name = "stagehand-" + DateTime.Now.Ticks + "-" + new string(title.Select(c => c == '.' || Path.GetInvalidFileNameChars().Contains(c) ? ' ' : c).Take(60).ToArray()).Trim();
+            var background = await RenderAsync(Backgrounds, name, source, null);
+            if (underTheme)
+            {
+                await LConnect.Device(path, "SetCustomThemeImageVideoFilePath", Json.Serialize(new { ScreenType = 0, FilePath = background }));
+                await ApplyThemeAsync(path, (string)await LConnect.Device(path, "GetThemeInfoId", "0"), background);
+            }
+            else await ShowBackgroundAsync(path, background);
+            await KeepAsync(path);
+            Prune(Backgrounds, name);
+        }
+
+        static string WallpaperVideo(string project) =>
+            Path.Combine(Path.GetDirectoryName(project), (string)Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(project, Encoding.UTF8))["file"]);
+
+        public static async Task SetCoolerScreensaverAsync(string mode, int interval, int seconds)
+        {
+            var path = await CoolerPath();
+            var current = (Dictionary<string, object>)await LConnect.Device(path, "GetScreenSaverSettings", "");
+            var video = (string)current["VideoPath"];
+            var brightness = Convert.ToInt32(current["Brightness"]);
+            if (mode == "black")
+            {
+                var black = Path.Combine(Savers, BlackSaver + seconds);
+                if (!File.Exists(black + ".mp4") || !File.Exists(black + ".h264"))
+                    await EncodeAsync("-f lavfi -i color=black:s=2288x1080:r=30:d=" + seconds, "[0:v]null", black);
+                video = black + ".mp4";
+                brightness = 0;
+            }
+            else if (mode == "animation")
+            {
+                video = Path.Combine(Savers, DefaultSaver + ".h264");
+                brightness = Convert.ToInt32(await LConnect.Device(path, "GetScreenBrightness", ""));
+            }
+            else if (mode == "off") video = "";
+            else if (mode != "video") throw new InvalidOperationException("Unknown screen saver " + mode);
+            await LConnect.Device(path, "SetScreenSaverSettings", Json.Serialize(new { Brightness = brightness, Interval = interval, VideoPath = video }));
+        }
+
+        static async Task<string> RenderAsync(string folder, string name, string background, string animation)
+        {
+            Directory.CreateDirectory(folder);
+            var output = Path.Combine(folder, name);
+            var still = background != null && Pictures.Contains(Path.GetExtension(background).ToLowerInvariant());
+            if (still && animation == null)
+            {
+                await ConvertAsync("-i \"" + background + "\" -vf \"" + Fit + "\" -frames:v 1 -q:v 2 \"" + output + ".jpg\"");
+                return output + ".jpg";
+            }
+            var inputs = background == null ? "-f lavfi -i color=black:s=2288x1080:r=30" : (still ? "-loop 1 " : "") + "-i \"" + background + "\"";
+            var frames = "[0:v]" + Fit;
+            if (animation != null)
+            {
+                inputs += (background == null || still ? "" : " -stream_loop -1") + " -i \"" + animation + "\"";
+                frames += "[back];[1:v]transpose=2[front];[back][front]overlay=shortest=1";
+            }
+            await EncodeAsync(inputs, frames, output);
+            return output + ".mp4";
+        }
+
+        static Task EncodeAsync(string inputs, string frames, string output) =>
+            ConvertAsync(inputs + " -filter_complex \"" + frames + ",split[shown][sent];[sent]transpose=1,eq=brightness=-0.1:contrast=0.9[device]\" -map [shown] " + Encode + " -f mp4 \"" + output + ".mp4\" -map [device] " + Encode + " -f h264 \"" + output + ".h264\"");
+
+        static Task ConvertAsync(string arguments) => Task.Run(() =>
+        {
+            var service = ((string)Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\LConnectService", "ImagePath", "")).Trim('"');
+            var converter = new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(service), "x64", "ffmpeg.exe"), "-hide_banner -loglevel error -y " + arguments)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true
+            };
+            using (var ffmpeg = Process.Start(converter))
+            {
+                var errors = ffmpeg.StandardError.ReadToEnd().Trim();
+                ffmpeg.WaitForExit();
+                if (ffmpeg.ExitCode != 0) throw new InvalidOperationException("Converting for the cooler failed: " + errors.Split('\n').Last());
+            }
+        });
+
+        static void Prune(string folder, string keep)
+        {
+            foreach (var file in Directory.GetFiles(folder, "stagehand-*").Where(file => Name(file) != keep))
+            {
+                try
+                {
+                    File.Delete(file);
+                }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                {
+                    Log.Write("cooler: couldn't remove " + file + ": " + error.Message);
+                }
+            }
+        }
+
+        public static async Task<object> ThemeWidgetsAsync(string id)
+        {
+            var path = await CoolerPath();
+            var theme = Json.Serialize(new { ThemeInfoID = id, ScreenType = 0 });
+            var widgets = new List<object>();
+            foreach (Dictionary<string, object> component in (IEnumerable)await LConnect.Device(path, "GetThemeInfoComponents", theme))
+                widgets.Add(new
+                {
+                    key = (string)component["Key"],
+                    type = Convert.ToInt32(component["Type"]),
+                    sources = (component["SupportedDataSources"] as IEnumerable ?? new object[0]).Cast<Dictionary<string, object>>()
+                        .Select(source => new { id = (string)source["Id"], label = (bool)source["IsFixedName"] ? (string)source["FixedName"] : source["Placeholder1"] + " (" + source["Placeholder2"] + ")" }),
+                    setting = await LConnect.Device(path, "GetThemeInfoComponentSetting", Json.Serialize(new { ScreenType = 0, Key = component["Key"] }))
+                });
+            return new { widgets, preview = await WidgetsPreviewAsync(path, theme) };
+        }
+
+        public static async Task<string> SetThemeWidgetAsync(string id, object setting)
+        {
+            var path = await CoolerPath();
+            await LConnect.Device(path, "UpdateThemeInfoComponentSetting", Json.Serialize(new { ScreenType = 0, Setting = setting }));
+            return await WidgetsPreviewAsync(path, Json.Serialize(new { ThemeInfoID = id, ScreenType = 0 }));
+        }
+
+        static async Task<string> WidgetsPreviewAsync(string path, string theme)
+        {
+            if (!(await Optional(path, "GetThemeInfoBufferPreview", theme) is string png)) return null;
+            stills["cooler-widgets"] = Convert.FromBase64String(png);
+            return SettingsWindow.MediaOrigin + "screen-still?key=cooler-widgets&v=" + ++stillVersion;
+        }
+
+        public static async Task SaveThemeAsync(string id, bool onBackground)
+        {
+            var path = await CoolerPath();
+            await LConnect.Device(path, "CommitThemeInfoBuffer", Json.Serialize(new { ThemeInfoID = id, ScreenType = 0 }), ApplySeconds);
+            templates.Remove("theme");
+            await ApplyThemeAsync(path, id, onBackground ? await OwnBackgroundAsync(path) : null);
+            await KeepAsync(path);
+        }
+
+        public static async Task<object> ResetThemeAsync(string id)
+        {
+            var path = await CoolerPath();
+            await LConnect.Device(path, "RevertThemeInfoSetting", Json.Serialize(new { ThemeInfoID = id, ScreenType = 0 }), ApplySeconds);
+            await KeepAsync(path);
+            templates.Remove("theme");
+            return await ThemeWidgetsAsync(id);
         }
     }
 }

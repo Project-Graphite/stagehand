@@ -1,13 +1,16 @@
-import { Badge, Banner, Button, EmptyState, Icon, OptionGrid, OptionTile, PageHeader, Progress, Row, SectionHeading, SegmentedControl, Switch, Tabs, Toggle, type IconName } from '../components/ui/index.ts';
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, Icon, Note, OptionGrid, OptionTile, PageHeader, Progress, Row, SectionHeading, SegmentedControl, Switch, Tabs, Toggle, type IconName } from '../components/ui/index.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { host, type CoolerScreen, type FanGroup, type HostMethods, type ScreensState } from '../bridge.ts';
+import { host, type CoolerScreen, type CoolerScreensaver, type FanGroup, type HostMethods, type ScreensState, type WallpaperItem } from '../bridge.ts';
 import { Range } from '../components/Controls.tsx';
+import { CoolerThemeEditor } from '../components/CoolerThemeEditor.tsx';
 import { ScreenPicker, type Choice } from '../components/ScreenPicker.tsx';
 import { ScreenPreview } from '../components/ScreenPreview.tsx';
+import { Chooser } from '../components/WallpaperPicker.tsx';
 import { templateLabel } from '../format.ts';
 import { useStore } from '../store.tsx';
 
 const converting = 'Waiting for L-Connect to convert the file. A video can take a minute or more.';
+const fitting = 'Fitting it to the cooler screen. A long video can take a minute.';
 
 type Act = (message: string, call: () => Promise<ScreensState | null>) => void;
 
@@ -126,16 +129,56 @@ function FanScreens({ group, act }: { group: FanGroup; act: Act }) {
   );
 }
 
-const coolerLooks: { kind: '2d' | '3d' | 'theme'; title: string; list: 'cooler2d' | 'cooler3d' | 'theme'; content: number; icon: IconName }[] = [
-  { kind: '2d', title: '2D template', list: 'cooler2d', content: 1, icon: 'image' },
-  { kind: '3d', title: '3D scene', list: 'cooler3d', content: 0, icon: 'disc' },
-  { kind: 'theme', title: 'Theme', list: 'theme', content: 2, icon: 'sparkles' },
+const coolerLooks: { kind: '2d' | '3d' | 'theme'; title: string; list: 'cooler2d' | 'cooler3d' | 'theme'; icon: IconName }[] = [
+  { kind: '2d', title: '2D template', list: 'cooler2d', icon: 'image' },
+  { kind: '3d', title: '3D scene', list: 'cooler3d', icon: 'disc' },
+  { kind: 'theme', title: 'Theme', list: 'theme', icon: 'sparkles' },
 ];
+
+const saverModes: { value: CoolerScreensaver['mode']; label: string }[] = [
+  { value: 'black', label: 'Black screen' },
+  { value: 'animation', label: "L-Connect's animation" },
+  { value: 'video', label: 'Your video' },
+  { value: 'off', label: 'Off' },
+];
+
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function LookTile({ title, detail, icon, showing, onSelect }: { title: string; detail: string; icon: IconName; showing: boolean; onSelect: () => void }) {
+  return (
+    <button aria-pressed={showing} className="tile" onClick={onSelect} type="button">
+      <span className="flex items-center justify-between text-muted">
+        <Icon name={icon} size={20} />
+        {showing && <Badge tone="live">Showing</Badge>}
+      </span>
+      <span className="grid">
+        <span className="text-small">{title}</span>
+        <span className="truncate text-small text-muted">{detail}</span>
+      </span>
+    </button>
+  );
+}
 
 function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
   const [picking, setPicking] = useState<(typeof coolerLooks)[number] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [wallpapers, setWallpapers] = useState<WallpaperItem[]>([]);
+  const [choosingWallpaper, setChoosingWallpaper] = useState(false);
+  const [previewOnly, setPreviewOnly] = useState<WallpaperItem | null>(null);
   const currentId = { '2d': cooler.template2d, '3d': cooler.template3d, theme: cooler.themeInfoId };
   const set = (patch: HostMethods['screens.cooler.set'][0]) => act('', () => host.call('screens.cooler.set', patch));
+  const underTheme = cooler.look === 'theme';
+  const chooseFile = (theme: boolean) => act(fitting, () => host.call('screens.cooler.background', { underTheme: theme }));
+  const showWallpaper = (wallpaper: string, still: boolean) => act(fitting, () => host.call('screens.cooler.background', { underTheme, wallpaper, still }));
+  const applyTheme = (onBackground: boolean) => act('Applying the theme…', () => host.call('screens.cooler.apply', { kind: 'theme', id: cooler.themeInfoId, onBackground }));
+  const saver = cooler.screensaver;
+  const setSaver = (patch: Partial<CoolerScreensaver>) => act('', () => host.call('screens.cooler.screensaver', { ...saver, ...patch }));
+  const closeEditor = useCallback(() => setEditing(false), []);
+  const closeWallpapers = useCallback(() => setChoosingWallpaper(false), []);
+
+  useEffect(() => {
+    host.call('wallpaper.list').then((list) => setWallpapers(list.available ? list.items : []));
+  }, []);
 
   return (
     <section className="grid gap-3">
@@ -148,31 +191,104 @@ function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
       {cooler.split !== 0 ? (
         <p className="panel p-4 text-small text-muted">The screen is split into several areas. Change the layout in L-Connect to pick a look from here.</p>
       ) : (
-        <OptionGrid min="12rem">
-          {coolerLooks.map((look) => (
-            <button aria-pressed={cooler.content === look.content} className="tile" key={look.kind} onClick={() => setPicking(look)} type="button">
-              <span className="flex items-center justify-between text-muted">
-                <Icon name={look.icon} size={20} />
-                {cooler.content === look.content && <Badge tone="live">Showing</Badge>}
-              </span>
-              <span className="grid">
-                <span className="text-small">{look.title}</span>
-                <span className="truncate text-small text-muted">{templateLabel(currentId[look.kind])}</span>
-              </span>
-            </button>
-          ))}
-          <button className="tile" onClick={() => act(converting, () => host.call('screens.background', {}))} type="button">
-            <span className="flex items-center text-muted">
-              <Icon name="upload" size={20} />
-            </span>
-            <span className="grid">
-              <span className="text-small">Your own file</span>
-              <span className="text-small text-muted">Picture or video</span>
-            </span>
-          </button>
-        </OptionGrid>
+        <>
+          <OptionGrid min="12rem">
+            {coolerLooks.map((look) => (
+              <LookTile detail={templateLabel(currentId[look.kind])} icon={look.icon} key={look.kind} onSelect={() => setPicking(look)} showing={cooler.look === look.kind} title={look.title} />
+            ))}
+            <LookTile
+              detail={cooler.background ? cooler.background.name : 'Picture, video or wallpaper'}
+              icon="upload"
+              onSelect={() => (cooler.background ? act('Applying…', () => host.call('screens.cooler.apply', { kind: 'background', id: '', onBackground: true })) : chooseFile(false))}
+              showing={cooler.look === 'background'}
+              title="Your background"
+            />
+          </OptionGrid>
+          <div className="pt-3">
+            <SectionHeading
+              action={
+                <Button icon="sliders" onClick={() => setEditing(true)} size="small" variant="secondary">
+                  Customise
+                </Button>
+              }
+              description="The clock, temperatures and other readings drawn over the picture."
+              title="Theme"
+            />
+          </div>
+          <div className="panel-rows">
+            <Row hint={templateLabel(cooler.themeInfoId)} label="Theme">
+              <Button onClick={() => setPicking(coolerLooks[2]!)} size="small" variant="secondary">
+                Change
+              </Button>
+            </Row>
+            <Row hint={cooler.background ? undefined : 'Choosing your background asks for a picture or video first.'} label="Behind the theme">
+              <SegmentedControl
+                label="Behind the theme"
+                onChange={(behind) => (behind === 'yours' && !cooler.background ? chooseFile(true) : applyTheme(behind === 'yours'))}
+                options={[
+                  { value: 'own', label: "The theme's own" },
+                  { value: 'yours', label: 'Your background' },
+                ]}
+                value={underTheme && cooler.themeOnBackground ? 'yours' : 'own'}
+              />
+            </Row>
+          </div>
+          <div className="pt-3">
+            <SectionHeading description="Cropped to fill the 2288 × 1080 screen. It shows on its own or behind the theme." title="Your background" />
+          </div>
+          <div className="panel-rows">
+            <div className="panel-row flex flex-wrap items-center gap-4">
+              {cooler.background && (
+                <div className="w-36 shrink-0">
+                  <ScreenPreview label="Your background" preview={cooler.background.preview} ratio="2288 / 1080" />
+                </div>
+              )}
+              <div className="min-w-0 flex-1 basis-40">
+                <p className="truncate text-body">{cooler.background ? cooler.background.name : 'None yet'}</p>
+                <p className="text-small text-muted">{underTheme ? 'Goes behind the theme.' : 'Shows on its own.'}</p>
+              </div>
+              <Button icon="upload" onClick={() => chooseFile(underTheme)} size="small" variant="secondary">
+                Picture or video
+              </Button>
+              {wallpapers.length > 0 && (
+                <Button icon="image" onClick={() => setChoosingWallpaper(true)} size="small" variant="secondary">
+                  Wallpaper Engine
+                </Button>
+              )}
+            </div>
+          </div>
+        </>
       )}
+      <div className="pt-3">
+        <SectionHeading description={`Every ${saver.interval} minutes L-Connect swaps the picture for this to rest the OLED pixels, then switches back.`} title="Screen saver" />
+      </div>
       <div className="panel-rows">
+        <Row label="Show">
+          <SegmentedControl label="Screen saver" onChange={(mode) => setSaver({ mode })} options={saverModes.filter((mode) => mode.value !== 'video' || saver.mode === 'video')} value={saver.mode} />
+        </Row>
+        {saver.mode === 'black' && (
+          <Row hint="The screen also drops to zero brightness." label="Stay black for">
+            <SegmentedControl
+              label="Stay black for"
+              onChange={(seconds) => setSaver({ seconds: Number(seconds) })}
+              options={[
+                { value: '30', label: '30 seconds' },
+                { value: '60', label: '1 minute' },
+                { value: '300', label: '5 minutes' },
+              ]}
+              value={String(saver.seconds)}
+            />
+          </Row>
+        )}
+        {saver.mode === 'off' ? (
+          <Note>With no screen saver the same picture stays lit all the time, which can burn into an OLED screen.</Note>
+        ) : (
+          <Row label="Every">
+            <SegmentedControl label="Every" onChange={(interval) => setSaver({ interval: Number(interval) })} options={[5, 10, 15, 30, 45, 60].map((minutes) => ({ value: String(minutes), label: `${minutes} min` }))} value={String(saver.interval)} />
+          </Row>
+        )}
+      </div>
+      <div className="panel-rows mt-3">
         <Row label="Brightness">
           <Range format={(value) => `${value}%`} label="Brightness" max={100} min={1} onChange={(brightness) => set({ brightness })} step={1} value={Math.max(1, cooler.brightness)} />
         </Row>
@@ -185,12 +301,47 @@ function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
         <ScreenPicker
           current={currentId[picking.kind]}
           kind={picking.list}
-          onChoose={(item) => act('Applying…', () => host.call('screens.cooler.apply', { kind: picking.kind, id: item.id }))}
+          onChoose={(item) => act(picking.kind === 'theme' ? 'Applying the theme…' : 'Applying…', () => host.call('screens.cooler.apply', { kind: picking.kind, id: item.id, onBackground: cooler.themeOnBackground }))}
           onClose={() => setPicking(null)}
           title={`Choose a ${picking.title.toLowerCase()}`}
           wide={picking.kind !== '3d'}
         />
       )}
+      {editing && (
+        <CoolerThemeEditor
+          background={cooler.themeOnBackground ? (cooler.background?.preview ?? null) : null}
+          id={cooler.themeInfoId}
+          onClose={closeEditor}
+          onSave={() => {
+            setEditing(false);
+            act('Applying the theme…', () => host.call('screens.cooler.theme.save', { id: cooler.themeInfoId, onBackground: cooler.themeOnBackground }));
+          }}
+          title={templateLabel(cooler.themeInfoId)}
+        />
+      )}
+      {choosingWallpaper && (
+        <Chooser
+          list={wallpapers}
+          note={(item) => (item.type === 'video' ? 'Video' : `${capitalised(item.type)} · ${item.preview ? 'preview only' : "can't be used"}`)}
+          onChoose={(file) => {
+            const item = wallpapers.find((candidate) => candidate.file === file)!;
+            if (item.type === 'video') showWallpaper(file, false);
+            else setPreviewOnly(item);
+          }}
+          onClose={closeWallpapers}
+          value=""
+        />
+      )}
+      {previewOnly &&
+        (previewOnly.preview ? (
+          <ConfirmDialog confirmLabel="Use the preview" onClose={() => setPreviewOnly(null)} onConfirm={() => showWallpaper(previewOnly.file, true)} title="Use its preview instead?">
+            “{previewOnly.title}” is a {previewOnly.type} wallpaper. Wallpaper Engine draws those live, so there's no video file to copy to the cooler. Stagehand can use the wallpaper's preview instead: a small picture or short clip, so it looks soft on the big screen.
+          </ConfirmDialog>
+        ) : (
+          <ConfirmDialog confirmLabel="OK" onClose={() => setPreviewOnly(null)} onConfirm={() => undefined} title="This wallpaper can't be used">
+            “{previewOnly.title}” is a {previewOnly.type} wallpaper with no preview, and Wallpaper Engine draws it live, so there's nothing Stagehand can copy to the cooler.
+          </ConfirmDialog>
+        ))}
     </section>
   );
 }

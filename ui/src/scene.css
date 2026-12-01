@@ -12,16 +12,19 @@
   border-color: rgb(255 255 255 / 0.5);
 }
 
+.stage-module:active {
+  cursor: grabbing;
+}
+
 .stage-module[aria-pressed='true'] {
   border-style: solid;
   border-color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
 
-.stage-module[data-target='true'] {
-  border-style: solid;
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+.stage-module:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 .stage-chip {
@@ -44,44 +47,57 @@
   background: rgb(255 255 255 / 0.06);
 }
 
-.stage-handle {
+.stage-frame {
   position: absolute;
-  z-index: 4;
-  width: 0.75rem;
-  transform: translateX(-50%);
-  cursor: ew-resize;
+  pointer-events: none;
+}
+
+.stage-grip {
+  position: absolute;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 1.5px solid var(--color-accent);
+  border-radius: 2px;
+  background: var(--color-paper);
+  pointer-events: auto;
   touch-action: none;
+  translate: -50% -50%;
 }
 
-.stage-handle::after {
-  position: absolute;
-  top: 12%;
-  bottom: 12%;
-  left: 50%;
-  width: 3px;
-  border-radius: 999px;
+.stage-grip:hover {
   background: var(--color-accent);
-  content: '';
-  opacity: 0;
-  transform: translateX(-50%);
-  transition: opacity var(--duration-fast);
 }
 
-.stage-handle[data-edge] {
-  cursor: col-resize;
+.stage-grip[data-handle='nw'] { left: 0; top: 0; cursor: nwse-resize; }
+.stage-grip[data-handle='n'] { left: 50%; top: 0; cursor: ns-resize; }
+.stage-grip[data-handle='ne'] { left: 100%; top: 0; cursor: nesw-resize; }
+.stage-grip[data-handle='e'] { left: 100%; top: 50%; cursor: ew-resize; }
+.stage-grip[data-handle='se'] { left: 100%; top: 100%; cursor: nwse-resize; }
+.stage-grip[data-handle='s'] { left: 50%; top: 100%; cursor: ns-resize; }
+.stage-grip[data-handle='sw'] { left: 0; top: 100%; cursor: nesw-resize; }
+.stage-grip[data-handle='w'] { left: 0; top: 50%; cursor: ew-resize; }
+
+.stage-guide {
+  position: absolute;
+  background: var(--color-accent);
+  pointer-events: none;
 }
 
-.stage-handle[data-edge]::after {
-  top: 30%;
-  bottom: 30%;
-  background: var(--color-ink);
+.stage-guide[data-axis='x'] {
+  top: 0;
+  bottom: 0;
+  width: 1px;
 }
 
-.stage-canvas:hover .stage-handle::after {
-  opacity: 0.5;
+.stage-guide[data-axis='y'] {
+  left: 0;
+  right: 0;
+  height: 1px;
 }
 
-.stage-handle:hover::after,
-.stage-handle:focus-visible::after {
-  opacity: 1;
+.stage-grid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  pointer-events: none;
 }
