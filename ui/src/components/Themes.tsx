@@ -7,18 +7,18 @@ import { useStore } from '../store.tsx';
 import { ProfilePreview } from './ProfileCards.tsx';
 import { SceneThumb } from './SceneCanvas.tsx';
 import { ScreenPicker, type Choice } from './ScreenPicker.tsx';
-import { Badge, Banner, Button, ConfirmDialog, Dialog, Icon, IconButton, Menu, OptionGrid, OptionTile, Progress, SectionHeading, SegmentedControl, Select, Switch, TextField, Toggle, type IconName } from './ui/index.ts';
+import { Badge, Banner, Button, ConfirmDialog, Dialog, Icon, IconButton, Menu, OptionGrid, OptionTile, Progress, SectionHeading, SegmentedControl, Select, Switch, TextField, type IconName } from './ui/index.ts';
 
 type Templates = Partial<Record<TemplateKind, ScreenTemplate[]>>;
 
 const hatch = 'repeating-linear-gradient(135deg, var(--color-line) 0 6px, var(--color-line-soft) 6px 12px)';
-const coolerLists: Record<Exclude<ThemeCooler['Look'], 'background'>, TemplateKind> = { '2d': 'cooler2d', '3d': 'cooler3d', theme: 'theme' };
-const coolerNames: Record<ThemeCooler['Look'], string> = { '2d': '2D template', '3d': '3D scene', theme: 'Layout', background: 'Your background' };
+const coolerLists: Record<ThemeCooler['Look'], TemplateKind> = { '2d': 'cooler2d', '3d': 'cooler3d', theme: 'theme' };
+const coolerNames: Record<ThemeCooler['Look'], string> = { '2d': '2D template', '3d': '3D scene', theme: 'Layout' };
 const blankTheme: LightingTheme = { Id: '', Name: '', Profile: '', ChangesCaseScreen: true, Screen: 'Stagehand', Template: '', Scene: null, Cooler: null, Fans: [] };
 
 export function useThemeTemplates(themes: LightingTheme[]) {
   const [lists, setLists] = useState<Templates>({});
-  const key = [...new Set(themes.flatMap((theme) => [...(theme.Cooler && theme.Cooler.Look !== 'background' ? [coolerLists[theme.Cooler.Look]] : []), ...(theme.Fans.length > 0 ? ['fan' as const] : [])]))].sort().join(',');
+  const key = [...new Set(themes.flatMap((theme) => [...(theme.Cooler ? [coolerLists[theme.Cooler.Look]] : []), ...(theme.Fans.length > 0 ? ['fan' as const] : [])]))].sort().join(',');
   useEffect(() => {
     if (!key) return;
     for (const kind of key.split(',') as TemplateKind[]) host.call('screens.templates', { kind }).then((list) => setLists((current) => ({ ...current, [kind]: list })), () => undefined);
@@ -74,18 +74,11 @@ function Placeholder({ icon, label, ratio }: { icon: IconName; label: string; ra
 }
 
 function CoolerThumb({ cooler, templates }: { cooler: ThemeCooler; templates: Templates }) {
-  const preview = cooler.Look === 'background' ? null : (templates[coolerLists[cooler.Look]]?.find((template) => template.id === cooler.Template)?.preview ?? null);
-  const background = cooler.Look === 'background' || cooler.OnBackground ? cooler.Background : '';
-  if (!preview && !background) return <Placeholder icon="panel" label={coolerNames[cooler.Look]} ratio="2288 / 1080" />;
+  const preview = templates[coolerLists[cooler.Look]]?.find((template) => template.id === cooler.Template)?.preview;
+  if (!preview) return <Placeholder icon="panel" label={coolerNames[cooler.Look]} ratio="2288 / 1080" />;
   return (
     <span className="grid overflow-hidden rounded-(--radius-mark) bg-surface" style={{ aspectRatio: '2288 / 1080' }}>
-      {preview ? (
-        <img alt="" className="size-full object-cover" decoding="async" loading="lazy" src={preview} />
-      ) : /\.(mp4|m4v|mov|wmv)$/i.test(background) ? (
-        <video className="size-full object-cover" muted preload="metadata" src={host.lconnectUrl(background)} />
-      ) : (
-        <img alt="" className="size-full object-cover" decoding="async" loading="lazy" src={host.lconnectUrl(background)} />
-      )}
+      <img alt="" className="size-full object-cover" decoding="async" loading="lazy" src={preview} />
     </span>
   );
 }
@@ -319,7 +312,7 @@ function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => 
               </div>
               <div className="min-w-0 flex-1 basis-40">
                 <p className="text-body">{coolerNames[cooler.Look]}</p>
-                <p className="truncate text-small text-muted">{cooler.Look === 'background' ? 'Your own picture or video' : templateLabel(cooler.Template)}</p>
+                <p className="truncate text-small text-muted">{templateLabel(cooler.Template)}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={useCurrentCooler} size="small" variant="secondary">
@@ -333,7 +326,6 @@ function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => 
               </div>
             </div>
           )}
-          {cooler?.Look === 'theme' && cooler.Background && <Toggle checked={cooler.OnBackground} description="Draws the theme's readings over your saved background." label="Over your background" onChange={(OnBackground) => set({ Cooler: { ...cooler, OnBackground } })} />}
         </Part>
 
         <Part description="L-Connect doesn't report which template a fan shows, so pick them here." included={draft.Fans.length > 0 || picking?.kind === 'fan'} onInclude={(included) => (included ? fanGroups?.[0] && setPicking({ kind: 'fan', group: fanGroups[0] }) : set({ Fans: [] }))} title="Fan screens">
@@ -371,7 +363,7 @@ function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => 
           kind={picking.kind}
           onChoose={(item, target) => {
             if (picking.group) chooseFan(picking.group, item, target);
-            else set({ Cooler: { Look: (Object.keys(coolerLists) as (keyof typeof coolerLists)[]).find((look) => coolerLists[look] === picking.kind)!, Template: item.id, OnBackground: false, Background: cooler?.Background ?? '' } });
+            else set({ Cooler: { Look: (Object.keys(coolerLists) as (keyof typeof coolerLists)[]).find((look) => coolerLists[look] === picking.kind)!, Template: item.id } });
           }}
           onClose={() => setPicking(null)}
           screens={picking.group?.screens.length}

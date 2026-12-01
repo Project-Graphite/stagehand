@@ -138,14 +138,12 @@ namespace Stagehand
                 music = new MusicSync(settings, window, lighting, () => switches, glitch);
                 var profileColour = LightingProfiles.PrimaryColour(LightingProfiles.Load().Active);
                 window.FollowLighting(() => switches.LightsOff ? null : music.Lights?.Shade ?? profileColour, () => glitch.Moment, () => music.Lights);
-                var coolerColours = new CoolerLightingMatch(settings);
                 Settings.WatchDataFile(LightingProfiles.FileName, app.Dispatcher, () =>
                 {
                     lighting.Reapply();
                     music.Stop();
                     glitch.Reload();
                     profileColour = LightingProfiles.PrimaryColour(LightingProfiles.Load().Active);
-                    coolerColours.Schedule();
                 });
                 var keepScreensOff = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
                 keepScreensOff.Tick += async (s, e) =>

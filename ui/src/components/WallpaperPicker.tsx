@@ -7,7 +7,7 @@ function Preview({ item }: { item: WallpaperItem }) {
   return item.preview ? <img alt="" loading="lazy" src={item.preview} /> : <span className="wallpaper-blank" />;
 }
 
-export function Chooser({ list, value, note, onChoose, onClose }: { list: WallpaperItem[]; value: string; note?: (item: WallpaperItem) => string | null; onChoose: (file: string) => void; onClose: () => void }) {
+function Chooser({ list, value, onChoose, onClose }: { list: WallpaperItem[]; value: string; onChoose: (file: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState('all');
   const types = [...new Set(list.map((item) => item.type))].sort();
@@ -47,7 +47,7 @@ export function Chooser({ list, value, note, onChoose, onClose }: { list: Wallpa
               >
                 <Preview item={item} />
                 <span className="truncate text-small text-ink">{item.title}</span>
-                <span className="text-micro text-muted">{note?.(item) ?? item.type}</span>
+                <span className="text-micro text-muted">{item.type}</span>
               </button>
             ))}
           </div>

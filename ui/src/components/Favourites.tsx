@@ -282,7 +282,7 @@ export function Favourites() {
         return (
           <ScreenTemplateCard
             active={coolerActive(cooler, coolerKind as CoolerKind, templateId)}
-            apply={async () => setScreens(await host.call('screens.cooler.apply', { kind: coolerKind as CoolerKind, id: templateId, onBackground: cooler.themeOnBackground }))}
+            apply={async () => setScreens(await host.call('screens.cooler.apply', { kind: coolerKind as CoolerKind, id: templateId }))}
             aspect="2288 / 1080"
             caption="Show on the cooler screen"
             handle={handle}

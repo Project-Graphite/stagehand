@@ -158,8 +158,6 @@ namespace Stagehand
         public int SleepFadeSeconds = 60;
         public List<string> Favourites = new List<string>();
 
-        public string CoolerLightingColours = "Off";
-
         [ScriptIgnore] public string[] Hotkeys => new[] { HotkeyLights, HotkeyScreens };
 
         public static readonly string FilePath = Path.Combine(Log.DataDir, "settings.json");

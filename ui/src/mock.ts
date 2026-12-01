@@ -1,4 +1,4 @@
-import type { AutomationRule, CaseState, LayoutInfo, SlotInfo, CoolerScreen, EffectInfo, EffectSetting, Host, HostEvents, HostMethods, LightingLibrary, Scene, ScreensState, ScreenTemplate, Settings, SleepState, TemplateKind, ThemeWidget } from './bridge.ts';
+import type { AutomationRule, CaseState, LayoutInfo, SlotInfo, CoolerScreen, EffectInfo, EffectSetting, Host, HostEvents, HostMethods, LightingLibrary, Scene, ScreensState, ScreenTemplate, Settings, SleepState, TemplateKind } from './bridge.ts';
 import { blankScene } from './scenes.ts';
 
 const scene = (Id: string, Name: string, Layout: string, Widgets: string[], patch: Partial<Scene> = {}): Scene => blankScene({ Id, Name, Layout, Widgets, ...patch });
@@ -61,7 +61,6 @@ const settings: Settings = {
   KeepWindowsOff: true,
   SleepFadeSeconds: 60,
   Favourites: [],
-  CoolerLightingColours: 'Off',
 };
 
 const slot = (label: string, defaultWidget: string, patch: Partial<SlotInfo> = {}): SlotInfo => ({ label, default: defaultWidget, weight: 1, fixed: 0, gap: 0, edge: 72, minWidth: 0, line: false, tile: false, ...patch });
@@ -159,7 +158,7 @@ let library: LightingLibrary = {
     },
   ],
   themes: [
-    { Id: 't1', Name: 'Lyrics night', Profile: 'p1', ChangesCaseScreen: true, Screen: 'Stagehand', Template: '', Scene: 'music', Cooler: { Look: 'theme', Template: 'Dynamic3', OnBackground: false, Background: '' }, Fans: [{ Hub: 'fan-group-1', Pos: 1, Template: 'robot15', Scope: 0, All: true }] },
+    { Id: 't1', Name: 'Lyrics night', Profile: 'p1', ChangesCaseScreen: true, Screen: 'Stagehand', Template: '', Scene: 'music', Cooler: { Look: 'theme', Template: 'Dynamic3' }, Fans: [{ Hub: 'fan-group-1', Pos: 1, Template: 'robot15', Scope: 0, All: true }] },
     { Id: 't2', Name: 'L-Connect clock', Profile: 'p2', ChangesCaseScreen: true, Screen: 'L-Connect', Template: 'clock-landscape', Scene: null, Cooler: null, Fans: [] },
   ],
   activeProfile: 'p1',
@@ -211,25 +210,11 @@ const templateLists: Record<TemplateKind, ScreenTemplate[]> = {
 
 let screens: ScreensState = {
   fans: [{ hubId: 'fan-group-1', name: 'TL FX LCD', brightness: 50, restoreLevel: 50, rotation: 0, screens: [{ pos: 1, preview: art(400, 400, 200) }, { pos: 2, preview: art(400, 400, 200) }] }],
-  cooler: { on: true, brightness: 100, offlineClock: false, tubeOrientation: 0, split: 0, look: '2d', themeOnBackground: false, template2d: '20261109-c6597023-eba4-452c-9cf4-d1a7a800c2ee', template3d: '3D4fish', themeInfoId: 'Dynamic3', preview: art(2288, 1080, 275), overlay: null, background: null, screensaver: { mode: 'video', interval: 60, seconds: 60 } },
+  cooler: { on: true, brightness: 100, offlineClock: false, tubeOrientation: 0, split: 0, look: '2d', template2d: '20261109-c6597023-eba4-452c-9cf4-d1a7a800c2ee', template3d: '3D4fish', themeInfoId: 'Dynamic3', preview: art(2288, 1080, 275), overlay: null, screensaver: { mode: 'video', interval: 60, seconds: 60 } },
 };
 const changeCooler = (patch: Partial<CoolerScreen>) => (screens = { ...screens, cooler: { ...screens.cooler!, ...patch } });
 const coolerWidgetsArt = (colour: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2288 1080"><g fill="none" stroke="${colour}" stroke-width="10"><circle cx="420" cy="330" r="200"/><rect x="60" y="760" width="770" height="140" rx="20"/><rect x="1270" y="540" width="670" height="360"/></g><g fill="${colour}" font-family="sans-serif" font-size="120"><text x="300" y="370">18:16</text><text x="100" y="870" font-size="80">CPU Load 10%</text></g></svg>`)}`;
-const white = { A: 255, R: 255, G: 255, B: 255 };
-const sources = [
-  { id: 'CPUTEMP', label: 'CPU Temp (°C)' },
-  { id: 'CPULOAD', label: 'CPU Load (%)' },
-  { id: 'GPUTEMP', label: 'GPU Temp (°C)' },
-  { id: 'WATERTEMPC', label: 'Water Temp (°C)' },
-];
-const widgetSetting = (key: string, source: string | null, main: boolean) => ({ Key: key, Visible: true, ZoomRate: 100, DataSourceName: source, FontFamiliy: 5, Text1: '', MainColors: main ? [white] : null, Colors1: [white], Colors2: main ? [white] : null });
-let coolerWidgets: ThemeWidget[] = [
-  { key: 'static4_0', type: 5, sources, setting: widgetSetting('static4_0', 'CPULOAD', true) },
-  { key: 'static4_1', type: 5, sources, setting: widgetSetting('static4_1', 'GPUTEMP', true) },
-  { key: 'static4_2', type: 2, sources: [], setting: widgetSetting('static4_2', null, false) },
-  { key: 'static4_3', type: 0, sources, setting: widgetSetting('static4_3', 'CPUTEMP', true) },
-];
 const changeFan = (hubId: string, patch: Partial<ScreensState['fans'][number]>) => (screens = { ...screens, fans: screens.fans.map((fan) => (fan.hubId === hubId ? { ...fan, ...patch } : fan)) });
 const showOnFan = (hubId: string, positions: number[], id: string) => {
   const look = templateLists.fan.find((item) => item.id === id) ?? templateLists.startup[0]!;
@@ -350,7 +335,7 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'lighting.theme.apply': ({ id }) => {
     const theme = library.themes.find((candidate) => candidate.Id === id)!;
     if (theme.ChangesCaseScreen) screenMode = theme.Screen;
-    if (theme.Cooler) emit('themeStep', 'Changing the cooler screen. A theme over a video can take a minute…');
+    if (theme.Cooler) emit('themeStep', 'Changing the cooler screen…');
     return (library = { ...library, activeTheme: id, activeProfile: theme.Profile || library.activeProfile });
   },
   'lighting.theme.snapshot': () => ({
@@ -361,7 +346,7 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
     Screen: screenMode,
     Template: screenMode === 'L-Connect' ? 'clock-landscape' : '',
     Scene: settings.SceneOverride,
-    Cooler: { Look: screens.cooler!.look, Template: screens.cooler!.look === '2d' ? screens.cooler!.template2d : screens.cooler!.look === '3d' ? screens.cooler!.template3d : screens.cooler!.themeInfoId, OnBackground: screens.cooler!.themeOnBackground, Background: '' },
+    Cooler: { Look: screens.cooler!.look, Template: screens.cooler!.look === '2d' ? screens.cooler!.template2d : screens.cooler!.look === '3d' ? screens.cooler!.template3d : screens.cooler!.themeInfoId },
     Fans: [],
   }),
   'lighting.theme.delete': ({ id }) => (library = { ...library, themes: library.themes.filter((theme) => theme.Id !== id), activeTheme: library.activeTheme === id ? '' : library.activeTheme }),
@@ -375,32 +360,16 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'screens.fan.template': ({ hubId, pos, id, scope, all }) => showOnFan(hubId, scope > 0 || all ? screens.fans.find((fan) => fan.hubId === hubId)!.screens.map((screen) => screen.pos) : [pos], id),
   'screens.fan.startup': () => screens,
   'screens.cooler.set': (patch) => changeCooler(patch),
-  'screens.cooler.apply': ({ kind, id, onBackground }) => {
-    const behind = onBackground && screens.cooler!.background ? screens.cooler!.background.preview : art(2288, 1080, 300);
-    return changeCooler(
+  'screens.cooler.apply': ({ kind, id }) =>
+    changeCooler(
       kind === '2d'
-        ? { look: '2d', themeOnBackground: false, template2d: id, preview: art(2288, 1080, 60), overlay: null }
+        ? { look: '2d', template2d: id, preview: art(2288, 1080, 60), overlay: null }
         : kind === '3d'
-          ? { look: '3d', themeOnBackground: false, template3d: id, preview: art(2288, 1080, 150), overlay: null }
-          : kind === 'theme'
-            ? { look: 'theme', themeOnBackground: onBackground, themeInfoId: id, preview: behind, overlay: coolerWidgetsArt('#ffffff') }
-            : { look: 'background', themeOnBackground: true, preview: screens.cooler!.background!.preview, overlay: null },
-    );
-  },
+          ? { look: '3d', template3d: id, preview: art(2288, 1080, 150), overlay: null }
+          : { look: 'theme', themeInfoId: id, preview: art(2288, 1080, 300), overlay: coolerWidgetsArt('#ffffff') },
+    ),
   'screens.background': ({ hubId, pos }) => changeFan(hubId, { screens: screens.fans[0]!.screens.map((screen) => (screen.pos === pos ? { ...screen, preview: art(400, 400, 120) } : screen)) }),
-  'screens.cooler.background': ({ underTheme, wallpaper }) => {
-    const background = { name: wallpaper ? 'Gold Sparkle Nebula' : 'background', preview: art(2288, 1080, 120) };
-    return changeCooler({ background, look: underTheme ? 'theme' : 'background', themeOnBackground: true, preview: background.preview, overlay: underTheme ? coolerWidgetsArt('#ffffff') : null });
-  },
   'screens.cooler.screensaver': (screensaver) => changeCooler({ screensaver }),
-  'screens.cooler.widgets': () => ({ widgets: coolerWidgets, preview: coolerWidgetsArt('#ffffff') }),
-  'screens.cooler.widget': ({ setting }) => {
-    coolerWidgets = coolerWidgets.map((widget) => (widget.key === setting.Key ? { ...widget, setting } : widget));
-    const accent = setting.MainColors?.[0] ?? setting.Colors1?.[0];
-    return coolerWidgetsArt(accent ? `rgb(${accent.R},${accent.G},${accent.B})` : '#ffffff');
-  },
-  'screens.cooler.theme.save': ({ onBackground }) => changeCooler({ look: 'theme', themeOnBackground: onBackground }),
-  'screens.cooler.theme.reset': () => ({ widgets: coolerWidgets, preview: coolerWidgetsArt('#ffffff') }),
   'sleep.start': ({ minutes }) => (sleep = { until: new Date(Date.now() + minutes * 60000).toISOString() }),
   'sleep.cancel': () => (sleep = { until: null }),
   'sync.nudge': ({ step }) => (nudge = Math.round((nudge + step) * 10) / 10),
@@ -459,5 +428,4 @@ export const mockHost: Host = {
     return () => set.delete(listener as (data: unknown) => void);
   },
   mediaUrl: () => '',
-  lconnectUrl: () => '',
 };

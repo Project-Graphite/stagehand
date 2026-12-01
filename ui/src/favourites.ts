@@ -50,7 +50,6 @@ export const settingDefs = {
   Highlight: choice('Lyrics highlight', 'type', [['Lines', 'Line by line'], ['Words', 'Word by word']]),
   RomanizeMode: choice('Romanized lyrics', 'type', [['Off', 'Off'], ['Below', 'Below'], ['Only', 'Only']]),
   HighlightColor: choice('Automatic lyrics colour', 'type', [['White', 'White'], ['Cover', 'From cover'], ['Lighting', 'Active lighting']]),
-  CoolerLightingColours: choice('Cooler follows the lighting', 'panel', [['Off', 'Off'], ['Accent', 'Accent'], ['All', 'Accent and text']]),
   IdleAfterPauseSeconds: choice('Switch to the idle scene after', 'monitor', [[5, '5 s'], [20, '20 s'], [60, '1 min']]),
   SceneMusic: scene('Scene while music plays'),
   SceneIdle: scene('Scene when nothing plays'),

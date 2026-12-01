@@ -137,7 +137,6 @@ export interface Settings {
   KeepWindowsOff: boolean;
   SleepFadeSeconds: number;
   Favourites: string[];
-  CoolerLightingColours: 'Off' | 'Accent' | 'All';
 }
 
 export interface DisplayInfo {
@@ -282,53 +281,20 @@ export interface CoolerScreen {
   tubeOrientation: number;
   split: number;
   look: CoolerLook;
-  themeOnBackground: boolean;
   template2d: string;
   template3d: string;
   themeInfoId: string;
   preview: ScreenPreview | null;
   overlay: string | null;
-  background: { name: string; preview: ScreenPreview } | null;
   screensaver: CoolerScreensaver;
 }
 
-export type CoolerLook = '2d' | '3d' | 'theme' | 'background';
+export type CoolerLook = '2d' | '3d' | 'theme';
 
 export interface CoolerScreensaver {
   mode: 'black' | 'animation' | 'video' | 'off';
   interval: number;
   seconds: number;
-}
-
-export interface WidgetColour {
-  A: number;
-  R: number;
-  G: number;
-  B: number;
-}
-
-export interface WidgetSetting {
-  Key: string;
-  Visible: boolean;
-  ZoomRate: number;
-  DataSourceName: string | null;
-  FontFamiliy: number;
-  Text1: string;
-  MainColors: WidgetColour[] | null;
-  Colors1: WidgetColour[] | null;
-  Colors2: WidgetColour[] | null;
-}
-
-export interface ThemeWidget {
-  key: string;
-  type: number;
-  sources: { id: string; label: string }[];
-  setting: WidgetSetting;
-}
-
-export interface ThemeWidgets {
-  widgets: ThemeWidget[];
-  preview: string | null;
 }
 
 export interface ScreensState {
@@ -388,8 +354,6 @@ export interface LightingProfile {
 export interface ThemeCooler {
   Look: CoolerLook;
   Template: string;
-  OnBackground: boolean;
-  Background: string;
 }
 
 export interface ThemeFan {
@@ -508,14 +472,9 @@ export interface HostMethods {
   'screens.fan.template': [{ hubId: string; pos: number; id: string; scope: number; all: boolean }, ScreensState];
   'screens.fan.startup': [{ hubId: string; pos: number; id: string; all: boolean }, ScreensState];
   'screens.cooler.set': [Partial<Pick<CoolerScreen, 'on' | 'brightness' | 'offlineClock' | 'tubeOrientation'>>, ScreensState];
-  'screens.cooler.apply': [{ kind: CoolerLook; id: string; onBackground: boolean }, ScreensState];
+  'screens.cooler.apply': [{ kind: CoolerLook; id: string }, ScreensState];
   'screens.background': [{ hubId: string; pos: number }, ScreensState | null];
-  'screens.cooler.background': [{ underTheme: boolean; wallpaper?: string; still?: boolean }, ScreensState | null];
   'screens.cooler.screensaver': [{ mode: CoolerScreensaver['mode']; interval: number; seconds: number }, ScreensState];
-  'screens.cooler.widgets': [{ id: string }, ThemeWidgets];
-  'screens.cooler.widget': [{ id: string; setting: WidgetSetting }, string | null];
-  'screens.cooler.theme.save': [{ id: string; onBackground: boolean }, ScreensState];
-  'screens.cooler.theme.reset': [{ id: string }, ThemeWidgets];
   'sleep.start': [{ minutes: number }, SleepState];
   'sleep.cancel': [void, SleepState];
   'sync.nudge': [{ step: number }, number];
@@ -551,7 +510,6 @@ export interface Host {
   call<M extends Method>(method: M, ...params: HostMethods[M][0] extends void ? [] : [HostMethods[M][0]]): Promise<HostMethods[M][1]>;
   on<K extends keyof HostEvents>(event: K, listener: Listener<K>): () => void;
   mediaUrl(path: string): string;
-  lconnectUrl(path: string): string;
 }
 
 function webviewHost(webview: WebView): Host {
@@ -582,7 +540,6 @@ function webviewHost(webview: WebView): Host {
       return () => set.delete(listener as (data: unknown) => void);
     },
     mediaUrl: (path) => `https://media.stagehand/media?path=${encodeURIComponent(path)}`,
-    lconnectUrl: (path) => `https://media.stagehand/lconnect?path=${encodeURIComponent(path)}`,
   };
 }
 

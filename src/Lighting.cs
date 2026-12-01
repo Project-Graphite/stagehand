@@ -14,8 +14,6 @@ namespace Stagehand
     {
         public string Look = "theme";
         public string Template = "";
-        public bool OnBackground = false;
-        public string Background = "";
     }
 
     sealed class ThemeFan
@@ -153,7 +151,7 @@ namespace Stagehand
             var data = Load();
             if (string.IsNullOrWhiteSpace(theme.Name)) throw new InvalidOperationException("A theme needs a name.");
             if (theme.Screen != "Stagehand" && theme.Screen != "L-Connect") throw new InvalidOperationException("A theme's screen is Stagehand or L-Connect.");
-            if (theme.Cooler != null && !new[] { "2d", "3d", "theme", "background" }.Contains(theme.Cooler.Look)) throw new InvalidOperationException("Unknown cooler look " + theme.Cooler.Look);
+            if (theme.Cooler != null && !new[] { "2d", "3d", "theme" }.Contains(theme.Cooler.Look)) throw new InvalidOperationException("Unknown cooler look " + theme.Cooler.Look);
             if (theme.Profile.Length > 0) data.Find(theme.Profile);
             if (theme.Id.Length == 0)
             {
@@ -189,8 +187,8 @@ namespace Stagehand
             }
             if (theme.Cooler != null)
             {
-                step("Changing the cooler screen. A theme over a video can take a minute…");
-                await CaseScreens.ApplyCoolerLookAsync(theme.Cooler);
+                step("Changing the cooler screen…");
+                await CaseScreens.ApplyCoolerAsync(theme.Cooler.Look, theme.Cooler.Template);
             }
             foreach (var fan in theme.Fans)
             {
