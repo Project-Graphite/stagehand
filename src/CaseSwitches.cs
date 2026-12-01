@@ -208,9 +208,16 @@ namespace Stagehand
 
         public static string SavedLighting()
         {
-            using (var gzip = new System.IO.Compression.GZipStream(File.OpenRead(SavedLightingPath), System.IO.Compression.CompressionMode.Decompress))
-            using (var reader = new StreamReader(gzip, Encoding.UTF8))
-                return Json.Serialize(Json.Deserialize<Dictionary<string, object>>(reader.ReadToEnd())["Data"]);
+            try
+            {
+                using (var gzip = new System.IO.Compression.GZipStream(new FileStream(SavedLightingPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), System.IO.Compression.CompressionMode.Decompress))
+                using (var reader = new StreamReader(gzip, Encoding.UTF8))
+                    return Json.Serialize(Json.Deserialize<Dictionary<string, object>>(reader.ReadToEnd())["Data"]);
+            }
+            catch (Exception error) when (error is IOException || error is InvalidDataException || error is ArgumentException || error is KeyNotFoundException)
+            {
+                return null;
+            }
         }
 
         static string Md5(string text)
@@ -287,7 +294,7 @@ namespace Stagehand
                     : name.StartsWith("ARGB_V2_", StringComparison.Ordinal) ? "ARGB header " + name.Substring(8)
                     : name;
             }
-            var saved = File.Exists(SavedLightingPath) ? DeviceIds(SavedLighting()).ToList() : new List<string>();
+            var saved = SavedLighting() is string lighting ? DeviceIds(lighting).ToList() : new List<string>();
             var wireless = 0;
             return saved.Where(id => names.ContainsKey(id) || !id.All(char.IsDigit)).Concat(names.Keys.Except(saved))
                 .Select(id => new KeyValuePair<string, string>(id, names.TryGetValue(id, out var name) ? name : id == "HS2" ? "HydroShift II cooler" : "Wireless fans " + ++wireless))

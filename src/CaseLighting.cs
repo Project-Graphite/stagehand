@@ -107,7 +107,7 @@ namespace Stagehand
         {
             var active = LightingProfiles.Load().Active;
             if (active != null) return LightingPayload.Baseline(active);
-            var saved = File.Exists(LConnect.SavedLightingPath) ? LConnect.SavedLighting() : null;
+            var saved = LConnect.SavedLighting();
             if (saved != null && LConnect.OpenRgbIds(saved).Count > 0)
             {
                 Directory.CreateDirectory(Log.DataDir);
