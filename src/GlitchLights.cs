@@ -293,12 +293,11 @@ namespace Stagehand
 
         static byte Channel(float value) => (byte)Math.Min(255, Math.Max(0, value + 0.5f));
 
-        protected override double Interval(Glow glow) => (glow.Cooler ? 1.5 : 3.5) + glow.Extra;
-
         protected override double Tolerance(Glow glow) => 0;
 
         protected override FanLook LookOf(Glow glow)
         {
+            if (now - glow.At < (glow.Cooler ? 1.5 : 3.5) + glow.Extra) return null;
             glow.Extra = random.NextDouble() * (glow.Cooler ? 2 : 2.5);
             var setting = profile.EffectOf(glow.Setting);
             var effect = FanEffects[random.Next(FanEffects.Length)];

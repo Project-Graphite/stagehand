@@ -57,6 +57,110 @@ namespace Stagehand
 
     }
 
+    sealed class MusicBeat
+    {
+        const int Rate = 50, Window = 8 * Rate, Fastest = Rate * 60 / 150, Slowest = Rate * 60 / 72;
+        readonly double[] envelope = new double[Window], strengths = new double[4];
+        long bin = -1, downbeat;
+        double estimateAt, candidate;
+        int agreed;
+
+        public double Period { get; private set; } = 0.5;
+
+        public double Next { get; private set; }
+
+        public long Count { get; private set; }
+
+        public double Confidence { get; private set; }
+
+        public bool Steady { get; private set; }
+
+        public double At(long beat) => Next + (beat - Count) * Period;
+
+        public bool IsDownbeat(long beat) => (beat - downbeat) % 4 == 0;
+
+        public void Update(double now, double flux)
+        {
+            var current = (long)(now * Rate);
+            if (bin < 0)
+            {
+                bin = current;
+                Next = now + Period;
+            }
+            while (bin < current) envelope[++bin % Window] = 0;
+            envelope[bin % Window] = Math.Max(envelope[bin % Window], flux);
+            while (now >= Next)
+            {
+                var slot = (int)((Count + 3) % 4);
+                strengths[slot] = 0.85 * strengths[slot] + Around(Next - Period);
+                Next += Period;
+                Count++;
+            }
+            if (now < estimateAt || bin < Window) return;
+            estimateAt = now + 0.5;
+            Estimate(now);
+        }
+
+        double Around(double time)
+        {
+            var centre = (long)(time * Rate);
+            var strength = 0.0;
+            for (var at = Math.Max(Math.Max(0, bin - Window + 1), centre - 2); at <= Math.Min(bin, centre + 2); at++) strength = Math.Max(strength, envelope[at % Window]);
+            return strength;
+        }
+
+        double Score(int lag, double mean)
+        {
+            var sum = 0.0;
+            for (var at = bin - Window + 1 + lag; at <= bin; at++) sum += (envelope[at % Window] - mean) * (envelope[(at - lag) % Window] - mean);
+            return sum;
+        }
+
+        void Estimate(double now)
+        {
+            var mean = envelope.Average();
+            var scores = new double[2 * Slowest + 3];
+            for (var lag = Fastest - 1; lag < scores.Length; lag++) scores[lag] = Score(lag, mean);
+            var best = Fastest;
+            for (var lag = Fastest; lag <= Slowest; lag++)
+                if (Preferred(lag, scores) > Preferred(best, scores)) best = lag;
+            var energy = Score(0, mean);
+            Confidence += ((energy > 0 ? scores[best] / energy : 0) - Confidence) * 0.15;
+            Steady = Confidence > (Steady ? 0.1 : 0.15);
+            if (!Steady) return;
+            var curve = scores[best - 1] - 2 * scores[best] + scores[best + 1];
+            var period = (best + (curve < 0 ? 0.5 * (scores[best - 1] - scores[best + 1]) / curve : 0)) / Rate;
+            if (Math.Abs(period / Period - 1) < 0.06) Period += (period - Period) * 0.3;
+            else if (Math.Abs(period / candidate - 1) >= 0.06) agreed = 0;
+            else if (++agreed >= 12) Period = period;
+            candidate = period;
+            var phase = 0;
+            var phaseScore = -1.0;
+            for (var offset = 0; offset < Period * Rate; offset++)
+            {
+                var sum = 0.0;
+                for (var beat = 0; ; beat++)
+                {
+                    var at = bin - offset - (long)Math.Round(beat * Period * Rate);
+                    if (at <= bin - Window) break;
+                    sum += envelope[at % Window] * Math.Pow(0.9, beat);
+                }
+                if (sum > phaseScore)
+                {
+                    phaseScore = sum;
+                    phase = offset;
+                }
+            }
+            var last = (bin - phase) / (double)Rate;
+            var error = last + Period * (Math.Floor((now - last) / Period) + 1) - Next;
+            Next += 0.5 * (error - Period * Math.Round(error / Period));
+            var strongest = Array.IndexOf(strengths, strengths.Max());
+            if (strengths[strongest] > 1.25 * strengths[downbeat]) downbeat = strongest;
+        }
+
+        static double Preferred(int lag, double[] scores) => (scores[lag] + scores[2 * lag]) * Math.Exp(-0.25 * Math.Pow(Math.Log(lag / (Rate * 0.5), 2), 2));
+    }
+
     static class MusicColours
     {
         public static Color[] Palette(Color colour, int count)

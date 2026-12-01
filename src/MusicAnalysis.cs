@@ -31,6 +31,8 @@ namespace Stagehand
 
         public double Onset { get; private set; }
 
+        public double Flux { get; private set; }
+
         public void Update(double[] decibels, double dt)
         {
             var topPeak = peaks.Max();
@@ -54,6 +56,7 @@ namespace Stagehand
             Array.Copy(decibels, kickNow, KickBands);
             var flux = Enumerable.Range(0, KickBands).Average(band => Math.Max(0, kickNow[band] - kickEarlier[band]));
             sinceOnset += dt;
+            Flux = flux;
             Onset = 0;
             if (flux > fluxMean + 1.8 * Math.Sqrt(fluxVariance) + 2.5 && sinceOnset > 0.14)
             {

@@ -23,6 +23,7 @@ const modes: { value: Mode; hint: string }[] = [
 const fanEffects = [
   { value: '4', label: 'Breathing' },
   { value: '6', label: 'Meteor' },
+  { value: '5', label: 'Runway' },
   { value: '11', label: 'Wave' },
   { value: '12', label: 'Meteor shower' },
   { value: '16', label: 'Disco' },
@@ -178,9 +179,9 @@ export function MusicSyncPanel() {
       </div>
 
       <div className="grid gap-2.5">
-        <SectionHeading description="The wireless fans and the cooler's own lights." title="Fans and cooler" />
+        <SectionHeading description="The wireless fans show a change about a second after it's sent, so they change on the first beat of a bar. The cooler reacts at once and pulses with every beat." title="Fans and cooler" />
         <div className="panel-rows">
-          <Row hint={fans === 'Animated' ? 'They run their own animated effects. Speed and brightness follow the music, and change every few seconds.' : fans === 'Brightness' ? 'One colour each, glowing with the loudness.' : 'They keep your profile while music plays.'} label="Behaviour">
+          <Row hint={fans === 'Animated' ? 'Each part of the song keeps one effect, which changes when the song moves to a new part or drops. Speed follows the tempo, and brightness and colour change on the bar.' : fans === 'Brightness' ? 'One colour each. The fans follow the loudness bar by bar and the cooler flashes on the beat.' : 'They keep your profile while music plays.'} label="Behaviour">
             <SegmentedControl<FanChoice>
               label="Fans and cooler behaviour"
               onChange={(choice) => update(choice === 'Off' ? { MusicSyncFans: false } : { MusicSyncFans: true, MusicSyncFanStyle: choice })}
@@ -193,7 +194,7 @@ export function MusicSyncPanel() {
             />
           </Row>
           {fans === 'Animated' && (
-            <Row hint="Auto switches between calm, steady, energetic and drop effects." label="Effect">
+            <Row hint="Auto uses Breathing for calm parts, Meteor for steady ones, Runway for driving ones and Blow up for drops." label="Effect">
               <Select
                 label="Fan effect"
                 onChange={(value) => update({ MusicSyncFanEffect: Number(value) })}

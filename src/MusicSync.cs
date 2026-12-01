@@ -23,12 +23,31 @@ namespace Stagehand
         readonly List<double[]> pulses = new List<double[]>();
         readonly MusicAnalysis analysis = new MusicAnalysis(Bands);
         readonly MusicEnergy energy = new MusicEnergy();
-        static readonly int[] AutoEffects = { 4, 11, 6, 21 }, AutoSpeeds = { 1, 2, 4, 5 };
+        readonly MusicBeat beat = new MusicBeat();
+        static readonly int[] AutoEffects = { 4, 6, 5, 21 }, AutoSpeeds = { 1, 2, 4, 5 }, Restarting = { 1, 8, 9, 11, 12 };
+        const double FanLead = 1, FanGap = 1.2, AccentGap = 0.2, AccentLength = 0.25;
         AudioSpectrum spectrum;
-        double peak, fanLevel, cycle;
-        bool fromProfile, classic, animated;
+        Stage next, last;
+        int wantedBefore;
+        double now, peak, cycle, fanAt, accentAt;
+        bool fromProfile, classic, animated, fanDue, coolerDue, fanTick, coolerTick, accented, landed;
         string fanStyle, style;
         Color tint;
+
+        sealed class Stage
+        {
+            public readonly int Section, Speed, Phrase;
+            public readonly double Start, At;
+
+            public Stage(int section, int speed, int phrase, double start, double at)
+            {
+                Section = section;
+                Speed = speed;
+                Phrase = phrase;
+                Start = start;
+                At = at;
+            }
+        }
 
         public MusicLights(OpenRgbClient client, Settings settings, string lighting, Func<string> mode, Func<Color> accent, bool withFans)
             : base(client, lighting, LightingProfiles.Load().Active, "music", LConnect.OpenRgbIds(lighting), withFans ? LConnect.DeviceIds(lighting).Where(id => id == "HS2" || id.Contains(":")).ToList() : new List<string>())
@@ -49,6 +68,7 @@ namespace Stagehand
 
         protected override void Update(double now, double dt)
         {
+            this.now = now;
             spectrum.Update();
             Listen(spectrum.Decibels, dt);
             cycle = (cycle + dt * 40) % 360;
@@ -57,6 +77,7 @@ namespace Stagehand
             fromProfile = source == "Profile";
             classic = source == "Default" || source == "Rainbow";
             tint = source == "Rainbow" ? Hue(cycle, 1) : accent();
+            Plan();
         }
 
         void Listen(double[] decibels, double dt)
@@ -68,8 +89,59 @@ namespace Stagehand
             foreach (var pulse in pulses) pulse[0] += dt / TravelSeconds;
             pulses.RemoveAll(pulse => pulse[0] > 1.3);
             peak = Math.Max(analysis.Loudness, peak - dt * 0.45);
-            fanLevel += (analysis.Loudness - fanLevel) * (1 - Math.Exp(-dt * 3));
             energy.Update(analysis, dt);
+            beat.Update(now, analysis.Flux);
+        }
+
+        void Plan()
+        {
+            if (now >= fanAt)
+            {
+                Decide(now + FanLead);
+                fanAt = Landing(now + FanLead + FanGap) - FanLead;
+                fanDue = true;
+            }
+            if (!landed && now >= next.At)
+            {
+                landed = true;
+                coolerDue = true;
+            }
+            if (analysis.Onset > 0 && now - accentAt >= AccentGap)
+            {
+                accentAt = now;
+                accented = coolerDue = true;
+            }
+            else if (accented && now - accentAt >= AccentLength)
+            {
+                accented = false;
+                coolerDue = true;
+            }
+        }
+
+        void Decide(double land)
+        {
+            var wanted = energy.Drop ? 3 : energy.Bucket;
+            var bar = beat.Steady ? 4 * beat.Period : 2;
+            var keep = next != null && (wanted == next.Section || !(energy.Drop && next.Section != 3) && (land - next.Start < 16 * bar || wanted != wantedBefore));
+            wantedBefore = wanted;
+            last = next;
+            next = keep ? new Stage(next.Section, next.Speed, (int)((land - next.Start) / (4 * bar) + 0.01), next.Start, land) : new Stage(wanted, SpeedOf(wanted), 0, land, land);
+            landed = false;
+        }
+
+        int SpeedOf(int section)
+        {
+            if (!beat.Steady) return AutoSpeeds[section];
+            var bpm = 60 / beat.Period;
+            return Math.Max(1, Math.Min(5, (bpm < 90 ? 2 : bpm < 110 ? 3 : bpm < 135 ? 4 : 5) + (section == 0 ? -1 : section == 3 ? 1 : 0)));
+        }
+
+        double Landing(double after)
+        {
+            if (!beat.Steady) return after + 2;
+            var index = beat.Count + (long)Math.Ceiling((after - beat.Next) / beat.Period);
+            while (!beat.IsDownbeat(index)) index++;
+            return beat.At(index);
         }
 
         protected override void BeginAmbient()
@@ -80,29 +152,26 @@ namespace Stagehand
                 fanStyle = settings.MusicSyncFanStyle;
                 ForgetLooks();
             }
+            fanTick = fanDue;
+            coolerTick = coolerDue;
+            fanDue = coolerDue = false;
         }
-
-        protected override double Interval(Glow glow) => animated ? glow.Cooler ? 1.5 : 3.5 : glow.Cooler ? 0.5 : 1;
 
         protected override double Tolerance(Glow glow) => animated ? 0.12 : glow.Cooler ? 0.15 : 0.08;
 
-        protected override FanLook LookOf(Glow glow) => animated ? AnimatedLook(glow, tint) : BrightnessLook(glow, tint);
-        FanLook BrightnessLook(Glow glow, Color tint)
+        protected override FanLook LookOf(Glow glow)
         {
-            var level = glow.Cooler ? Math.Pow(analysis.Loudness, 1.3) : 0.12 + 0.88 * fanLevel;
-            return new FanLook(3, 0, 0, new[] { Cap(Lit(GlowTint(glow, tint), level * settings.MusicSyncFanIntensity, 0)) });
+            if (!(glow.Cooler ? coolerTick : fanTick)) return null;
+            var shown = glow.Cooler && last != null && now < next.At ? last : next;
+            var colour = Gain(glow.Setting, fromProfile && glow.Palette != null ? glow.Palette[shown.Phrase % glow.Palette.Length] : tint);
+            var follow = energy.Follow;
+            if (!animated) return new FanLook(3, 0, 0, new[] { Cap(Lit(colour, settings.MusicSyncFanIntensity * (!glow.Cooler ? 0.12 + 0.88 * follow : accented ? 1 : 0.15 + 0.45 * follow), 0)) });
+            var info = LightingEffects.All.FirstOrDefault(effect => effect.Id == settings.MusicSyncFanEffect) ?? LightingEffects.Find(AutoEffects[shown.Section]);
+            int Level(double strength) => Math.Max(2, Math.Min(5, (int)Math.Round(1 + 4 * Math.Min(1, strength) * settings.MusicSyncBrightness)));
+            var level = Level(settings.MusicSyncFanIntensity * (energy.Drop ? 1 : 0.3 + 0.7 * energy.Level));
+            if (glow.Cooler && !Restarting.Contains(info.Id)) level = accented ? Level(settings.MusicSyncFanIntensity) : Math.Max(2, level - 2);
+            return new FanLook(info.Id, info.Speed ? shown.Speed : 3, level, MusicColours.Palette(colour, info.Colors.Length));
         }
-
-        FanLook AnimatedLook(Glow glow, Color tint)
-        {
-            var follow = glow.Cooler ? energy.Follow : energy.Level;
-            var section = energy.Drop ? 3 : glow.Cooler ? Math.Min(3, (int)(follow * 4)) : energy.Bucket;
-            var info = LightingEffects.All.FirstOrDefault(effect => effect.Id == settings.MusicSyncFanEffect) ?? LightingEffects.Find(AutoEffects[section]);
-            var strength = Math.Min(1, settings.MusicSyncFanIntensity * (energy.Drop ? 1 : 0.3 + 0.7 * follow)) * settings.MusicSyncBrightness;
-            return new FanLook(info.Id, info.Speed ? AutoSpeeds[section] : 3, Math.Max(2, Math.Min(5, (int)Math.Round(1 + 4 * strength))), MusicColours.Palette(GlowTint(glow, tint), info.Colors.Length));
-        }
-
-        Color GlowTint(Glow glow, Color tint) => Gain(glow.Setting, fromProfile && glow.Palette != null ? glow.Palette[0] : tint);
 
         protected override void Paint(OpenRgbDevice device)
         {

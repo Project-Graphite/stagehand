@@ -154,7 +154,7 @@ namespace Stagehand
             public readonly bool Cooler;
             public readonly DeviceLighting Setting;
             public readonly Color[] Palette;
-            public double At = -100, Looked = -100, Extra = 0;
+            public double At = -100, Extra = 0;
             public FanLook Shown;
 
             public Glow(string id, DeviceLighting setting, Color[] palette)
@@ -218,8 +218,6 @@ namespace Stagehand
         protected virtual void BeginAmbient()
         {
         }
-
-        protected abstract double Interval(Glow glow);
 
         protected abstract double Tolerance(Glow glow);
 
@@ -287,19 +285,26 @@ namespace Stagehand
             due.Clear();
             foreach (var glow in glows)
             {
-                if (now - glow.At < Interval(glow) || now - glow.Looked < 0.2) continue;
-                glow.Looked = now;
                 var look = LookOf(glow);
-                if (glow.Shown == null || !look.Near(glow.Shown, Tolerance(glow))) due.Add(new KeyValuePair<Glow, FanLook>(glow, look));
+                if (look != null && (glow.Shown == null || !look.Near(glow.Shown, Tolerance(glow)))) due.Add(new KeyValuePair<Glow, FanLook>(glow, look));
             }
             if (due.Count == 0) return;
-            var first = due[0].Value;
-            var group = due.Where(item => item.Value.Near(first, 1 / 255.0)).ToList();
-            posting = LConnect.Post(LConnect.SetLighting, LConnect.Look(lighting, first, new HashSet<string>(group.Select(item => item.Key.Id))));
-            foreach (var item in group)
+            foreach (var item in due)
             {
                 item.Key.At = now;
                 item.Key.Shown = item.Value;
+            }
+            posting = Post(due.ToList());
+        }
+
+        async Task Post(List<KeyValuePair<Glow, FanLook>> looks)
+        {
+            while (looks.Count > 0)
+            {
+                var first = looks[0].Value;
+                var group = looks.Where(item => item.Value.Near(first, 1 / 255.0)).ToList();
+                looks.RemoveAll(group.Contains);
+                await LConnect.Post(LConnect.SetLighting, LConnect.Look(lighting, first, new HashSet<string>(group.Select(item => item.Key.Id))));
             }
         }
 
