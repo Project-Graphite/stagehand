@@ -142,7 +142,11 @@ namespace Stagehand
                 case "lighting.profile.apply": return (await LightingProfiles.ApplyProfileAsync((string)args["id"])).Library();
                 case "lighting.profile.delete": return LightingProfiles.DeleteProfile((string)args["id"]).Library();
                 case "lighting.theme.save": return LightingProfiles.SaveTheme(json.ConvertToType<LightingTheme>(args["theme"])).Library();
-                case "lighting.theme.apply": return (await LightingProfiles.ApplyThemeAsync((string)args["id"])).Library();
+                case "lighting.theme.apply": return (await LightingProfiles.ApplyThemeAsync((string)args["id"], step => Emit("themeStep", step))).Library();
+                case "lighting.theme.snapshot":
+                    var snapshot = await LightingProfiles.SnapshotAsync();
+                    snapshot.Scene = settings.SceneOverride;
+                    return snapshot;
                 case "lighting.theme.delete": return LightingProfiles.DeleteTheme((string)args["id"]).Library();
                 case "case.setLights":
                     await CaseSwitches.Load().SetLightsOffAsync(!(bool)args["on"], settings.LightsExcluded);

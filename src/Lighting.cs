@@ -6,16 +6,38 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
+using System.Windows.Media;
 
 namespace Stagehand
 {
+    sealed class ThemeCooler
+    {
+        public string Look = "theme";
+        public string Template = "";
+        public bool OnBackground = false;
+        public string Background = "";
+    }
+
+    sealed class ThemeFan
+    {
+        public string Hub = "";
+        public int Pos = 0;
+        public string Template = "";
+        public int Scope = 0;
+        public bool All = false;
+    }
+
     sealed class LightingTheme
     {
         public string Id = "";
         public string Name = "";
         public string Profile = "";
+        public bool ChangesCaseScreen = true;
         public string Screen = "Stagehand";
         public string Template = "";
+        public string Scene = null;
+        public ThemeCooler Cooler = null;
+        public List<ThemeFan> Fans = new List<ThemeFan>();
     }
 
     sealed class LightingProfiles
@@ -46,6 +68,14 @@ namespace Stagehand
         public LightingProfile Find(string id) => Profiles.FirstOrDefault(profile => profile.Id == id) ?? throw new InvalidOperationException("That lighting profile no longer exists.");
 
         public LightingTheme FindTheme(string id) => Themes.FirstOrDefault(theme => theme.Id == id) ?? throw new InvalidOperationException("That theme no longer exists.");
+
+        public static Color? PrimaryColour(LightingProfile profile)
+        {
+            var device = profile?.Devices.FirstOrDefault(candidate => candidate.Included);
+            if (device == null) return null;
+            return profile.EffectOf(device).Colors.Select(colour => (Color)ColorConverter.ConvertFromString(colour))
+                .Where(colour => Math.Max(colour.R, Math.Max(colour.G, colour.B)) >= 48).Cast<Color?>().FirstOrDefault();
+        }
 
         public Dictionary<string, object> Library() => new Dictionary<string, object>
         {
@@ -123,6 +153,7 @@ namespace Stagehand
             var data = Load();
             if (string.IsNullOrWhiteSpace(theme.Name)) throw new InvalidOperationException("A theme needs a name.");
             if (theme.Screen != "Stagehand" && theme.Screen != "L-Connect") throw new InvalidOperationException("A theme's screen is Stagehand or L-Connect.");
+            if (theme.Cooler != null && !new[] { "2d", "3d", "theme", "background" }.Contains(theme.Cooler.Look)) throw new InvalidOperationException("Unknown cooler look " + theme.Cooler.Look);
             if (theme.Profile.Length > 0) data.Find(theme.Profile);
             if (theme.Id.Length == 0)
             {
@@ -143,14 +174,46 @@ namespace Stagehand
             return data;
         }
 
-        public static async Task<LightingProfiles> ApplyThemeAsync(string id)
+        public static async Task<LightingProfiles> ApplyThemeAsync(string id, Action<string> step)
         {
             var theme = Load().FindTheme(id);
-            await ApplyScreenModeAsync(theme);
-            var data = theme.Profile.Length > 0 ? await ApplyProfileAsync(theme.Profile) : Load();
+            if (theme.ChangesCaseScreen)
+            {
+                step("Setting up the case screen…");
+                await ApplyScreenModeAsync(theme);
+            }
+            if (theme.Profile.Length > 0)
+            {
+                step("Applying the lighting profile…");
+                await ApplyProfileAsync(theme.Profile);
+            }
+            if (theme.Cooler != null)
+            {
+                step("Changing the cooler screen. A theme over a video can take a minute…");
+                await CaseScreens.ApplyCoolerLookAsync(theme.Cooler);
+            }
+            foreach (var fan in theme.Fans)
+            {
+                step("Changing the fan screens…");
+                await CaseScreens.ApplyFanTemplateAsync(fan.Hub, fan.Pos, fan.Template, fan.Scope, fan.All);
+            }
+            var data = Load();
             data.ActiveTheme = id;
             data.Save();
             return data;
+        }
+
+        public static async Task<LightingTheme> SnapshotAsync()
+        {
+            var screen = await ScreenInfoAsync();
+            return new LightingTheme
+            {
+                Profile = Load().Active?.Id ?? "",
+                ChangesCaseScreen = screen != null,
+                Screen = (string)screen?["mode"] ?? "Stagehand",
+                Template = (string)screen?["current"] ?? "",
+                Cooler = await CaseScreens.SnapshotCoolerAsync()
+            };
         }
 
         static async Task ApplyScreenModeAsync(LightingTheme theme)

@@ -1,4 +1,4 @@
-import type { DeviceLighting, EffectInfo, EffectSetting, LightingProfile } from './bridge.ts';
+import type { DeviceLighting, EffectInfo, EffectSetting, LightingLibrary, LightingProfile } from './bridge.ts';
 
 export const colourless = (info: EffectInfo | undefined) => !info || info.Colors.length === 0;
 
@@ -22,7 +22,22 @@ export function warmColour(hex: string, warmth: number) {
   return toHex(values.map((value, index) => Math.max(0, Math.min(1, (offset + value / 255) * scales[index]!)) * 255));
 }
 
-export const correctedColour = (hex: string, device: DeviceLighting) => warmColour(adjustColour(hex, device), device.Warmth);
+export const lighten = (hex: string, amount: number) => toHex(channels(hex).map((value) => value + (255 - value) * amount));
+
+export const followsLighting = 'Lighting';
+
+export function primaryColour(profile: LightingProfile | undefined) {
+  const device = profile?.Devices.find((candidate) => candidate.Included);
+  return profile && device ? (deviceEffect(profile, device).Colors.find((colour) => Math.max(...channels(colour)) >= 48) ?? null) : null;
+}
+
+export function activeLighting(lighting: LightingLibrary | null, lightsOff: boolean) {
+  const profile = lighting?.profiles.find((candidate) => candidate.Id === lighting.activeProfile && candidate.Devices.length > 0);
+  const colour = lightsOff ? null : primaryColour(profile);
+  return { colour, name: profile?.Name ?? '', problem: lightsOff ? 'Lights off' : !profile ? 'No active profile' : !colour ? 'No colour in the profile' : '' };
+}
+
+export const correctedColour =(hex: string, device: DeviceLighting) => warmColour(adjustColour(hex, device), device.Warmth);
 
 export const deviceEffect = (profile: LightingProfile, device: DeviceLighting): EffectSetting => (profile.Together ? profile.All : device.Effect);
 

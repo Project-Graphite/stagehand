@@ -30,9 +30,9 @@ export function Screen() {
   const editing = settings.Scenes.find((scene) => scene.Id === (params.get('scene') ?? alias));
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6">
       <PageHeader title="Screen">What the case screen shows, and how it looks.</PageHeader>
-      <LivePreview />
+      {!editing && <LivePreview />}
       {editing ? (
         <SceneEditor key={editing.Id} onClose={close} onOpen={(id) => (location.hash = `#/screen?scene=${encodeURIComponent(id)}`)} scene={editing} />
       ) : (

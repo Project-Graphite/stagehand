@@ -9,7 +9,7 @@ const pages: { id: string; label: string; icon: IconName; Page: ComponentType }[
   { id: 'home', label: 'Home', icon: 'home', Page: named(() => import('./pages/Home.tsx'), 'Home') },
   { id: 'screen', label: 'Screen', icon: 'monitor', Page: named(() => import('./pages/Screen.tsx'), 'Screen') },
   { id: 'lights', label: 'Lights', icon: 'sparkles', Page: named(() => import('./pages/Lights.tsx'), 'Lights') },
-  { id: 'case-screens', label: 'Case screens', icon: 'panel', Page: named(() => import('./pages/CaseScreens.tsx'), 'CaseScreens') },
+  { id: 'case-screens', label: 'Fans and cooler', icon: 'panel', Page: named(() => import('./pages/CaseScreens.tsx'), 'CaseScreens') },
   { id: 'automations', label: 'Automations', icon: 'repeat', Page: named(() => import('./pages/Automations.tsx'), 'Automations') },
   { id: 'settings', label: 'Settings', icon: 'settings', Page: named(() => import('./pages/Preferences.tsx'), 'Preferences') },
 ];

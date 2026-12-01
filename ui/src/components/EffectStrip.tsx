@@ -5,7 +5,7 @@ const dark = '#0b0c0f';
 const gradient = (colours: string[]) => `linear-gradient(90deg, ${colours.join(', ')})`;
 const dots = Array.from({ length: 14 }, (_, index) => index);
 
-export function EffectStrip({ effect, colours, live, size = 'small' }: { effect: number; colours: string[]; live?: boolean; size?: 'small' | 'large' }) {
+export function EffectStrip({ effect, colours, live, size = 'small' }: { effect: number; colours: string[]; live?: boolean; size?: 'small' | 'large' | 'thin' }) {
   const kind = previewKind(effect);
   const palette = colours.length > 0 ? colours : rainbowStops;
   const first = palette[0]!;

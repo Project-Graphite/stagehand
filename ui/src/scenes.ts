@@ -1,5 +1,5 @@
 import type { IconName } from './components/ui/index.ts';
-import type { AppInfo, LayoutInfo, Scene, SceneOptions, SlotInfo, WidgetPlacement } from './bridge.ts';
+import type { AppInfo, LayoutInfo, Scene, SceneOptions, Settings, SlotInfo, WidgetPlacement } from './bridge.ts';
 
 export const defaultSceneOptions: SceneOptions = {
   ClockHour24: true,
@@ -50,6 +50,11 @@ export const blankScene = (patch: Partial<Scene>): Scene => ({
   Dim: 1,
   Accent: '',
   TextColor: '',
+  MirrorLighting: false,
+  MirrorGlitch: true,
+  MirrorMusic: true,
+  MirrorIntensity: 0.35,
+  MirrorLayer: 'Behind',
   Options: { ...defaultSceneOptions },
   ...patch,
 });
@@ -117,6 +122,17 @@ export function placementsOf(scene: Scene, layouts: LayoutInfo[], design: { widt
 export const scrimOf = (scene: Scene, layouts: LayoutInfo[]): Scene['Scrim'] => (scene.Layout === 'Custom' ? scene.Scrim : presetOf(scene, layouts).scrim);
 
 export const customPatch = (scene: Scene, layouts: LayoutInfo[], Placements: WidgetPlacement[]): Partial<Scene> => ({ Layout: 'Custom', Placements, Widgets: [], Scrim: scrimOf(scene, layouts) });
+
+export function withoutScene(settings: Settings, id: string): Partial<Settings> {
+  const Scenes = settings.Scenes.filter((scene) => scene.Id !== id);
+  const first = Scenes[0]!.Id;
+  return {
+    Scenes,
+    SceneMusic: settings.SceneMusic === id ? first : settings.SceneMusic,
+    SceneIdle: settings.SceneIdle === id ? first : settings.SceneIdle,
+    SceneOverride: settings.SceneOverride === id ? '' : settings.SceneOverride,
+  };
+}
 
 export const presetPatch = (layout: LayoutInfo): Partial<Scene> => ({ Layout: layout.id, Widgets: layout.slots.map((slot) => slot.default), Placements: [] });
 

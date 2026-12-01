@@ -43,6 +43,7 @@ const paths = {
   'align-middle': 'M4 12h16M8 6v12M16 8v8',
   'align-bottom': 'M5 20h14M8 4v12M16 8v8',
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
+  'fill-width': 'M3 5v14M21 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3',
 } as const;
 
 export type IconName = keyof typeof paths;

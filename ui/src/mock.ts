@@ -61,6 +61,7 @@ const settings: Settings = {
   KeepWindowsOff: true,
   SleepFadeSeconds: 60,
   Favourites: [],
+  CoolerLightingColours: 'Off',
 };
 
 const slot = (label: string, defaultWidget: string, patch: Partial<SlotInfo> = {}): SlotInfo => ({ label, default: defaultWidget, weight: 1, fixed: 0, gap: 0, edge: 72, minWidth: 0, line: false, tile: false, ...patch });
@@ -158,8 +159,8 @@ let library: LightingLibrary = {
     },
   ],
   themes: [
-    { Id: 't1', Name: 'Lyrics night', Profile: 'p1', Screen: 'Stagehand', Template: '' },
-    { Id: 't2', Name: 'L-Connect clock', Profile: 'p2', Screen: 'L-Connect', Template: 'clock-landscape' },
+    { Id: 't1', Name: 'Lyrics night', Profile: 'p1', ChangesCaseScreen: true, Screen: 'Stagehand', Template: '', Scene: 'music', Cooler: { Look: 'theme', Template: 'Dynamic3', OnBackground: false, Background: '' }, Fans: [{ Hub: 'fan-group-1', Pos: 1, Template: 'robot15', Scope: 0, All: true }] },
+    { Id: 't2', Name: 'L-Connect clock', Profile: 'p2', ChangesCaseScreen: true, Screen: 'L-Connect', Template: 'clock-landscape', Scene: null, Cooler: null, Fans: [] },
   ],
   activeProfile: 'p1',
   activeTheme: 't1',
@@ -348,9 +349,21 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'lighting.theme.save': ({ theme }) => (library = { ...library, themes: replaceIn(library.themes, theme.Id ? theme : { ...theme, Id: `t${nextId++}` }) }),
   'lighting.theme.apply': ({ id }) => {
     const theme = library.themes.find((candidate) => candidate.Id === id)!;
-    screenMode = theme.Screen;
+    if (theme.ChangesCaseScreen) screenMode = theme.Screen;
+    if (theme.Cooler) emit('themeStep', 'Changing the cooler screen. A theme over a video can take a minute…');
     return (library = { ...library, activeTheme: id, activeProfile: theme.Profile || library.activeProfile });
   },
+  'lighting.theme.snapshot': () => ({
+    Id: '',
+    Name: '',
+    Profile: library.activeProfile,
+    ChangesCaseScreen: true,
+    Screen: screenMode,
+    Template: screenMode === 'L-Connect' ? 'clock-landscape' : '',
+    Scene: settings.SceneOverride,
+    Cooler: { Look: screens.cooler!.look, Template: screens.cooler!.look === '2d' ? screens.cooler!.template2d : screens.cooler!.look === '3d' ? screens.cooler!.template3d : screens.cooler!.themeInfoId, OnBackground: screens.cooler!.themeOnBackground, Background: '' },
+    Fans: [],
+  }),
   'lighting.theme.delete': ({ id }) => (library = { ...library, themes: library.themes.filter((theme) => theme.Id !== id), activeTheme: library.activeTheme === id ? '' : library.activeTheme }),
   'screens.get': () => screens,
   'screens.templates': ({ kind }) => templateLists[kind],
@@ -446,4 +459,5 @@ export const mockHost: Host = {
     return () => set.delete(listener as (data: unknown) => void);
   },
   mediaUrl: () => '',
+  lconnectUrl: () => '',
 };

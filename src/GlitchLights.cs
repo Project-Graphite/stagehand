@@ -10,6 +10,13 @@ using System.Windows.Threading;
 
 namespace Stagehand
 {
+    sealed class GlitchMoment
+    {
+        public Color? Flash, Strobe, Tear;
+        public bool Dark;
+        public double StrobeFrom, StrobeTo, TearFrom, TearTo, TearShift;
+    }
+
     sealed class GlitchField
     {
         sealed class Streak
@@ -129,6 +136,25 @@ namespace Stagehand
             nextBurst = now + 0.4 + Gap(shared, 0.28 * speedFactor * amountFactor);
         }
 
+        Color Colour(int index) => Color.FromRgb((byte)palette[index * 3], (byte)palette[index * 3 + 1], (byte)palette[index * 3 + 2]);
+
+        public GlitchMoment Moment(double now)
+        {
+            var flip = ((int)(now * 16) & 1) == 1;
+            return new GlitchMoment
+            {
+                Flash = now < flashUntil ? Colour(flashColour) : (Color?)null,
+                Dark = now >= flashUntil && now < flashGapUntil,
+                Strobe = now < strobeUntil ? Colour(((int)((now - strobeStart) * strobeRate * 2) & 1) + 1) : (Color?)null,
+                StrobeFrom = strobeFrom,
+                StrobeTo = strobeTo,
+                Tear = now < tearUntil ? Colour(flip ? 2 : 1) : (Color?)null,
+                TearFrom = tearFrom,
+                TearTo = tearTo,
+                TearShift = flip ? -tearShift : tearShift
+            };
+        }
+
         static void Mix(ref double red, ref double green, ref double blue, float[] colours, int colour, double amount)
         {
             red += (colours[colour * 3] - red) * amount;
@@ -222,7 +248,9 @@ namespace Stagehand
         readonly Random random = new Random();
         readonly Dictionary<OpenRgbDevice, GlitchField> fields = new Dictionary<OpenRgbDevice, GlitchField>();
         readonly LightingProfile profile;
+        readonly GlitchField screen;
         double now;
+        public volatile GlitchMoment Moment;
 
         public GlitchLights(OpenRgbClient client, string lighting, LightingProfile profile, HashSet<string> ids)
             : base(client, lighting, profile, "glitch", new HashSet<string>(LConnect.OpenRgbIds(lighting).Where(ids.Contains)), ids.Where(id => id == "HS2" || id.Contains(":")).ToList())
@@ -231,10 +259,18 @@ namespace Stagehand
             var seed = random.Next();
             foreach (var device in client.Devices)
                 fields.Add(device, new GlitchField(profile.EffectOf(device.Setting), device.Palette, device.Zones.Max(), seed));
+            var first = client.Devices.FirstOrDefault();
+            if (first != null) screen = new GlitchField(profile.EffectOf(first.Setting), first.Palette, 1, seed);
             Begin();
         }
 
-        protected override void Update(double now, double dt) => this.now = now;
+        protected override void Update(double now, double dt)
+        {
+            this.now = now;
+            if (screen == null) return;
+            screen.Advance(now);
+            Moment = screen.Moment(now);
+        }
 
         protected override void Paint(OpenRgbDevice device)
         {
@@ -307,6 +343,8 @@ namespace Stagehand
             profile = active;
             ids = new HashSet<string>(active == null ? new string[0] : active.Devices.Where(device => device.Included && LightingPayload.IsSoftware(active.EffectOf(device))).Select(device => device.Id));
         }
+
+        public GlitchMoment Moment => lights?.Moment;
 
         public void Reload()
         {

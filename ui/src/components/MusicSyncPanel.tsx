@@ -3,8 +3,10 @@ import { useMemo, type CSSProperties } from 'react';
 import { Disclosure, Icon, OptionGrid, OptionTile, Row, SectionHeading, SegmentedControl, Select, Toggle, ColorSwatches } from './ui/index.ts';
 import { fav } from '../favourites.ts';
 import { Range } from './Controls.tsx';
+import { MirrorStatus } from './LightingLink.tsx';
 import type { Settings } from '../bridge.ts';
 import { deviceEffect, rainbowStops } from '../lighting.ts';
+import { ledColours } from '../palettes.ts';
 import { useStore } from '../store.tsx';
 
 type Mode = Settings['MusicSyncMode'];
@@ -17,8 +19,6 @@ const modes: { value: Mode; hint: string }[] = [
   { value: 'Wave', hint: 'Beats ripple out along the strip.' },
   { value: 'Meter', hint: 'A level bar that rises with loudness.' },
 ];
-
-const customColours = ['#FF2D2D', '#FF7A00', '#FFD000', '#00E65A', '#00D7FF', '#2D6BFF', '#9B3DFF', '#FF2DAA', '#FFFFFF'];
 
 const fanEffects = [
   { value: '4', label: 'Breathing' },
@@ -37,7 +37,7 @@ const sourceOf = (colour: string): Source => (colour === 'Default' || colour ===
 
 const bars = Array.from({ length: 16 }, (_, index) => index);
 
-function Strip({ mode, colour }: { mode: Mode; colour: string | null }) {
+export function SyncStrip({ mode, colour }: { mode: Mode; colour: string | null }) {
   return (
     <div aria-hidden="true" className="sync-strip" data-mode={mode} style={{ ['--sync' as string]: colour ?? rainbowStops[0] }}>
       {bars.map((index) => (
@@ -72,6 +72,7 @@ export function MusicSyncPanel() {
         <SectionHeading description="While music plays, the motherboard, RAM and GPU lights follow it LED by LED. Your normal lighting comes back when it stops." title="Music sync" />
         <div className="panel-rows">
           <Toggle checked={settings.MusicSync} favourite={fav.setting('MusicSync')} label="Sync lights to music" onChange={(MusicSync) => update({ MusicSync })} />
+          {settings.MusicSync && <MirrorStatus effect="music" />}
         </div>
       </div>
 
@@ -91,7 +92,7 @@ export function MusicSyncPanel() {
               onSelect={() => update({ MusicSyncMode: mode.value })}
               selected={settings.MusicSyncMode === mode.value}
             >
-              <Strip colour={mode.value === 'Spectrum' && (source === 'Default' || settings.MusicSyncColor === 'Rainbow') ? null : previewColour ?? '#E8B84B'} mode={mode.value} />
+              <SyncStrip colour={mode.value === 'Spectrum' && (source === 'Default' || settings.MusicSyncColor === 'Rainbow') ? null : previewColour ?? '#E8B84B'} mode={mode.value} />
             </OptionTile>
           ))}
         </OptionGrid>
@@ -145,16 +146,16 @@ export function MusicSyncPanel() {
                 <span>One colour you pick, or a rainbow.</span>
               </span>
             }
-            onSelect={() => update({ MusicSyncColor: custom ?? customColours[4]! })}
+            onSelect={() => update({ MusicSyncColor: custom ?? ledColours[4]! })}
             selected={source === 'Custom'}
           >
-            <div className="sync-chip" style={{ ['--chip' as string]: settings.MusicSyncColor === 'Rainbow' ? `linear-gradient(90deg, ${rainbowStops.join(', ')})` : (custom ?? customColours[4]) }} />
+            <div className="sync-chip" style={{ ['--chip' as string]: settings.MusicSyncColor === 'Rainbow' ? `linear-gradient(90deg, ${rainbowStops.join(', ')})` : (custom ?? ledColours[4]) }} />
           </OptionTile>
         </OptionGrid>
         {source === 'Custom' && (
           <div className="panel-rows">
             <Row label="Colour">
-              <ColorSwatches colors={customColours} label="Music sync colour" onChange={(MusicSyncColor) => update({ MusicSyncColor })} value={custom ?? ''} />
+              <ColorSwatches colors={ledColours} label="Music sync colour" onChange={(MusicSyncColor) => update({ MusicSyncColor })} value={custom ?? ''} />
               <button
                 aria-label="Rainbow"
                 aria-pressed={settings.MusicSyncColor === 'Rainbow'}

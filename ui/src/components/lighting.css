@@ -11,6 +11,11 @@
   height: 2.25rem;
 }
 
+.fx[data-size='thin'] {
+  height: 0.375rem;
+  border-radius: 999px;
+}
+
 .fx > *,
 .fx::before {
   animation-play-state: paused;

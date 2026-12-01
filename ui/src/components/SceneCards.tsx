@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { host, type AutomationRule, type Scene } from '../bridge.ts';
 import { fav } from '../favourites.ts';
-import { blankScene } from '../scenes.ts';
+import { followsLighting } from '../lighting.ts';
+import { blankScene, withoutScene } from '../scenes.ts';
 import { useStore } from '../store.tsx';
 import { Range } from './Controls.tsx';
+import { LinkedBadge } from './LightingLink.tsx';
 import { SceneThumb } from './SceneCanvas.tsx';
-import { Badge, Button, Icon, Menu, OptionGrid, Row, Section, SectionHeading, SegmentedControl, Select } from './ui/index.ts';
+import { Badge, Button, ConfirmDialog, Icon, Menu, OptionGrid, Row, Section, SectionHeading, SegmentedControl, Select } from './ui/index.ts';
 
 export const openScene = (id: string) => {
   location.hash = `#/screen?scene=${encodeURIComponent(id)}`;
@@ -87,6 +89,7 @@ export function SituationCards() {
 export function SceneList() {
   const { settings, update, app } = useStore();
   const game = useGameRule();
+  const [deleting, setDeleting] = useState<Scene | null>(null);
   const roles = (id: string) => [id === settings.SceneMusic && 'Music', id === settings.SceneIdle && 'Idle', id === game.sceneId && 'Gaming'].filter(Boolean) as string[];
 
   const create = (source: Scene | null) => {
@@ -116,9 +119,18 @@ export function SceneList() {
                     </Badge>
                   ))}
                   {!scene.UseSharedBackground && <Badge>Own background</Badge>}
+                  {[scene.Accent, scene.TextColor, scene.VisualizerColor].includes(followsLighting) && <LinkedBadge compact />}
                 </div>
               </div>
-              <Menu items={[{ label: 'Edit', icon: 'edit', onSelect: () => openScene(scene.Id) }, { label: 'Duplicate', icon: 'copy', onSelect: () => create(scene) }]} label={`${scene.Name} actions`} size="small" />
+              <Menu
+                items={[
+                  { label: 'Edit', icon: 'edit', onSelect: () => openScene(scene.Id) },
+                  { label: 'Duplicate', icon: 'copy', onSelect: () => create(scene) },
+                  { label: 'Delete', icon: 'trash', tone: 'danger', separated: true, disabled: settings.Scenes.length < 2, onSelect: () => setDeleting(scene) },
+                ]}
+                label={`${scene.Name} actions`}
+                size="small"
+              />
             </div>
           </div>
         ))}
@@ -127,6 +139,11 @@ export function SceneList() {
           <span className="text-small">New scene</span>
         </button>
       </OptionGrid>
+      {deleting && (
+        <ConfirmDialog confirmLabel="Delete scene" onClose={() => setDeleting(null)} onConfirm={() => update(withoutScene(settings, deleting.Id))} title={`Delete ${deleting.Name}?`} tone="danger">
+          <p>Anything that used this scene switches to another one.</p>
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

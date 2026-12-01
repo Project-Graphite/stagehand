@@ -1,23 +1,32 @@
-import { useEffect, useState } from 'react';
-import { host, type Backdrop, type Scene, type VisualizerStyle, type WidgetPlacement } from '../bridge.ts';
-import { customPatch, designSize, newPlacement, placementsOf, presetPatch, scrimOf, widgetIcons } from '../scenes.ts';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { host, type Backdrop, type LayoutInfo, type Scene, type VisualizerStyle, type WidgetPlacement } from '../bridge.ts';
+import { followsLighting, profileColours } from '../lighting.ts';
+import { displayColours } from '../palettes.ts';
+import { customPatch, designSize, newPlacement, placementsOf, presetPatch, scrimOf, widgetIcons, withoutScene } from '../scenes.ts';
 import { useStore } from '../store.tsx';
 import { BackgroundEditor } from './BackgroundEditor.tsx';
-import { ChoiceField, ColourField, percent, SliderField, SwitchField } from './Field.tsx';
-import { ModuleInspector, type Order } from './ModuleInspector.tsx';
+import { Range } from './Controls.tsx';
+import { EffectStrip } from './EffectStrip.tsx';
+import { percent } from './Field.tsx';
+import { LinkedBadge, useActiveLighting } from './LightingLink.tsx';
+import { ModuleInspector } from './ModuleInspector.tsx';
+import { SyncStrip } from './MusicSyncPanel.tsx';
 import { SceneCanvas, SceneThumb } from './SceneCanvas.tsx';
-import { Badge, Button, ColorSwatches, ConfirmDialog, EmptyState, Icon, Menu, OptionGrid, OptionTile, Tabs, TextField } from './ui/index.ts';
+import { Badge, Button, ColorSwatches, ConfirmDialog, Disclosure, EmptyState, Icon, IconButton, Kbd, Menu, Note, OptionGrid, OptionTile, Row, SectionHeading, SegmentedControl, SortableList, Switch, Tabs, TextField, Toggle } from './ui/index.ts';
 
 type EditorTab = 'modules' | 'background' | 'style' | 'visualizer';
 
 const tabs: { value: EditorTab; label: string }[] = [
   { value: 'modules', label: 'Modules' },
   { value: 'background', label: 'Background' },
-  { value: 'style', label: 'Colours' },
+  { value: 'style', label: 'Look and lighting' },
   { value: 'visualizer', label: 'Visualizer' },
 ];
 const visualizers: VisualizerStyle[] = ['Off', 'Bars', 'Mirror', 'Wave', 'Ribbon'];
 const backdropKeys = ['Background', 'MediaPath', 'MediaZoom', 'MediaFocusX', 'MediaFocusY', 'WallpaperFile', 'Blur', 'Brightness', 'Saturation'] as const;
+const hatch = 'repeating-linear-gradient(135deg, var(--color-line) 0 6px, var(--color-line-soft) 6px 12px)';
+
+const chip = (background: string) => ({ ['--chip' as string]: background }) as CSSProperties;
 
 function VisualizerGlyph({ style }: { style: VisualizerStyle }) {
   const bars = Array.from({ length: 14 }, (_, index) => 0.25 + 0.75 * Math.abs(Math.sin(index * 1.7 + 1)));
@@ -39,7 +48,7 @@ function NameField({ scene, onChange }: { scene: Scene; onChange: (name: string)
 }
 
 function VisualizerTab({ scene, edit }: { scene: Scene; edit: (patch: Partial<Scene>) => void }) {
-  const colour = scene.VisualizerColor === '' ? 'Accent' : scene.VisualizerColor === 'Cover' ? 'Cover' : 'Custom';
+  const colour = scene.VisualizerColor === '' ? 'Accent' : scene.VisualizerColor === 'Cover' ? 'Cover' : scene.VisualizerColor === followsLighting ? followsLighting : 'Custom';
   return (
     <div className="grid gap-4">
       <OptionGrid min="7rem">
@@ -52,23 +61,146 @@ function VisualizerTab({ scene, edit }: { scene: Scene; edit: (patch: Partial<Sc
       {scene.Visualizer === 'Off' ? (
         <p className="text-small text-muted">Choose a style to have the music move behind the widgets.</p>
       ) : (
-        <div className="grid gap-0.5 border-t border-line-soft pt-3">
-          <ChoiceField
-            label="Colour"
-            onChange={(next) => edit({ VisualizerColor: next === 'Accent' ? '' : next === 'Cover' ? 'Cover' : '#E8B84B' })}
-            options={[{ value: 'Accent', label: 'Scene accent' }, { value: 'Cover', label: 'From cover' }, { value: 'Custom', label: 'Custom' }]}
-            value={colour}
-          />
+        <div className="panel-rows">
+          <Row label="Colour">
+            <SegmentedControl
+              label="Visualizer colour"
+              onChange={(next) => edit({ VisualizerColor: next === 'Accent' ? '' : next === 'Custom' ? displayColours[1]! : next })}
+              options={[
+                { value: 'Accent', label: 'Scene accent' },
+                { value: 'Cover', label: 'From cover' },
+                { value: followsLighting, label: 'Active lighting' },
+                { value: 'Custom', label: 'Custom' },
+              ]}
+              value={colour}
+            />
+          </Row>
           {colour === 'Custom' && (
-            <div className="flex justify-end py-1">
-              <ColorSwatches colors={['#FFFFFF', '#FFD27A', '#FF5C8A', '#C58BFF', '#6EA8FF', '#4FE3C1']} label="Visualizer colour" onChange={(VisualizerColor) => edit({ VisualizerColor })} value={scene.VisualizerColor} />
-            </div>
+            <Row label="Custom colour">
+              <ColorSwatches colors={displayColours} label="Visualizer colour" onChange={(VisualizerColor) => edit({ VisualizerColor })} value={scene.VisualizerColor} />
+            </Row>
           )}
-          <SliderField format={percent} label="Opacity" max={1} min={0.1} onChange={(VisualizerOpacity) => edit({ VisualizerOpacity })} step={0.05} value={scene.VisualizerOpacity} />
-          <SliderField format={percent} label="Height" max={2} min={0.3} onChange={(VisualizerHeight) => edit({ VisualizerHeight })} step={0.05} value={scene.VisualizerHeight} />
-          <ChoiceField label="Position" onChange={(VisualizerPosition) => edit({ VisualizerPosition })} options={[{ value: 'Bottom', label: 'Bottom' }, { value: 'Top', label: 'Top' }]} value={scene.VisualizerPosition} />
+          <Row label="Opacity">
+            <Range format={percent} label="Opacity" max={1} min={0.1} onChange={(VisualizerOpacity) => edit({ VisualizerOpacity })} step={0.05} value={scene.VisualizerOpacity} />
+          </Row>
+          <Row label="Height">
+            <Range format={percent} label="Height" max={2} min={0.3} onChange={(VisualizerHeight) => edit({ VisualizerHeight })} step={0.05} value={scene.VisualizerHeight} />
+          </Row>
+          <Row label="Position">
+            <SegmentedControl label="Position" onChange={(VisualizerPosition) => edit({ VisualizerPosition })} options={[{ value: 'Bottom', label: 'Bottom' }, { value: 'Top', label: 'Top' }]} value={scene.VisualizerPosition} />
+          </Row>
         </div>
       )}
+    </div>
+  );
+}
+
+function LookTab({ scene, edit }: { scene: Scene; edit: (patch: Partial<Scene>) => void }) {
+  const { lighting } = useStore();
+  const link = useActiveLighting();
+  const profile = lighting?.profiles.find((candidate) => candidate.Id === lighting.activeProfile);
+  const lightingChip = profile && link.colour ? `linear-gradient(90deg, ${profileColours(profile, lighting!.effects).join(', ')})` : hatch;
+  const accent = scene.Accent === '' ? 'cover' : scene.Accent === followsLighting ? 'lighting' : 'custom';
+  const text = scene.TextColor === '' ? 'default' : scene.TextColor === followsLighting ? 'lighting' : 'custom';
+  const linked = accent === 'lighting' || text === 'lighting' || scene.VisualizerColor === followsLighting;
+  const glitchColours = profile && profile.All.Effect === 1000 ? profile.All.Colors : ['#00D7FF', '#FF00AA', '#FFFFFF'];
+
+  return (
+    <div className="grid gap-6">
+      <section className="grid gap-3">
+        <SectionHeading action={linked && <LinkedBadge />} description="The highlighted lyric line, the visualizer and the song line use it." title="Accent colour" />
+        <OptionGrid min="10rem">
+          <OptionTile label="Album cover" onSelect={() => edit({ Accent: '' })} selected={accent === 'cover'}>
+            <span className="sync-chip">
+              <Icon name="disc" size={16} />
+            </span>
+          </OptionTile>
+          <OptionTile label={link.name && link.colour ? `Active lighting · ${link.name}` : 'Active lighting'} onSelect={() => edit({ Accent: followsLighting })} selected={accent === 'lighting'}>
+            <span className="sync-chip" style={chip(lightingChip)} />
+          </OptionTile>
+          <OptionTile label="Custom" onSelect={() => accent !== 'custom' && edit({ Accent: displayColours[1]! })} selected={accent === 'custom'}>
+            <span className="sync-chip" style={chip(accent === 'custom' ? scene.Accent : displayColours[1]!)} />
+          </OptionTile>
+        </OptionGrid>
+        <div className="panel-rows">
+          {accent === 'custom' && (
+            <Row label="Accent colour">
+              <ColorSwatches colors={displayColours} label="Accent colour" onChange={(Accent) => edit({ Accent })} value={scene.Accent} />
+            </Row>
+          )}
+          <Row hint="The clock, titles and numbers in this scene." label="Text colour">
+            <SegmentedControl
+              label="Text colour"
+              onChange={(next) => edit({ TextColor: next === 'default' ? '' : next === 'lighting' ? followsLighting : displayColours[0]! })}
+              options={[
+                { value: 'default', label: 'Default' },
+                { value: 'lighting', label: 'Active lighting' },
+                { value: 'custom', label: 'Custom' },
+              ]}
+              value={text}
+            />
+          </Row>
+          {text === 'custom' && (
+            <Row label="Custom text colour">
+              <ColorSwatches colors={displayColours} label="Text colour" onChange={(TextColor) => edit({ TextColor })} value={scene.TextColor} />
+            </Row>
+          )}
+          {linked && <Note>{link.colour ? 'Colours follow the active lighting profile and change with it. Text gets a soft tint so it stays easy to read.' : `${link.problem}, so the accent uses the album cover and text stays white until a profile with a colour is active. Rainbow-style effects have no colour of their own.`}</Note>}
+        </div>
+      </section>
+
+      <section className="grid gap-3">
+        <SectionHeading description="Echo the case lighting on this screen." title="Lighting effects" />
+        <div className="panel-rows">
+          <Toggle checked={scene.MirrorLighting} description="A subtle layer that follows Glitch and music-synced lighting while they run." label="Mirror lighting effects" onChange={(MirrorLighting) => edit({ MirrorLighting })} />
+          {scene.MirrorLighting && (
+            <>
+              <div className="panel-row">
+                <OptionGrid min="13rem">
+                  <OptionTile
+                    label={
+                      <span className="sync-label">
+                        Glitch
+                        <span>Brief tears and flashes, in step with the lights.</span>
+                      </span>
+                    }
+                    onSelect={() => edit({ MirrorGlitch: !scene.MirrorGlitch })}
+                    selected={scene.MirrorGlitch}
+                  >
+                    <EffectStrip colours={glitchColours} effect={1000} />
+                  </OptionTile>
+                  <OptionTile
+                    label={
+                      <span className="sync-label">
+                        Music sync
+                        <span>A soft glow that pulses with the beat.</span>
+                      </span>
+                    }
+                    onSelect={() => edit({ MirrorMusic: !scene.MirrorMusic })}
+                    selected={scene.MirrorMusic}
+                  >
+                    <SyncStrip colour={link.colour ?? '#E8B84B'} mode="Pulse" />
+                  </OptionTile>
+                </OptionGrid>
+              </div>
+              <Row hint="Low keeps the lyrics crisp." label="Intensity">
+                <Range format={percent} label="Intensity" max={1} min={0.1} onChange={(MirrorIntensity) => edit({ MirrorIntensity })} step={0.05} value={scene.MirrorIntensity} />
+              </Row>
+              <Row hint={scene.MirrorLayer === 'Over' ? 'Drawn over the modules, but never over the lyrics.' : 'Under the dimming and the modules, so it stays soft.'} label="Layer">
+                <SegmentedControl
+                  label="Layer"
+                  onChange={(MirrorLayer) => edit({ MirrorLayer })}
+                  options={[
+                    { value: 'Behind', label: 'Behind modules' },
+                    { value: 'Over', label: 'Over the scene' },
+                  ]}
+                  value={scene.MirrorLayer}
+                />
+              </Row>
+            </>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
@@ -77,16 +209,20 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
   const { settings, update, setSettings, app } = useStore();
   const [tab, setTab] = useState<EditorTab>('modules');
   const [deleting, setDeleting] = useState(false);
-  const placements = placementsOf(scene, app.layouts, designSize(app.lyricsScreen));
+  const [replacing, setReplacing] = useState<LayoutInfo | null>(null);
+  const [snap, setSnap] = useState(true);
+  const [showGrid, setShowGrid] = useState(false);
+  const design = designSize(app.lyricsScreen);
+  const placements = placementsOf(scene, app.layouts, design);
   const [picked, setPicked] = useState('');
-  const index = Math.max(0, placements.findIndex((item) => item.Widget === picked));
+  const index = placements.findIndex((item) => item.Widget === picked);
   const selected = placements[index];
+  const labelOf = (widget: string) => app.widgets.find((candidate) => candidate.id === widget)?.label ?? widget;
   const edit = (patch: Partial<Scene>) => update({ Scenes: settings.Scenes.map((candidate) => (candidate.Id === scene.Id ? { ...candidate, ...patch } : candidate)) });
   const place = (next: WidgetPlacement[]) => edit(customPatch(scene, app.layouts, next));
-  const reorder = (order: Order) => {
-    const rest = placements.filter((_, position) => position !== index);
-    const to = order === 'back' ? 0 : order === 'front' ? rest.length : order === 'backward' ? index - 1 : index + 1;
-    place([...rest.slice(0, to), placements[index]!, ...rest.slice(to)]);
+  const remove = (widget: string) => {
+    place(placements.filter((item) => item.Widget !== widget));
+    if (picked === widget) setPicked('');
   };
   const showing = settings.SceneOverride === scene.Id;
 
@@ -96,15 +232,8 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
     onOpen(created.Id);
   };
 
-  const remove = () => {
-    const rest = settings.Scenes.filter((candidate) => candidate.Id !== scene.Id);
-    const first = rest[0]!.Id;
-    update({
-      Scenes: rest,
-      SceneMusic: settings.SceneMusic === scene.Id ? first : settings.SceneMusic,
-      SceneIdle: settings.SceneIdle === scene.Id ? first : settings.SceneIdle,
-      SceneOverride: settings.SceneOverride === scene.Id ? '' : settings.SceneOverride,
-    });
+  const removeScene = () => {
+    update(withoutScene(settings, scene.Id));
     setDeleting(false);
     onClose();
   };
@@ -134,8 +263,23 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
       </div>
 
       <div className="grid gap-2">
-        <SceneCanvas onChange={place} onSelect={setPicked} scene={scene} selected={selected?.Widget ?? ''} />
-        <p className="text-micro text-muted">Drag a module to move it and its handles to resize it. Modules snap to the edges, the centre and each other; hold Alt to place freely. Arrow keys nudge the selected module, Shift moves 10 px.</p>
+        <SceneCanvas onChange={place} onRemove={remove} onSelect={setPicked} scene={scene} selected={selected?.Widget ?? ''} showGrid={showGrid} snap={snap} />
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-micro text-muted">
+          <span className="mono-sm">
+            {design.width} × {design.height}
+          </span>
+          <span className="flex items-center gap-2">
+            Snap
+            <Switch checked={snap} label="Snap to edges and the grid" onChange={setSnap} />
+          </span>
+          <span className="flex items-center gap-2">
+            Grid
+            <Switch checked={showGrid} label="Show the grid" onChange={setShowGrid} />
+          </span>
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            <Kbd>Alt</Kbd> free · <Kbd>↑↓←→</Kbd> nudge · <Kbd>Shift</Kbd> 10 px · <Kbd>Del</Kbd> remove · <Kbd>Esc</Kbd> cancel
+          </span>
+        </div>
       </div>
 
       <Tabs label="Scene settings" onChange={setTab} tabs={tabs} value={tab} />
@@ -144,66 +288,92 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
         <div className="grid items-start gap-5" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,23rem)' }}>
           <div className="grid gap-5">
             <div className="grid gap-2.5">
-              <h3 className="text-h3">Modules</h3>
-              <OptionGrid min="8.5rem">
-                {app.widgets.map((widget) => {
-                  const used = placements.some((item) => item.Widget === widget.id);
-                  return (
-                    <OptionTile
-                      key={widget.id}
-                      label={
-                        <span className="flex items-center justify-between gap-2">
-                          {widget.label}
-                          {used ? <Icon className="text-accent" name="check" size={14} /> : <Icon className="text-faint" name="plus" size={14} />}
+              <SectionHeading description="Top of the list is in front. Drag to change the order." title="In this scene" />
+              {placements.length === 0 ? (
+                <p className="text-small text-muted">Nothing yet. Add a module below.</p>
+              ) : (
+                <SortableList
+                  getKey={(item) => item.Widget}
+                  items={[...placements].reverse()}
+                  label="Modules in this scene"
+                  onReorder={(next) => place([...next].reverse())}
+                  renderItem={(item, { grip }) => (
+                    <div className={`flex items-center gap-1.5 rounded-field border py-1 pr-1 pl-1 ${item.Widget === picked ? 'border-accent bg-raised' : 'border-line-soft bg-surface'}`}>
+                      {grip}
+                      <button aria-pressed={item.Widget === picked} className="flex min-w-0 flex-1 items-center gap-2.5 bg-transparent p-0 text-left" onClick={() => setPicked(item.Widget)} type="button">
+                        <span className={`grid size-7 shrink-0 place-items-center rounded-field bg-raised ${item.Widget === picked ? 'text-accent' : 'text-muted'}`}>
+                          <Icon name={widgetIcons[item.Widget] ?? 'square'} size={15} />
                         </span>
-                      }
-                      onSelect={() => {
-                        if (used) return setPicked(widget.id);
-                        place([...placements, newPlacement(widget.id)]);
-                        setPicked(widget.id);
-                      }}
-                      selected={used && widget.id === selected?.Widget}
-                    >
-                      <span className="grid size-8 place-items-center rounded-field bg-raised text-muted">
-                        <Icon name={widgetIcons[widget.id] ?? 'square'} size={16} />
-                      </span>
-                    </OptionTile>
-                  );
-                })}
-              </OptionGrid>
+                        <span className="truncate text-small">{labelOf(item.Widget)}</span>
+                      </button>
+                      <IconButton icon="trash" label={`Remove ${labelOf(item.Widget)}`} onClick={() => remove(item.Widget)} size="small" />
+                    </div>
+                  )}
+                />
+              )}
             </div>
-            <div className="grid gap-2.5">
-              <div className="flex items-center gap-2">
-                <h3 className="text-h3">Starting points</h3>
-                {scene.Layout === 'Custom' && <Badge tone="accent">Custom layout</Badge>}
-                <span className="text-micro text-muted">Picking one replaces the layout.</span>
+            {placements.length < app.widgets.length && (
+              <div className="grid gap-2.5">
+                <SectionHeading title="Add a module" />
+                <OptionGrid min="8.5rem">
+                  {app.widgets
+                    .filter((widget) => !placements.some((item) => item.Widget === widget.id))
+                    .map((widget) => (
+                      <OptionTile
+                        key={widget.id}
+                        label={
+                          <span className="flex items-center justify-between gap-2">
+                            {widget.label}
+                            <Icon className="text-faint" name="plus" size={14} />
+                          </span>
+                        }
+                        onSelect={() => {
+                          place([...placements, newPlacement(widget.id)]);
+                          setPicked(widget.id);
+                        }}
+                        selected={false}
+                      >
+                        <span className="grid size-8 place-items-center rounded-field bg-raised text-muted">
+                          <Icon name={widgetIcons[widget.id] ?? 'square'} size={16} />
+                        </span>
+                      </OptionTile>
+                    ))}
+                </OptionGrid>
               </div>
-              <OptionGrid min="11rem">
-                {app.layouts.map((preset) => (
-                  <OptionTile key={preset.id} label={preset.name} onSelect={() => edit(presetPatch(preset))} selected={scene.Layout === preset.id}>
-                    <SceneThumb scene={{ ...scene, ...presetPatch(preset) }} />
-                  </OptionTile>
-                ))}
-              </OptionGrid>
-            </div>
+            )}
+            <Disclosure description={scene.Layout === 'Custom' ? 'Ready-made layouts. Picking one replaces your custom layout.' : 'Ready-made layouts to start from.'} title="Starting points">
+              <div className="grid gap-3 p-4">
+                {scene.Layout === 'Custom' && (
+                  <span>
+                    <Badge tone="accent">Custom layout</Badge>
+                  </span>
+                )}
+                <OptionGrid min="11rem">
+                  {app.layouts.map((preset) => (
+                    <OptionTile key={preset.id} label={preset.name} onSelect={() => (scene.Layout === 'Custom' ? setReplacing(preset) : edit(presetPatch(preset)))} selected={scene.Layout === preset.id}>
+                      <SceneThumb scene={{ ...scene, ...presetPatch(preset) }} />
+                    </OptionTile>
+                  ))}
+                </OptionGrid>
+              </div>
+            </Disclosure>
           </div>
           <div className="panel p-4">
             {selected ? (
               <ModuleInspector
-                first={index === 0}
                 item={selected}
-                last={index === placements.length - 1}
                 onOptions={(patch) => edit({ Options: { ...scene.Options, ...patch } })}
-                onOrder={reorder}
                 onPlacement={(patch) => place(placements.map((item, position) => (position === index ? { ...item, ...patch } : item)))}
-                onRemove={() => place(placements.filter((_, position) => position !== index))}
+                onRemove={() => remove(selected.Widget)}
                 onScene={edit}
                 scene={scene}
               />
-            ) : (
+            ) : placements.length === 0 ? (
               <EmptyState icon="plus" title="No modules yet">
                 Add one from the list. This scene shows only the background until you do.
               </EmptyState>
+            ) : (
+              <p className="py-8 text-center text-small text-muted">Select a module on the screen or in the list to adjust it.</p>
             )}
           </div>
         </div>
@@ -211,38 +381,42 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
 
       {tab === 'background' && (
         <div className="grid gap-5">
-          <div className="panel grid gap-4 p-4">
-            <SwitchField checked={scene.UseSharedBackground} hint="Every scene uses the background from the Screen page unless it has its own." label="Use the shared background" onChange={(shared) => useOwnBackground(!shared)} />
-            {!scene.UseSharedBackground && <BackgroundEditor onChange={(patch: Partial<Backdrop>) => edit(patch)} value={scene} />}
+          <div className="panel-rows">
+            <Toggle checked={scene.UseSharedBackground} description="Every scene uses the background from the Screen page unless it has its own." label="Use the shared background" onChange={(shared) => useOwnBackground(!shared)} />
+            {!scene.UseSharedBackground && (
+              <div className="panel-row">
+                <BackgroundEditor onChange={(patch: Partial<Backdrop>) => edit(patch)} value={scene} />
+              </div>
+            )}
           </div>
-          <div className="panel grid gap-0.5 p-4">
-            <SliderField format={percent} hint="Darkens the background so the modules stay readable." label="Dimming" max={1.5} min={0} onChange={(Dim) => edit({ Dim })} step={0.05} value={scene.Dim} />
-            <ChoiceField
-              hint="How the dimming is spread over the screen."
-              label="Dimming shape"
-              onChange={(Scrim) => edit({ ...customPatch(scene, app.layouts, placements), Scrim })}
-              options={[{ value: 'Gradient', label: 'Gradient' }, { value: 'Flat', label: 'Even' }, { value: 'None', label: 'None' }]}
-              value={scrimOf(scene, app.layouts)}
-            />
+          <div className="panel-rows">
+            <Row hint="Darkens the background so the modules stay readable." label="Dimming">
+              <Range format={percent} label="Dimming" max={1.5} min={0} onChange={(Dim) => edit({ Dim })} step={0.05} value={scene.Dim} />
+            </Row>
+            <Row hint="How the dimming is spread over the screen." label="Dimming shape">
+              <SegmentedControl
+                label="Dimming shape"
+                onChange={(Scrim) => edit({ ...customPatch(scene, app.layouts, placements), Scrim })}
+                options={[{ value: 'Gradient', label: 'Gradient' }, { value: 'Flat', label: 'Even' }, { value: 'None', label: 'None' }]}
+                value={scrimOf(scene, app.layouts)}
+              />
+            </Row>
           </div>
         </div>
       )}
 
-      {tab === 'style' && (
-        <div className="panel grid gap-0.5 p-4">
-          <ColourField hint="Clock, titles and numbers in this scene." label="Text colour" onChange={(TextColor) => edit({ TextColor })} value={scene.TextColor} autoLabel="Default" />
-          <ColourField hint="Used for the highlighted lyric line and the visualizer. Automatic follows the album cover." label="Accent colour" onChange={(Accent) => edit({ Accent })} value={scene.Accent} />
-        </div>
-      )}
+      {tab === 'style' && <LookTab edit={edit} scene={scene} />}
 
-      {tab === 'visualizer' && (
-        <div className="panel p-4">
-          <VisualizerTab edit={edit} scene={scene} />
-        </div>
+      {tab === 'visualizer' && <VisualizerTab edit={edit} scene={scene} />}
+
+      {replacing && (
+        <ConfirmDialog confirmLabel="Replace the layout" onClose={() => setReplacing(null)} onConfirm={() => edit(presetPatch(replacing))} title={`Start from ${replacing.name}?`}>
+          <p>Your custom positions and sizes in this scene are replaced. Colours, background and module options stay.</p>
+        </ConfirmDialog>
       )}
 
       {deleting && (
-        <ConfirmDialog confirmLabel="Delete scene" onClose={() => setDeleting(false)} onConfirm={async () => remove()} title={`Delete ${scene.Name}?`}>
+        <ConfirmDialog confirmLabel="Delete scene" onClose={() => setDeleting(false)} onConfirm={async () => removeScene()} title={`Delete ${scene.Name}?`} tone="danger">
           <p>Anything that used this scene switches to another one.</p>
         </ConfirmDialog>
       )}

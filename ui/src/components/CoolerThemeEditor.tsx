@@ -1,8 +1,10 @@
-import { Button, ColorSwatches, Dialog, Select, Slider, Switch, TextField } from './ui/index.ts';
+import { Button, ColorSwatches, Dialog, Select, Switch, TextField } from './ui/index.ts';
+import { Range } from './Controls.tsx';
+import { useActiveLighting } from './LightingLink.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { host, type ScreenPreview, type ThemeWidget, type WidgetColour, type WidgetSetting } from '../bridge.ts';
+import { displayColours } from '../palettes.ts';
 
-const palette = ['#FFFFFF', '#E8B84B', '#FF6B4A', '#FF4F9A', '#8C7BFF', '#4FC3F7', '#5CE0A0'];
 const fonts = ['Abril Fatface', 'Agency Gothic bold', 'Agency Gothic condensed', 'Bakerie Smooth', 'Caprasimo', 'Hyperspace Race', 'Noto Sans', 'Noto Sans bold', 'Cubic 11'];
 const kinds = ['Reading', 'Wireless reading', 'Date and time', 'Your text', 'Reading', 'Reading with graph', 'Decoration'];
 
@@ -68,18 +70,18 @@ function WidgetCard({ widget, onChange }: { widget: ThemeWidget; onChange: (patc
               </>
             )}
             <span>Size</span>
-            <Slider label="Size" max={150} min={50} onCommit={(ZoomRate) => onChange({ ZoomRate })} step={5} value={setting.ZoomRate} />
+            <Range className="w-full" format={(value) => `${value}%`} label="Size" max={150} min={50} onChange={(ZoomRate) => onChange({ ZoomRate })} step={5} value={setting.ZoomRate} />
             {setting.MainColors && setting.MainColors.length > 0 && (
               <>
                 <span>Accent</span>
-                <ColorSwatches colors={palette} label="Accent colour" onChange={(value) => onChange({ MainColors: paint(setting.MainColors, value) })} value={hex(setting.MainColors[0])} />
+                <ColorSwatches colors={displayColours} label="Accent colour" onChange={(value) => onChange({ MainColors: paint(setting.MainColors, value) })} value={hex(setting.MainColors[0])} />
               </>
             )}
             {setting.Colors1 && setting.Colors1.length > 0 && (
               <>
                 <span>Text</span>
                 <ColorSwatches
-                  colors={palette}
+                  colors={displayColours}
                   label="Text colour"
                   onChange={(value) =>
                     onChange({
@@ -106,6 +108,7 @@ export function CoolerThemeEditor({ id, title, background, onSave, onClose }: { 
   const timers = useRef(new Map<string, number>());
   const latest = useRef(new Map<string, WidgetSetting>());
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const link = useActiveLighting();
 
   const show = (loaded: { widgets: ThemeWidget[]; preview: string | null }) => {
     setWidgets(loaded.widgets);
@@ -174,7 +177,7 @@ export function CoolerThemeEditor({ id, title, background, onSave, onClose }: { 
       footer={
         <>
           <Button className="mr-auto" disabled={!widgets || saving} onClick={reset} variant="text">
-            Back to the theme's defaults
+            Back to the layout's defaults
           </Button>
           <Button onClick={onClose}>Cancel</Button>
           <Button disabled={!widgets || saving} onClick={save} variant="primary">
@@ -193,9 +196,9 @@ export function CoolerThemeEditor({ id, title, background, onSave, onClose }: { 
         </div>
         {error && <p className="text-small text-danger">{error}</p>}
         {!widgets ? (
-          !error && <p className="text-small text-muted">Asking L-Connect for the theme's readings…</p>
+          !error && <p className="text-small text-muted">Asking L-Connect for the layout's readings…</p>
         ) : widgets.length === 0 ? (
-          <p className="text-small text-muted">This theme has nothing to customise.</p>
+          <p className="text-small text-muted">This layout has nothing to customise.</p>
         ) : (
           <>
             <div className="panel flex flex-wrap items-center gap-x-8 gap-y-3 p-3 text-small text-muted">
@@ -203,7 +206,7 @@ export function CoolerThemeEditor({ id, title, background, onSave, onClose }: { 
               <span className="flex items-center gap-3">
                 Accent
                 <ColorSwatches
-                  colors={palette}
+                  colors={displayColours}
                   label="Accent colour for everything"
                   onChange={(value) =>
                     changeAll((setting) => ({
@@ -216,7 +219,7 @@ export function CoolerThemeEditor({ id, title, background, onSave, onClose }: { 
               <span className="flex items-center gap-3">
                 Text
                 <ColorSwatches
-                  colors={palette}
+                  colors={displayColours}
                   label="Text colour for everything"
                   onChange={(value) =>
                     changeAll((setting) => ({
@@ -227,6 +230,12 @@ export function CoolerThemeEditor({ id, title, background, onSave, onClose }: { 
                   value=""
                 />
               </span>
+              {link.colour && (
+                <Button className="ml-auto" onClick={() => changeAll((setting) => ({ MainColors: paint(setting.MainColors, link.colour!) }))} size="small" variant="secondary">
+                  <span className="size-2.5 rounded-full" style={{ background: link.colour }} />
+                  Use the active lighting
+                </Button>
+              )}
             </div>
             <div
               className="grid gap-2.5"
@@ -238,7 +247,7 @@ export function CoolerThemeEditor({ id, title, background, onSave, onClose }: { 
                 <WidgetCard key={widget.key} onChange={(patch) => change(new Map([[widget.key, patch]]))} widget={widget} />
               ))}
             </div>
-            <p className="text-small text-muted">Moving parts of animated themes aren't in this preview; they show on the cooler once saved.</p>
+            <p className="text-small text-muted">Moving parts of animated layouts aren't in this preview; they show on the cooler once saved.</p>
           </>
         )}
       </div>

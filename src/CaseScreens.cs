@@ -14,6 +14,58 @@ using Microsoft.Win32;
 
 namespace Stagehand
 {
+    sealed class CoolerLightingMatch
+    {
+        readonly Settings settings;
+        readonly System.Windows.Threading.DispatcherTimer wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        string matched;
+        bool matching;
+
+        public CoolerLightingMatch(Settings settings)
+        {
+            this.settings = settings;
+            settings.Changed += Schedule;
+            wait.Tick += async (s, e) =>
+            {
+                wait.Stop();
+                await MatchAsync();
+            };
+            Schedule();
+        }
+
+        public void Schedule()
+        {
+            if (settings.CoolerLightingColours == "Off") return;
+            wait.Stop();
+            wait.Start();
+        }
+
+        async Task MatchAsync()
+        {
+            if (matching)
+            {
+                Schedule();
+                return;
+            }
+            var colour = LightingProfiles.PrimaryColour(LightingProfiles.Load().Active);
+            var key = colour + settings.CoolerLightingColours;
+            if (colour == null || settings.CoolerLightingColours == "Off" || key == matched) return;
+            matching = true;
+            try
+            {
+                if (await LConnect.Available() && await CaseScreens.MatchLightingAsync(colour.Value, settings.CoolerLightingColours == "All")) matched = key;
+            }
+            catch (Exception error) when (error is System.Net.Http.HttpRequestException || error is TaskCanceledException || error is InvalidOperationException || error is IOException)
+            {
+                Log.Write("cooler colours: " + error.Message);
+            }
+            finally
+            {
+                matching = false;
+            }
+        }
+    }
+
     static class CaseScreens
     {
         const int ApplySeconds = 60, BackgroundSeconds = 900;
@@ -108,7 +160,14 @@ namespace Stagehand
             return new Dictionary<string, object> { ["fans"] = fans, ["cooler"] = coolerPath == null ? null : await CoolerStateAsync(coolerPath) };
         }
 
-        static async Task<object> CoolerStateAsync(string path)
+        sealed class CoolerShown
+        {
+            public Dictionary<string, object> Preview;
+            public string Own, Overlay, Look;
+            public bool OnOwn;
+        }
+
+        static async Task<CoolerShown> ShownAsync(string path)
         {
             var overlay = await Optional(path, "GetOverlaySnapshot", "0") as string;
             var content = Convert.ToInt32(await LConnect.Device(path, "GetAppliedFullScreenContentType", ""));
@@ -116,6 +175,73 @@ namespace Stagehand
             var shownName = Path.GetFileNameWithoutExtension(shown?["FilePath"] as string ?? "");
             var own = await OwnBackgroundAsync(path);
             var onOwn = content == 2 && own != null && (shownName == Name(own) || shownName.EndsWith(OnBackground + Name(own), StringComparison.Ordinal));
+            return new CoolerShown
+            {
+                Preview = shown, Own = own, Overlay = overlay, OnOwn = onOwn,
+                Look = content == 0 ? "3d" : content == 1 ? "2d" : onOwn && !Drawn(overlay) ? "background" : "theme"
+            };
+        }
+
+        static async Task<string> UnsplitCoolerAsync()
+        {
+            var path = (await LConnect.Controllers(LConnect.CoolerType)).FirstOrDefault();
+            return path != null && Convert.ToInt32(await LConnect.Device(path, "GetScreenSplitType", "")) == 0 ? path : null;
+        }
+
+        public static async Task<ThemeCooler> SnapshotCoolerAsync()
+        {
+            var path = await UnsplitCoolerAsync();
+            if (path == null) return null;
+            var shown = await ShownAsync(path);
+            return new ThemeCooler
+            {
+                Look = shown.Look,
+                Template = shown.Look == "2d" ? (string)await LConnect.Device(path, "GetFullScreen2DSelectedTemplateId", "")
+                    : shown.Look == "3d" ? (string)await LConnect.Device(path, "GetFullScreen3DSelectedTemplateId", "")
+                    : shown.Look == "theme" ? (string)await LConnect.Device(path, "GetThemeInfoId", "0") : "",
+                OnBackground = shown.Look == "theme" && shown.OnOwn,
+                Background = shown.OnOwn ? shown.Own : ""
+            };
+        }
+
+        public static async Task ApplyCoolerLookAsync(ThemeCooler look)
+        {
+            if ((look.Look == "background" || look.OnBackground) && !File.Exists(look.Background)) throw new InvalidOperationException("The cooler background saved in this theme no longer exists.");
+            if (look.Background.Length > 0) await LConnect.Device(await CoolerPath(), "SetCustomThemeImageVideoFilePath", Json.Serialize(new { ScreenType = 0, FilePath = look.Background }));
+            await ApplyCoolerAsync(look.Look, look.Template, look.OnBackground);
+        }
+
+        public static async Task<bool> MatchLightingAsync(System.Windows.Media.Color colour, bool text)
+        {
+            var path = await UnsplitCoolerAsync();
+            if (path == null) return false;
+            var shown = await ShownAsync(path);
+            if (shown.Look != "theme") return false;
+            var id = (string)await LConnect.Device(path, "GetThemeInfoId", "0");
+            bool Same(Dictionary<string, object> old) => Convert.ToInt32(old["R"]) == colour.R && Convert.ToInt32(old["G"]) == colour.G && Convert.ToInt32(old["B"]) == colour.B;
+            var changed = false;
+            foreach (Dictionary<string, object> component in (IEnumerable)await LConnect.Device(path, "GetThemeInfoComponents", Json.Serialize(new { ThemeInfoID = id, ScreenType = 0 })))
+            {
+                var setting = (Dictionary<string, object>)await LConnect.Device(path, "GetThemeInfoComponentSetting", Json.Serialize(new { ScreenType = 0, Key = component["Key"] }));
+                var touched = false;
+                foreach (var key in text ? new[] { "MainColors", "Colors1", "Colors2" } : new[] { "MainColors" })
+                {
+                    if (!(setting[key] is ArrayList colours) || colours.Cast<Dictionary<string, object>>().All(Same)) continue;
+                    setting[key] = colours.Cast<Dictionary<string, object>>().Select(old => new { A = old["A"], colour.R, colour.G, colour.B }).ToList();
+                    touched = true;
+                }
+                if (!touched) continue;
+                await LConnect.Device(path, "UpdateThemeInfoComponentSetting", Json.Serialize(new { ScreenType = 0, Setting = setting }));
+                changed = true;
+            }
+            if (changed) await SaveThemeAsync(id, shown.OnOwn);
+            return true;
+        }
+
+        static async Task<object> CoolerStateAsync(string path)
+        {
+            var current = await ShownAsync(path);
+            var own = current.Own;
             var saver = (Dictionary<string, object>)await LConnect.Device(path, "GetScreenSaverSettings", "");
             var saverName = Path.GetFileNameWithoutExtension((string)saver["VideoPath"] ?? "");
             var black = saverName.StartsWith(BlackSaver, StringComparison.Ordinal);
@@ -126,13 +252,13 @@ namespace Stagehand
                 offlineClock = (bool)await LConnect.Device(path, "GetOfflineModeClock", ""),
                 tubeOrientation = Convert.ToInt32(await LConnect.Device(path, "GetTubeOrientation", "")),
                 split = Convert.ToInt32(await LConnect.Device(path, "GetScreenSplitType", "")),
-                look = content == 0 ? "3d" : content == 1 ? "2d" : onOwn && !Drawn(overlay) ? "background" : "theme",
-                themeOnBackground = onOwn,
+                look = current.Look,
+                themeOnBackground = current.OnOwn,
                 template2d = (string)await LConnect.Device(path, "GetFullScreen2DSelectedTemplateId", ""),
                 template3d = (string)await LConnect.Device(path, "GetFullScreen3DSelectedTemplateId", ""),
                 themeInfoId = (string)await LConnect.Device(path, "GetThemeInfoId", "0"),
-                preview = Preview(shown, "cooler"),
-                overlay = FileUrl(overlay),
+                preview = Preview(current.Preview, "cooler"),
+                overlay = FileUrl(current.Overlay),
                 background = own == null ? null : new { name = Title(own), preview = new { url = FileUrl(own), video = !Pictures.Contains(Path.GetExtension(own).ToLowerInvariant()) } },
                 screensaver = new
                 {
@@ -364,7 +490,8 @@ namespace Stagehand
 
         static void Prune(string folder, string keep)
         {
-            foreach (var file in Directory.GetFiles(folder, "stagehand-*").Where(file => Name(file) != keep))
+            var themed = new HashSet<string>(LightingProfiles.Load().Themes.Where(theme => theme.Cooler != null).Select(theme => Name(theme.Cooler.Background)));
+            foreach (var file in Directory.GetFiles(folder, "stagehand-*").Where(file => Name(file) != keep && !themed.Contains(Name(file))))
             {
                 try
                 {

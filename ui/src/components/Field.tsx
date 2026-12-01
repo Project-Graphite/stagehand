@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { displayColours } from '../palettes.ts';
 import { Button, ColorSwatches, SegmentedControl, Slider, Switch } from './ui/index.ts';
 
 export function Field({ label, hint, favourite, children }: { label: ReactNode; hint?: ReactNode; favourite?: string; children: ReactNode }) {
@@ -13,10 +14,23 @@ export function Field({ label, hint, favourite, children }: { label: ReactNode; 
   );
 }
 
-export function SliderField({ label, hint, favourite, value, min, max, step, format, onChange }: { label: string; hint?: ReactNode; favourite?: string; value: number; min: number; max: number; step: number; format: (value: number) => string; onChange: (value: number) => void }) {
+export function SliderField({ label, hint, favourite, value, min, max, step, format, reset, onChange }: { label: string; hint?: ReactNode; favourite?: string; value: number; min: number; max: number; step: number; format: (value: number) => string; reset?: number; onChange: (value: number) => void }) {
   const [shown, setShown] = useState<number | null>(null);
   return (
-    <Field favourite={favourite} hint={hint} label={label}>
+    <Field
+      favourite={favourite}
+      hint={hint}
+      label={
+        <span className="flex items-center gap-2">
+          {label}
+          {reset !== undefined && value !== reset && (
+            <Button onClick={() => onChange(reset)} size="small" variant="text">
+              Reset
+            </Button>
+          )}
+        </span>
+      }
+    >
       <div className="w-36">
         <Slider
           label={label}
@@ -52,12 +66,10 @@ export function ChoiceField<T extends string>({ label, hint, favourite, options,
   );
 }
 
-const palette = ['#FFFFFF', '#FFD27A', '#FF7A59', '#FF5C8A', '#C58BFF', '#6EA8FF', '#4FE3C1', '#9BE564'];
-
 export function ColourField({ label, hint, value, onChange, autoLabel = 'Automatic' }: { label: string; hint?: ReactNode; value: string; onChange: (value: string) => void; autoLabel?: string }) {
   return (
     <Field hint={hint} label={label}>
-      <ColorSwatches colors={palette} label={label} onChange={onChange} value={value} />
+      <ColorSwatches colors={displayColours} label={label} onChange={onChange} value={value} />
       <Button disabled={!value} onClick={() => onChange('')} size="small" variant="text">
         {autoLabel}
       </Button>

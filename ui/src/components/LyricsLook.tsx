@@ -1,9 +1,11 @@
 import type { Settings } from '../bridge.ts';
 import { fav } from '../favourites.ts';
+import { followsLighting, lighten } from '../lighting.ts';
 import { designSize } from '../scenes.ts';
 import { useStore } from '../store.tsx';
 import { BackdropPreview, scrimBackground } from './BackdropPreview.tsx';
 import { ChoiceField, ColourField, percent, SliderField, times } from './Field.tsx';
+import { LinkedBadge, useActiveLighting } from './LightingLink.tsx';
 import { Disclosure, SectionHeading, Select } from './ui/index.ts';
 
 const sample = ['Midnight on the avenue', 'Lights are fading into blue', 'I can hear you calling out', 'Carry me to somewhere new', 'Hold the night a little while', 'Every road leads back to you', 'Echoes in the afterglow'];
@@ -14,8 +16,9 @@ const sizes = { S: 0.8, M: 1, L: 1.2, XL: 1.4 };
 function Sample({ settings }: { settings: Settings }) {
   const { app } = useStore();
   const design = designSize(app.lyricsScreen);
+  const link = useActiveLighting();
   const scale = sizes[settings.LyricSize];
-  const accent = settings.HighlightColor === 'Cover' ? '#f7c23b' : '#ececef';
+  const accent = settings.HighlightColor === 'Cover' ? '#f7c23b' : settings.HighlightColor === followsLighting ? (link.colour ? lighten(link.colour, 0.45) : '#f7c23b') : '#ececef';
   const active = settings.LyricActiveColor || accent;
   const inactive = settings.LyricInactiveColor || 'rgb(236 236 239 / 0.55)';
   const unit = (value: number) => `${(value / design.width) * 100}cqw`;
@@ -75,12 +78,17 @@ export function LyricsLook() {
           </div>
           <div className="grid content-start gap-0.5">
             <ColourField label="Current line" onChange={(LyricActiveColor) => update({ LyricActiveColor })} value={settings.LyricActiveColor} />
-            {!settings.LyricActiveColor && <ChoiceField favourite={fav.setting('HighlightColor')} hint="When the colour is automatic." label="Automatic colour" onChange={(HighlightColor) => update({ HighlightColor })} options={[{ value: 'White', label: 'White' }, { value: 'Cover', label: 'From cover' }]} value={settings.HighlightColor} />}
+            {!settings.LyricActiveColor && <ChoiceField favourite={fav.setting('HighlightColor')} hint="When the colour is automatic." label="Automatic colour" onChange={(HighlightColor) => update({ HighlightColor })} options={[{ value: 'White', label: 'White' }, { value: 'Cover', label: 'From cover' }, { value: followsLighting, label: 'Active lighting' }]} value={settings.HighlightColor} />}
+            {!settings.LyricActiveColor && settings.HighlightColor === followsLighting && (
+              <div className="flex justify-end">
+                <LinkedBadge />
+              </div>
+            )}
             <ColourField label="Other lines" onChange={(LyricInactiveColor) => update({ LyricInactiveColor })} value={settings.LyricInactiveColor} />
             <SliderField favourite={fav.setting('LyricGlow')} format={percent} label="Glow" max={1} min={0} onChange={(LyricGlow) => update({ LyricGlow })} step={0.05} value={settings.LyricGlow} />
           </div>
         </div>
-        <Disclosure description="Spacing, visible lines and animation speed" title="Fine tuning">
+        <Disclosure description="Spacing, visible lines and animation speed" title="Fine-tune">
           <div className="grid gap-0.5 p-4">
             <SliderField favourite={fav.setting('LyricLineSpacing')} format={percent} label="Line spacing" max={1.8} min={0.6} onChange={(LyricLineSpacing) => update({ LyricLineSpacing })} step={0.05} value={settings.LyricLineSpacing} />
             <SliderField favourite={fav.setting('LyricVisibleLines')} format={String} hint="Lines shown above and below the current one" label="Context lines" max={7} min={1} onChange={(LyricVisibleLines) => update({ LyricVisibleLines })} step={1} value={settings.LyricVisibleLines} />

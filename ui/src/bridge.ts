@@ -78,6 +78,11 @@ export interface Scene {
   Dim: number;
   Accent: string;
   TextColor: string;
+  MirrorLighting: boolean;
+  MirrorGlitch: boolean;
+  MirrorMusic: boolean;
+  MirrorIntensity: number;
+  MirrorLayer: 'Behind' | 'Over';
   Options: SceneOptions;
 }
 
@@ -99,7 +104,7 @@ export interface Settings {
   LyricFont: string;
   LyricSize: 'S' | 'M' | 'L' | 'XL';
   LyricAlign: 'Left' | 'Center';
-  HighlightColor: 'White' | 'Cover';
+  HighlightColor: 'White' | 'Cover' | 'Lighting';
   LightsExcluded: string;
   ScreensExcluded: string;
   ShowTrayIcon: boolean;
@@ -132,6 +137,7 @@ export interface Settings {
   KeepWindowsOff: boolean;
   SleepFadeSeconds: number;
   Favourites: string[];
+  CoolerLightingColours: 'Off' | 'Accent' | 'All';
 }
 
 export interface DisplayInfo {
@@ -379,12 +385,31 @@ export interface LightingProfile {
   Devices: DeviceLighting[];
 }
 
+export interface ThemeCooler {
+  Look: CoolerLook;
+  Template: string;
+  OnBackground: boolean;
+  Background: string;
+}
+
+export interface ThemeFan {
+  Hub: string;
+  Pos: number;
+  Template: string;
+  Scope: number;
+  All: boolean;
+}
+
 export interface LightingTheme {
   Id: string;
   Name: string;
   Profile: string;
+  ChangesCaseScreen: boolean;
   Screen: 'Stagehand' | 'L-Connect';
   Template: string;
+  Scene: string | null;
+  Cooler: ThemeCooler | null;
+  Fans: ThemeFan[];
 }
 
 export interface LightingLibrary {
@@ -448,6 +473,7 @@ export interface HostEvents {
   lighting: LightingLibrary;
   sleep: SleepState;
   automations: AutomationState;
+  themeStep: string;
 }
 
 export interface Rect {
@@ -474,6 +500,7 @@ export interface HostMethods {
   'lighting.theme.save': [{ theme: LightingTheme }, LightingLibrary];
   'lighting.theme.apply': [{ id: string }, LightingLibrary];
   'lighting.theme.delete': [{ id: string }, LightingLibrary];
+  'lighting.theme.snapshot': [void, LightingTheme];
   'screens.get': [void, ScreensState];
   'screens.templates': [{ kind: TemplateKind }, ScreenTemplate[]];
   'screens.fan.brightness': [{ hubId: string; level: number }, ScreensState];
@@ -524,6 +551,7 @@ export interface Host {
   call<M extends Method>(method: M, ...params: HostMethods[M][0] extends void ? [] : [HostMethods[M][0]]): Promise<HostMethods[M][1]>;
   on<K extends keyof HostEvents>(event: K, listener: Listener<K>): () => void;
   mediaUrl(path: string): string;
+  lconnectUrl(path: string): string;
 }
 
 function webviewHost(webview: WebView): Host {
@@ -554,6 +582,7 @@ function webviewHost(webview: WebView): Host {
       return () => set.delete(listener as (data: unknown) => void);
     },
     mediaUrl: (path) => `https://media.stagehand/media?path=${encodeURIComponent(path)}`,
+    lconnectUrl: (path) => `https://media.stagehand/lconnect?path=${encodeURIComponent(path)}`,
   };
 }
 

@@ -106,7 +106,8 @@ namespace Stagehand
             {
                 var decision = evaluator.Evaluate(rules.Rules, Sample(), DateTime.UtcNow);
                 Publish(decision);
-                window.SetRuleScene(settings.Scenes.Any(scene => scene.Id == decision.Scene) ? decision.Scene : "");
+                var scene = decision.Scene != "" || !IsTheme(decision.Look) ? decision.Scene : LightingProfiles.Load().Themes.FirstOrDefault(theme => theme.Id == LookId(decision.Look) && theme.ChangesCaseScreen && theme.Screen == "Stagehand")?.Scene ?? "";
+                window.SetRuleScene(settings.Scenes.Any(candidate => candidate.Id == scene) ? scene : "");
                 lighting.SetOverride(decision.Light == LightOverride.Colour ? (Color)ColorConverter.ConvertFromString(decision.Colour) : (Color?)null, decision.Light == LightOverride.Pulse);
                 SyncVolume(decision.Volume);
                 if (DateTime.UtcNow < retryAt) return;
@@ -182,7 +183,7 @@ namespace Stagehand
                 case LookStep.Restore:
                     if (look.ThemeTouched && library.Themes.Any(theme => theme.Id == look.BaseTheme))
                     {
-                        await LightingProfiles.ApplyThemeAsync(look.BaseTheme);
+                        await LightingProfiles.ApplyThemeAsync(look.BaseTheme, step => { });
                         look.Hold(DateTime.UtcNow);
                     }
                     var restored = LightingProfiles.Load();
@@ -192,7 +193,7 @@ namespace Stagehand
                 case LookStep.Apply:
                     if (IsTheme(wanted))
                     {
-                        await LightingProfiles.ApplyThemeAsync(LookId(wanted));
+                        await LightingProfiles.ApplyThemeAsync(LookId(wanted), step => { });
                         look.Hold(DateTime.UtcNow);
                     }
                     else await LightingProfiles.ApplyProfileAsync(LookId(wanted));

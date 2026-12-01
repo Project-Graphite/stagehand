@@ -2,12 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Scene, SceneOptions, WidgetAlign, WidgetPlacement } from '../bridge.ts';
 import { baseHeight, baseWidth, widgetIcons } from '../scenes.ts';
 import { useStore } from '../store.tsx';
-import { ChoiceField, Field, pixels, SliderField, SwitchField } from './Field.tsx';
-import { Button, Icon, SegmentedControl, type IconName } from './ui/index.ts';
+import { ChoiceField, Field, percent, pixels, SliderField, SwitchField } from './Field.tsx';
+import { Button, Icon, IconButton, SegmentedControl, type IconName } from './ui/index.ts';
 import { WeatherSetup } from './WeatherSetup.tsx';
 
 type Patch = (patch: Partial<SceneOptions>) => void;
-export type Order = 'back' | 'backward' | 'forward' | 'front';
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -18,7 +17,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function ClockOptions({ options, set }: { options: SceneOptions; set: Patch }) {
+function ClockOptions({ options, set, tile, onTile }: { options: SceneOptions; set: Patch; tile: boolean; onTile: (tile: boolean) => void }) {
   return (
     <>
       <ChoiceField label="Hours" onChange={(value) => set({ ClockHour24: value === '24' })} options={[{ value: '24', label: '24 h' }, { value: '12', label: '12 h' }]} value={options.ClockHour24 ? '24' : '12'} />
@@ -26,6 +25,7 @@ function ClockOptions({ options, set }: { options: SceneOptions; set: Patch }) {
       <SwitchField checked={options.ClockDate} label="Date" onChange={(ClockDate) => set({ ClockDate })} />
       {options.ClockDate && <ChoiceField label="Date format" onChange={(ClockDateStyle) => set({ ClockDateStyle })} options={[{ value: 'Full', label: 'Saturday 28 November' }, { value: 'Short', label: 'Sat 28 Nov' }, { value: 'Numeric', label: 'Numbers' }]} value={options.ClockDateStyle} />}
       <ChoiceField label="Weight" onChange={(ClockWeight) => set({ ClockWeight })} options={[{ value: 'Light', label: 'Light' }, { value: 'Regular', label: 'Regular' }, { value: 'Bold', label: 'Bold' }]} value={options.ClockWeight} />
+      <SwitchField checked={tile} label="In a card" onChange={onTile} />
     </>
   );
 }
@@ -109,7 +109,7 @@ function AlignField({ label, choices, value, onChange }: { label: string; choice
   );
 }
 
-function NumberField({ label, value, min, max, unit, onChange }: { label: string; value: number; min: number; max: number; unit: string; onChange: (value: number) => void }) {
+function NumberField({ label, name, value, min, max, onChange }: { label: string; name: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
   const [draft, setDraft] = useState(String(Math.round(value)));
   useEffect(() => setDraft(String(Math.round(value))), [value]);
   const commit = () => {
@@ -118,18 +118,15 @@ function NumberField({ label, value, min, max, unit, onChange }: { label: string
     else setDraft(String(Math.round(value)));
   };
   return (
-    <label className="grid gap-1">
-      <span className="text-micro text-muted">{label}</span>
-      <span className="field flex items-center gap-1" data-size="small">
-        <input aria-label={label} className="w-full min-w-0 bg-transparent font-mono text-small text-ink outline-none" inputMode="numeric" max={max} min={min} onBlur={commit} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()} type="number" value={draft} />
-        <span className="text-micro text-faint">{unit}</span>
-      </span>
+    <label className="field flex items-center gap-2" data-size="small" title={name}>
+      <span className="mono-sm text-faint">{label}</span>
+      <input aria-label={name} className="w-full min-w-0 bg-transparent font-mono text-small text-ink outline-none" inputMode="numeric" max={max} min={min} onBlur={commit} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()} type="number" value={draft} />
     </label>
   );
 }
 
 const lyricSizes: { value: Scene['LyricSize']; label: string }[] = [
-  { value: 'Inherit', label: 'Same as other scenes' },
+  { value: 'Inherit', label: 'Default' },
   { value: 'S', label: 'S' },
   { value: 'M', label: 'M' },
   { value: 'L', label: 'L' },
@@ -141,14 +138,7 @@ const notes: Record<string, string> = {
   songline: 'Shows the song and its current line in one row.',
 };
 
-const orders: { value: Order; label: string }[] = [
-  { value: 'back', label: 'To back' },
-  { value: 'backward', label: 'Back one' },
-  { value: 'forward', label: 'Up one' },
-  { value: 'front', label: 'To front' },
-];
-
-export function ModuleInspector({ scene, item, first, last, onPlacement, onOrder, onRemove, onOptions, onScene }: { scene: Scene; item: WidgetPlacement; first: boolean; last: boolean; onPlacement: (patch: Partial<WidgetPlacement>) => void; onOrder: (order: Order) => void; onRemove: () => void; onOptions: Patch; onScene: (patch: Partial<Scene>) => void }) {
+export function ModuleInspector({ scene, item, onPlacement, onRemove, onOptions, onScene }: { scene: Scene; item: WidgetPlacement; onPlacement: (patch: Partial<WidgetPlacement>) => void; onRemove: () => void; onOptions: Patch; onScene: (patch: Partial<Scene>) => void }) {
   const { app } = useStore();
   const widget = item.Widget;
   const label = app.widgets.find((candidate) => candidate.id === widget)?.label ?? widget;
@@ -170,33 +160,29 @@ export function ModuleInspector({ scene, item, first, last, onPlacement, onOrder
 
       {notes[widget] && <p className="text-small text-muted">{notes[widget]}</p>}
 
-      <Group title="Size and position">
-        <div className="grid grid-cols-2 gap-2 pb-2">
-          <NumberField label="Left" max={baseWidth - item.Width} min={0} onChange={(X) => onPlacement({ X })} unit="px" value={item.X} />
-          <NumberField label="Top" max={baseHeight - item.Height} min={0} onChange={(Y) => onPlacement({ Y })} unit="px" value={item.Y} />
-          <NumberField label="Width" max={baseWidth - item.X} min={40} onChange={(Width) => onPlacement({ Width })} unit="px" value={item.Width} />
-          <NumberField label="Height" max={baseHeight - item.Y} min={40} onChange={(Height) => onPlacement({ Height })} unit="px" value={item.Height} />
-          <NumberField label="Scale" max={300} min={25} onChange={(scale) => onPlacement({ Scale: scale / 100 })} unit="%" value={item.Scale * 100} />
-        </div>
-        <p className="pb-1 text-micro text-muted">Scale sets how big the content is. It never grows past its box: make the box bigger for more.</p>
-        <Field label="Layer">
-          <div className="flex gap-1">
-            {orders.map((order) => (
-              <Button disabled={order.value === 'back' || order.value === 'backward' ? first : last} key={order.value} onClick={() => onOrder(order.value)} size="small" variant="secondary">
-                {order.label}
-              </Button>
-            ))}
-          </div>
-        </Field>
-      </Group>
-
       {widget === 'lyrics' && <ChoiceField hint="Overrides the size from Lyrics look in this scene only." label="Lyrics size" onChange={(LyricSize) => onScene({ LyricSize })} options={lyricSizes} value={scene.LyricSize} />}
-      {widget === 'clock' && <ClockOptions options={options} set={onOptions} />}
+      {widget === 'clock' && <ClockOptions onTile={(Tile) => onPlacement({ Tile })} options={options} set={onOptions} tile={item.Tile} />}
       {widget === 'pc' && <PcOptions options={options} set={onOptions} />}
       {widget === 'cover' && <CoverOptions options={options} set={onOptions} />}
       {widget === 'details' && <DetailsOptions options={options} set={onOptions} />}
       {widget === 'weather' && <WeatherOptions options={options} set={onOptions} />}
-      {widget === 'clock' && <SwitchField checked={item.Tile} label="In a card" onChange={(Tile) => onPlacement({ Tile })} />}
+
+      <Group title="Size and position">
+        <div className="grid grid-cols-2 gap-2 pb-2">
+          <NumberField label="X" max={baseWidth - item.Width} min={0} name="Left" onChange={(X) => onPlacement({ X })} value={item.X} />
+          <NumberField label="Y" max={baseHeight - item.Height} min={0} name="Top" onChange={(Y) => onPlacement({ Y })} value={item.Y} />
+          <NumberField label="W" max={baseWidth - item.X} min={40} name="Width" onChange={(Width) => onPlacement({ Width })} value={item.Width} />
+          <NumberField label="H" max={baseHeight - item.Y} min={40} name="Height" onChange={(Height) => onPlacement({ Height })} value={item.Height} />
+        </div>
+        <Field label="On the screen">
+          <div className="flex gap-1">
+            <IconButton icon="align-center" label="Centre across the screen" onClick={() => onPlacement({ X: Math.round((baseWidth - item.Width) / 2) })} size="small" />
+            <IconButton icon="align-middle" label="Centre down the screen" onClick={() => onPlacement({ Y: Math.round((baseHeight - item.Height) / 2) })} size="small" />
+            <IconButton icon="fill-width" label="Fill the screen's width" onClick={() => onPlacement({ X: 0, Width: baseWidth })} size="small" />
+          </div>
+        </Field>
+        <SliderField format={percent} hint="Never grows past its box: make the box bigger for more." label="Scale" max={3} min={0.25} onChange={(Scale) => onPlacement({ Scale })} reset={1} step={0.05} value={item.Scale} />
+      </Group>
 
       {widget !== 'lyrics' && !item.Tile && (
         <Group title="Alignment in its box">

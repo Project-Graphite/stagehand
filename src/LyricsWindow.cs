@@ -287,6 +287,17 @@ namespace Stagehand
         readonly DispatcherTimer steady = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(30) };
         bool animating, smooth, moving;
         double songLineRefreshAt;
+        const string FollowsLighting = "Lighting";
+        Func<Color?> lightingColour = () => null;
+        Func<GlitchMoment> glitchMoment = () => null;
+        Func<MusicLights> musicLights = () => null;
+        Color? shownLighting;
+        readonly DispatcherTimer lightingTick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        readonly DispatcherTimer mirrorTick = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+        readonly Canvas mirror = new Canvas { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        readonly SolidColorBrush washFill = new SolidColorBrush(), bandFill = new SolidColorBrush(), tearFill = new SolidColorBrush();
+        readonly LinearGradientBrush glowFill = new LinearGradientBrush(Colors.Transparent, Colors.Transparent, 90);
+        readonly System.Windows.Shapes.Rectangle wash = new System.Windows.Shapes.Rectangle(), band = new System.Windows.Shapes.Rectangle(), tear = new System.Windows.Shapes.Rectangle(), glow = new System.Windows.Shapes.Rectangle();
 
         public LyricsWindow(Settings settings)
         {
@@ -314,6 +325,13 @@ namespace Stagehand
             BuildClock();
             BuildWeather();
             BuildSongLine();
+            wash.Fill = washFill;
+            band.Fill = bandFill;
+            tear.Fill = tearFill;
+            glow.Fill = glowFill;
+            foreach (var shape in new[] { wash, band, tear, glow }) mirror.Children.Add(shape);
+            lightingTick.Tick += (s, e) => RefreshLighting();
+            mirrorTick.Tick += (s, e) => MirrorFrame();
             clockTick.Tick += (s, e) => UpdateClock();
             weather.Changed += UpdateWeather;
             ApplySettings();
@@ -349,13 +367,94 @@ namespace Stagehand
 
         SceneOptions Options => shown == null ? DefaultOptions : shown.Options;
 
-        Color Ink => Graphite.ParseColor(shown?.TextColor, Graphite.Ink);
+        Color LightingAccent => shownLighting is Color colour ? Lighten(colour, 0.45) : coverAccent;
 
-        Color ShownAccent => Graphite.ParseColor(shown?.Accent, coverAccent);
+        Color Ink => shown?.TextColor == FollowsLighting ? (shownLighting is Color colour ? Lighten(colour, 0.7) : Graphite.Ink) : Graphite.ParseColor(shown?.TextColor, Graphite.Ink);
 
-        Color VisualizerTint => shown.VisualizerColor == "Cover" ? coverAccent : Graphite.ParseColor(shown.VisualizerColor, ShownAccent);
+        Color ShownAccent => shown?.Accent == FollowsLighting ? LightingAccent : Graphite.ParseColor(shown?.Accent, coverAccent);
 
-        Color Highlight => Graphite.ParseColor(settings.LyricActiveColor, settings.HighlightColor == "Cover" ? ShownAccent : Ink);
+        Color VisualizerTint => shown.VisualizerColor == "Cover" ? coverAccent : shown.VisualizerColor == FollowsLighting ? LightingAccent : Graphite.ParseColor(shown.VisualizerColor, ShownAccent);
+
+        Color Highlight => Graphite.ParseColor(settings.LyricActiveColor, settings.HighlightColor == "Cover" ? ShownAccent : settings.HighlightColor == FollowsLighting ? LightingAccent : Ink);
+
+        bool UsesLighting => settings.HighlightColor == FollowsLighting || new[] { shown.Accent, shown.TextColor, shown.VisualizerColor }.Contains(FollowsLighting);
+
+        static Color Lighten(Color colour, double amount)
+        {
+            byte Lift(byte channel) => (byte)(channel + (255 - channel) * amount);
+            return Color.FromRgb(Lift(colour.R), Lift(colour.G), Lift(colour.B));
+        }
+
+        public void FollowLighting(Func<Color?> colour, Func<GlitchMoment> glitch, Func<MusicLights> music)
+        {
+            lightingColour = colour;
+            glitchMoment = glitch;
+            musicLights = music;
+            lightingTick.Start();
+        }
+
+        void RefreshLighting()
+        {
+            if (shown == null) return;
+            var colour = lightingColour();
+            if (colour != shownLighting)
+            {
+                shownLighting = colour;
+                if (UsesLighting)
+                {
+                    highlight = Highlight;
+                    ApplyInk();
+                    ShowHardware();
+                    UpdateClock();
+                }
+            }
+            var mirrored = shown.MirrorLighting && !blackout && IsVisible && ((shown.MirrorGlitch && glitchMoment() != null) || (shown.MirrorMusic && musicLights() != null));
+            if (mirrored == mirrorTick.IsEnabled) return;
+            mirrorTick.IsEnabled = mirrored;
+            mirror.Visibility = mirrored ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void PlaceMirror()
+        {
+            sceneLayer.Children.Remove(mirror);
+            sceneLayer.Children.Insert(shown.MirrorLayer == "Over" ? sceneLayer.Children.Count : sceneLayer.Children.IndexOf(content), mirror);
+            var lyrics = PlacementOf(SceneWidgets.Lyrics);
+            var whole = new RectangleGeometry(new Rect(0, 0, designWidth, designHeight));
+            mirror.Clip = shown.MirrorLayer == "Over" && lyrics != null ? new CombinedGeometry(GeometryCombineMode.Exclude, whole, new RectangleGeometry(new Rect(lyrics.X, lyrics.Y, lyrics.Width, lyrics.Height))) : null;
+            wash.Width = tear.Width = glow.Width = designWidth;
+            wash.Height = band.Height = designHeight;
+            glow.Height = designHeight * 0.45;
+            Canvas.SetTop(glow, designHeight * 0.55);
+        }
+
+        void MirrorFrame()
+        {
+            var glitch = shown.MirrorGlitch ? glitchMoment() : null;
+            var music = shown.MirrorMusic ? musicLights() : null;
+            var strength = shown.MirrorIntensity;
+            void Paint(System.Windows.Shapes.Rectangle shape, SolidColorBrush fill, Color? colour, double alpha)
+            {
+                shape.Visibility = colour == null ? Visibility.Collapsed : Visibility.Visible;
+                if (colour is Color shade) fill.Color = Color.FromArgb((byte)(255 * Math.Min(1, alpha * strength)), shade.R, shade.G, shade.B);
+            }
+            Paint(wash, washFill, glitch?.Flash ?? (glitch != null && glitch.Dark ? Colors.Black : (Color?)null), glitch?.Flash != null ? 0.55 : 0.5);
+            Paint(band, bandFill, glitch?.Strobe, 0.5);
+            Paint(tear, tearFill, glitch?.Tear, 0.45);
+            if (glitch != null)
+            {
+                Canvas.SetLeft(band, glitch.StrobeFrom * designWidth);
+                band.Width = Math.Max(1, (glitch.StrobeTo - glitch.StrobeFrom) * designWidth);
+                Canvas.SetLeft(tear, glitch.TearShift * designWidth * 0.3);
+                Canvas.SetTop(tear, glitch.TearFrom * designHeight);
+                tear.Height = Math.Max(1, (glitch.TearTo - glitch.TearFrom) * designHeight);
+            }
+            glow.Visibility = music == null ? Visibility.Collapsed : Visibility.Visible;
+            if (music == null) return;
+            var tint = music.Shade ?? shownLighting ?? coverAccent;
+            var level = Math.Round(Math.Min(1, music.BeatLevel) * 40) / 40;
+            glowFill.GradientStops[0].Color = Color.FromArgb(0, tint.R, tint.G, tint.B);
+            glowFill.GradientStops[1].Color = Color.FromArgb((byte)(255 * Math.Min(1, 0.9 * level * strength)), tint.R, tint.G, tint.B);
+        }
 
         Color Inactive
         {
@@ -901,6 +1000,7 @@ namespace Stagehand
             }
             ApplyVisualizerLook();
             ApplyInk();
+            PlaceMirror();
             UpdateBackgroundPlayback();
             if (wallpaper) ShowThroughToDesktop();
             var file = wallpaper ? shown.WallpaperFile : "";
@@ -1095,8 +1195,7 @@ namespace Stagehand
                 best = Color.FromRgb(bytes[i + 2], bytes[i + 1], bytes[i]);
             }
             if (bestChroma < 40) return Graphite.Ink;
-            byte Lift(byte channel) => (byte)(channel + (255 - channel) * 0.45);
-            return Color.FromRgb(Lift(best.R), Lift(best.G), Lift(best.B));
+            return Lighten(best, 0.45);
         }
 
         void SwapCover(BitmapSource tiny)

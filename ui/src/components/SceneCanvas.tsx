@@ -1,8 +1,10 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Scene, WidgetAlign, WidgetPlacement } from '../bridge.ts';
 import { baseHeight, baseWidth, designSize, placementsOf, scrimOf, widgetIcons } from '../scenes.ts';
 import { useStore } from '../store.tsx';
+import { followsLighting, lighten } from '../lighting.ts';
 import { BackdropPreview, scrimBackground } from './BackdropPreview.tsx';
+import { useActiveLighting } from './LightingLink.tsx';
 import { Icon } from './ui/index.ts';
 import '../scene.css';
 
@@ -14,7 +16,10 @@ const muted = '#9a9ca6';
 function useStage(scene: Scene) {
   const { settings, app } = useStore();
   const design = designSize(app.lyricsScreen);
+  const link = useActiveLighting();
+  const linked = (value: string, amount: number, fallback: string) => (value === followsLighting ? (link.colour ? lighten(link.colour, amount) : fallback) : value || fallback);
   return {
+    colours: { ink: linked(scene.TextColor, 0.7, '#ececef'), accent: linked(scene.Accent, 0.45, '#f7c23b') },
     look: scene.UseSharedBackground ? settings.Backdrop : scene,
     design,
     placements: placementsOf(scene, app.layouts, design),
@@ -43,10 +48,8 @@ function Fitted({ item, natural, padding, max, stretch = false, fitWidth = true,
 
 const bar = (width: string, height: number, background: string, opacity = 1) => <span className="block rounded-full" style={{ width, height: u(height), background, opacity }} />;
 
-function Glyph({ item, scene }: { item: WidgetPlacement; scene: Scene }) {
+function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacement; scene: Scene; colours: { ink: string; accent: string } }) {
   const options = scene.Options;
-  const ink = scene.TextColor || '#ececef';
-  const accent = scene.Accent || '#f7c23b';
   const widget = item.Widget;
 
   if (widget === 'lyrics') {
@@ -182,12 +185,12 @@ function Stage({ scene, scrim, children, className = '', grid: showGrid = false 
 const positionOf = (item: WidgetPlacement): CSSProperties => ({ left: `${(item.X / baseWidth) * 100}%`, top: `${(item.Y / baseHeight) * 100}%`, width: `${(item.Width / baseWidth) * 100}%`, height: `${(item.Height / baseHeight) * 100}%` });
 
 export function SceneThumb({ scene, className = '' }: { scene: Scene; className?: string }) {
-  const { placements, scrim } = useStage(scene);
+  const { placements, scrim, colours } = useStage(scene);
   return (
     <Stage className={className} scene={scene} scrim={scrim}>
       {placements.map((item) => (
         <div className="absolute overflow-hidden" key={item.Widget} style={positionOf(item)}>
-          <Glyph item={item} scene={scene} />
+          <Glyph colours={colours} item={item} scene={scene} />
         </div>
       ))}
     </Stage>
@@ -209,6 +212,7 @@ interface Drag {
 interface Draft {
   item: WidgetPlacement;
   guides: { x: number[]; y: number[] };
+  resizing?: boolean;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -259,19 +263,38 @@ function resizeBox(base: WidgetPlacement, handle: Handle, dx: number, dy: number
 
 const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-export function SceneCanvas({ scene, selected, onSelect, onChange }: { scene: Scene; selected: string; onSelect: (widget: string) => void; onChange: (placements: WidgetPlacement[]) => void }) {
-  const { placements, scrim, labels } = useStage(scene);
+export function SceneCanvas({ scene, selected, snap, showGrid, onSelect, onChange, onRemove }: { scene: Scene; selected: string; snap: boolean; showGrid: boolean; onSelect: (widget: string) => void; onChange: (placements: WidgetPlacement[]) => void; onRemove: (widget: string) => void }) {
+  const { placements, scrim, labels, colours } = useStage(scene);
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const pointer = useRef({ x: 0, y: 0, free: false });
   const frame = useRef(0);
   const latest = useRef<Draft | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [width, setWidth] = useState(0);
 
   const show = (next: Draft | null) => {
     latest.current = next;
     setDraft(next);
   };
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setWidth(entry!.contentRect.width));
+    observer.observe(root.current!);
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || !drag.current) return;
+      event.stopPropagation();
+      drag.current = null;
+      cancelAnimationFrame(frame.current);
+      show(null);
+    };
+    window.addEventListener('keydown', escape, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('keydown', escape, true);
+    };
+  }, []);
+
   const commit = () => {
     const item = latest.current?.item;
     show(null);
@@ -284,9 +307,9 @@ export function SceneCanvas({ scene, selected, onSelect, onChange }: { scene: Sc
     const rect = root.current!.getBoundingClientRect();
     const dx = ((pointer.current.x - current.x) / rect.width) * baseWidth;
     const dy = ((pointer.current.y - current.y) / rect.height) * baseHeight;
-    const tolerance = pointer.current.free ? null : (6 / rect.width) * baseWidth;
+    const tolerance = !snap || pointer.current.free ? null : (6 / rect.width) * baseWidth;
     const others = placements.filter((candidate) => candidate.Widget !== current.widget);
-    show(current.handle ? resizeBox(current.base, current.handle, dx, dy, others, tolerance) : moveBox(current.base, dx, dy, others, tolerance));
+    show(current.handle ? { ...resizeBox(current.base, current.handle, dx, dy, others, tolerance), resizing: true } : moveBox(current.base, dx, dy, others, tolerance));
   };
   const begin = (event: PointerEvent, widget: string, handle: Handle | null) => {
     if (event.button !== 0) return;
@@ -311,7 +334,11 @@ export function SceneCanvas({ scene, selected, onSelect, onChange }: { scene: Sc
     drag.current = null;
     commit();
   };
-  const nudge = (event: KeyboardEvent, item: WidgetPlacement) => {
+  const keys = (event: KeyboardEvent, item: WidgetPlacement) => {
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      return onRemove(item.Widget);
+    }
     const step = arrows[event.key];
     if (!step) return;
     event.preventDefault();
@@ -321,10 +348,12 @@ export function SceneCanvas({ scene, selected, onSelect, onChange }: { scene: Sc
 
   const shown = placements.map((item) => (draft?.item.Widget === item.Widget ? draft.item : item));
   const active = shown.find((item) => item.Widget === selected);
+  const rendered = (size: number) => (size / baseWidth) * width;
+  const crowded = (handle: Handle) => (handle === 'e' || handle === 'w' ? rendered(active!.Height) < 36 : handle === 'n' || handle === 's' ? rendered(active!.Width) < 36 : false);
 
   return (
-    <div className="stage-canvas relative select-none" ref={root}>
-      <Stage grid={draft !== null} scene={scene} scrim={scrim}>
+    <div className="stage-canvas relative select-none" onPointerDown={() => onSelect('')} ref={root}>
+      <Stage grid={showGrid || draft !== null} scene={scene} scrim={scrim}>
         {shown.map((item, index) => (
           <div
             aria-label={`${labels[item.Widget] ?? item.Widget}, ${Math.round(item.X)}, ${Math.round(item.Y)}, ${Math.round(item.Width)} by ${Math.round(item.Height)}`}
@@ -332,10 +361,11 @@ export function SceneCanvas({ scene, selected, onSelect, onChange }: { scene: Sc
             className="stage-module"
             key={item.Widget}
             onFocus={() => onSelect(item.Widget)}
-            onKeyDown={(event) => nudge(event, item)}
+            onKeyDown={(event) => keys(event, item)}
             onKeyUp={(event) => arrows[event.key] && commit()}
             onPointerCancel={end}
             onPointerDown={(event) => {
+              event.stopPropagation();
               onSelect(item.Widget);
               begin(event, item.Widget, null);
             }}
@@ -345,7 +375,7 @@ export function SceneCanvas({ scene, selected, onSelect, onChange }: { scene: Sc
             style={{ ...positionOf(item), zIndex: index + 1 }}
             tabIndex={0}
           >
-            <Glyph item={item} scene={scene} />
+            <Glyph colours={colours} item={item} scene={scene} />
             <span className="stage-chip">
               <Icon name={widgetIcons[item.Widget] ?? 'square'} size={11} />
               {labels[item.Widget] ?? item.Widget}
@@ -354,25 +384,28 @@ export function SceneCanvas({ scene, selected, onSelect, onChange }: { scene: Sc
         ))}
         {active && (
           <div className="stage-frame" style={{ ...positionOf(active), zIndex: shown.length + 2 }}>
-            {handles.map((handle) => (
-              <div
-                aria-hidden="true"
-                className="stage-grip"
-                data-handle={handle}
-                key={handle}
-                onPointerCancel={end}
-                onPointerDown={(event) => {
-                  event.stopPropagation();
-                  begin(event, active.Widget, handle);
-                }}
-                onPointerMove={move}
-                onPointerUp={end}
-              />
-            ))}
+            {handles
+              .filter((handle) => !crowded(handle))
+              .map((handle) => (
+                <div
+                  aria-hidden="true"
+                  className="stage-grip"
+                  data-handle={handle}
+                  key={handle}
+                  onPointerCancel={end}
+                  onPointerDown={(event) => {
+                    event.stopPropagation();
+                    begin(event, active.Widget, handle);
+                  }}
+                  onPointerMove={move}
+                  onPointerUp={end}
+                />
+              ))}
+            {draft && <span className="stage-hud" data-below={active.Y < 40}>{draft.resizing ? `${Math.round(active.Width)} × ${Math.round(active.Height)}` : `${Math.round(active.X)}, ${Math.round(active.Y)}`}</span>}
           </div>
         )}
-        {draft?.guides.x.map((x) => <div className="stage-guide" data-axis="x" key={`x${x}`} style={{ left: `${(x / baseWidth) * 100}%`, zIndex: shown.length + 3 }} />)}
-        {draft?.guides.y.map((y) => <div className="stage-guide" data-axis="y" key={`y${y}`} style={{ top: `${(y / baseHeight) * 100}%`, zIndex: shown.length + 3 }} />)}
+        {draft?.guides.x.map((x) => <div className="stage-guide" data-axis="x" data-centre={x === baseWidth / 2} key={`x${x}`} style={{ left: `${(x / baseWidth) * 100}%`, zIndex: shown.length + 3 }} />)}
+        {draft?.guides.y.map((y) => <div className="stage-guide" data-axis="y" data-centre={y === baseHeight / 2} key={`y${y}`} style={{ top: `${(y / baseHeight) * 100}%`, zIndex: shown.length + 3 }} />)}
       </Stage>
     </div>
   );

@@ -1,9 +1,11 @@
 import { Button, Icon, Meter, OptionGrid, OptionTile, PageHeader, Section, SectionHeading, SegmentedControl, Toggle } from '../components/ui/index.ts';
 import { host } from '../bridge.ts';
 import { Favourites } from '../components/Favourites.tsx';
-import { ProfilePicker, ThemePicker } from '../components/Lighting.tsx';
+import { ProfilePicker } from '../components/Lighting.tsx';
 import { LivePreview } from '../components/LivePreview.tsx';
 import { NowPlayingCard } from '../components/NowPlayingCard.tsx';
+import { SceneThumb } from '../components/SceneCanvas.tsx';
+import { ThemesStrip } from '../components/Themes.tsx';
 import { fav, sleepChoices } from '../favourites.ts';
 import { time } from '../format.ts';
 import { usePc, useSleep, useStore } from '../store.tsx';
@@ -14,7 +16,7 @@ function CaseSwitches() {
   return (
     <Section title="Case">
       <Toggle checked={!caseState.lightsOff} favourite={fav.caseLights} label="RGB lighting" onChange={async (on) => setCaseState(await host.call('case.setLights', { on }))} />
-      <Toggle checked={!caseState.screensOff} description="Screens can take a few seconds to switch." favourite={fav.caseScreens} label="Screens" onChange={async (on) => setCaseState(await host.call('case.setScreens', { on }))} />
+      <Toggle checked={!caseState.screensOff} description="The fan, cooler and 9.2″ screens. They can take a few seconds to switch." favourite={fav.caseScreens} label="Screens" onChange={async (on) => setCaseState(await host.call('case.setScreens', { on }))} />
     </Section>
   );
 }
@@ -26,7 +28,6 @@ function Lighting() {
     <Section title="Lighting">
       <Toggle checked={settings.MusicSync} description="Lights follow the music while it plays." favourite={fav.setting('MusicSync')} label="Music-synced lighting" onChange={(MusicSync) => update({ MusicSync })} />
       <ProfilePicker />
-      <ThemePicker />
     </Section>
   );
 }
@@ -43,7 +44,7 @@ function SceneSwitch() {
         </OptionTile>
         {settings.Scenes.map((scene) => (
           <OptionTile favourite={fav.scene(scene.Id)} key={scene.Id} label={scene.Name} onSelect={() => choose(scene.Id)} selected={settings.SceneOverride === scene.Id}>
-            <Icon className="text-muted" name="monitor" size={18} />
+            <SceneThumb scene={scene} />
           </OptionTile>
         ))}
       </OptionGrid>
@@ -118,6 +119,7 @@ export function Home() {
       <LivePreview />
       <NowPlayingCard />
       <Favourites />
+      <ThemesStrip />
       <div className="grid grid-cols-2 items-start gap-x-4 gap-y-6">
         <SceneSwitch />
         <SleepTimer />

@@ -33,14 +33,14 @@ export function NameDialog({ title, initial, onClose, onSubmit }: { title: strin
   );
 }
 
-export function ProfilePreview({ profile }: { profile: LightingProfile }) {
+export function ProfilePreview({ profile, size }: { profile: LightingProfile; size?: 'thin' }) {
   const { lighting } = useStore();
   const effects = lighting!.effects;
-  if (profile.Together) return <EffectStrip colours={stripColours(profile.All)} effect={profile.All.Effect} />;
+  if (profile.Together) return <EffectStrip colours={stripColours(profile.All)} effect={profile.All.Effect} size={size} />;
   const colours = profileColours(profile, effects);
   const step = 100 / colours.length;
   return (
-    <div aria-hidden="true" className="fx">
+    <div aria-hidden="true" className="fx" data-size={size}>
       <div className="fx-fill" style={{ background: `linear-gradient(90deg, ${colours.map((colour, index) => `${colour} ${index * step}% ${(index + 1) * step}%`).join(', ')})` }} />
     </div>
   );

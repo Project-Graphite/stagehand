@@ -2,7 +2,7 @@ import { Disclosure, EmptyState, PageHeader, SectionHeading, Tabs, Toggle } from
 import { useState } from 'react';
 import { host, type CaseDevice, type Settings } from '../bridge.ts';
 import { fav } from '../favourites.ts';
-import { ThemesSection } from '../components/Lighting.tsx';
+import { ThemesSection } from '../components/Themes.tsx';
 import { MusicSyncPanel } from '../components/MusicSyncPanel.tsx';
 import { ProfileCards } from '../components/ProfileCards.tsx';
 import { ProfileEditor } from '../components/ProfileEditor.tsx';
@@ -46,7 +46,7 @@ function Profiles() {
 
 export function Lights() {
   const { caseState, setCaseState } = useStore();
-  const [tab, setTab] = useState<Tab>('profiles');
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab') === 'themes' ? 'themes' : 'profiles'));
 
   if (!caseState.available) {
     return (
@@ -61,11 +61,11 @@ export function Lights() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Lights" />
+      <PageHeader title="Lights">Profiles, whole-rig themes and music sync for the case lighting.</PageHeader>
       <div className="grid gap-2.5">
         <div className="panel-rows">
           <Toggle checked={!caseState.lightsOff} favourite={fav.caseLights} label="RGB lighting" onChange={async (on) => setCaseState(await host.call('case.setLights', { on }))} />
-          <Toggle checked={!caseState.screensOff} description="Screens can take a few seconds to switch." favourite={fav.caseScreens} label="Screens" onChange={async (on) => setCaseState(await host.call('case.setScreens', { on }))} />
+          <Toggle checked={!caseState.screensOff} description="The fan, cooler and 9.2″ screens. They can take a few seconds to switch." favourite={fav.caseScreens} label="Screens" onChange={async (on) => setCaseState(await host.call('case.setScreens', { on }))} />
         </div>
         {(caseState.lightDevices.length > 0 || caseState.screenDevices.length > 0) && (
           <Disclosure description="Untick anything the switches should leave alone." title="What the switches control">

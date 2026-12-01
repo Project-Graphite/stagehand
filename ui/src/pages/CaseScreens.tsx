@@ -6,6 +6,8 @@ import { CoolerThemeEditor } from '../components/CoolerThemeEditor.tsx';
 import { ScreenPicker, type Choice } from '../components/ScreenPicker.tsx';
 import { ScreenPreview } from '../components/ScreenPreview.tsx';
 import { Chooser } from '../components/WallpaperPicker.tsx';
+import { LinkedBadge } from '../components/LightingLink.tsx';
+import { fav } from '../favourites.ts';
 import { templateLabel } from '../format.ts';
 import { useStore } from '../store.tsx';
 
@@ -132,7 +134,7 @@ function FanScreens({ group, act }: { group: FanGroup; act: Act }) {
 const coolerLooks: { kind: '2d' | '3d' | 'theme'; title: string; list: 'cooler2d' | 'cooler3d' | 'theme'; icon: IconName }[] = [
   { kind: '2d', title: '2D template', list: 'cooler2d', icon: 'image' },
   { kind: '3d', title: '3D scene', list: 'cooler3d', icon: 'disc' },
-  { kind: 'theme', title: 'Theme', list: 'theme', icon: 'sparkles' },
+  { kind: 'theme', title: 'Layout', list: 'theme', icon: 'sparkles' },
 ];
 
 const saverModes: { value: CoolerScreensaver['mode']; label: string }[] = [
@@ -149,7 +151,7 @@ function LookTile({ title, detail, icon, showing, onSelect }: { title: string; d
     <button aria-pressed={showing} className="tile" onClick={onSelect} type="button">
       <span className="flex items-center justify-between text-muted">
         <Icon name={icon} size={20} />
-        {showing && <Badge tone="live">Showing</Badge>}
+        {showing && <Badge tone="accent">Showing</Badge>}
       </span>
       <span className="grid">
         <span className="text-small">{title}</span>
@@ -160,6 +162,7 @@ function LookTile({ title, detail, icon, showing, onSelect }: { title: string; d
 }
 
 function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
+  const { settings, update } = useStore();
   const [picking, setPicking] = useState<(typeof coolerLooks)[number] | null>(null);
   const [editing, setEditing] = useState(false);
   const [wallpapers, setWallpapers] = useState<WallpaperItem[]>([]);
@@ -170,7 +173,7 @@ function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
   const underTheme = cooler.look === 'theme';
   const chooseFile = (theme: boolean) => act(fitting, () => host.call('screens.cooler.background', { underTheme: theme }));
   const showWallpaper = (wallpaper: string, still: boolean) => act(fitting, () => host.call('screens.cooler.background', { underTheme, wallpaper, still }));
-  const applyTheme = (onBackground: boolean) => act('Applying the theme…', () => host.call('screens.cooler.apply', { kind: 'theme', id: cooler.themeInfoId, onBackground }));
+  const applyTheme = (onBackground: boolean) => act('Applying the layout…', () => host.call('screens.cooler.apply', { kind: 'theme', id: cooler.themeInfoId, onBackground }));
   const saver = cooler.screensaver;
   const setSaver = (patch: Partial<CoolerScreensaver>) => act('', () => host.call('screens.cooler.screensaver', { ...saver, ...patch }));
   const closeEditor = useCallback(() => setEditing(false), []);
@@ -212,29 +215,49 @@ function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
                 </Button>
               }
               description="The clock, temperatures and other readings drawn over the picture."
-              title="Theme"
+              title="Layout"
             />
           </div>
           <div className="panel-rows">
-            <Row hint={templateLabel(cooler.themeInfoId)} label="Theme">
+            <Row hint={templateLabel(cooler.themeInfoId)} label="Layout">
               <Button onClick={() => setPicking(coolerLooks[2]!)} size="small" variant="secondary">
                 Change
               </Button>
             </Row>
-            <Row hint={cooler.background ? undefined : 'Choosing your background asks for a picture or video first.'} label="Behind the theme">
+            <Row hint={cooler.background ? undefined : 'Choosing your background asks for a picture or video first.'} label="Behind the layout">
               <SegmentedControl
-                label="Behind the theme"
+                label="Behind the layout"
                 onChange={(behind) => (behind === 'yours' && !cooler.background ? chooseFile(true) : applyTheme(behind === 'yours'))}
                 options={[
-                  { value: 'own', label: "The theme's own" },
+                  { value: 'own', label: "The layout's own" },
                   { value: 'yours', label: 'Your background' },
                 ]}
                 value={underTheme && cooler.themeOnBackground ? 'yours' : 'own'}
               />
             </Row>
+            <Toggle
+              checked={settings.CoolerLightingColours !== 'Off'}
+              description="Recolours the layout whenever the lighting profile changes. The cooler redraws it, which can take a few seconds."
+              favourite={fav.setting('CoolerLightingColours')}
+              label="Match the active lighting"
+              onChange={(on) => update({ CoolerLightingColours: on ? 'Accent' : 'Off' })}
+            />
+            {settings.CoolerLightingColours !== 'Off' && (
+              <Row hint={<LinkedBadge />} label="Recolour">
+                <SegmentedControl
+                  label="Recolour"
+                  onChange={(CoolerLightingColours) => update({ CoolerLightingColours })}
+                  options={[
+                    { value: 'Accent', label: 'Accent only' },
+                    { value: 'All', label: 'Accent and text' },
+                  ]}
+                  value={settings.CoolerLightingColours}
+                />
+              </Row>
+            )}
           </div>
           <div className="pt-3">
-            <SectionHeading description="Cropped to fill the 2288 × 1080 screen. It shows on its own or behind the theme." title="Your background" />
+            <SectionHeading description="Cropped to fill the 2288 × 1080 screen. It shows on its own or behind the layout." title="Your background" />
           </div>
           <div className="panel-rows">
             <div className="panel-row flex flex-wrap items-center gap-4">
@@ -245,7 +268,7 @@ function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
               )}
               <div className="min-w-0 flex-1 basis-40">
                 <p className="truncate text-body">{cooler.background ? cooler.background.name : 'None yet'}</p>
-                <p className="text-small text-muted">{underTheme ? 'Goes behind the theme.' : 'Shows on its own.'}</p>
+                <p className="text-small text-muted">{underTheme ? 'Goes behind the layout.' : 'Shows on its own.'}</p>
               </div>
               <Button icon="upload" onClick={() => chooseFile(underTheme)} size="small" variant="secondary">
                 Picture or video
@@ -301,7 +324,7 @@ function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
         <ScreenPicker
           current={currentId[picking.kind]}
           kind={picking.list}
-          onChoose={(item) => act(picking.kind === 'theme' ? 'Applying the theme…' : 'Applying…', () => host.call('screens.cooler.apply', { kind: picking.kind, id: item.id, onBackground: cooler.themeOnBackground }))}
+          onChoose={(item) => act(picking.kind === 'theme' ? 'Applying the layout…' : 'Applying…', () => host.call('screens.cooler.apply', { kind: picking.kind, id: item.id, onBackground: cooler.themeOnBackground }))}
           onClose={() => setPicking(null)}
           title={`Choose a ${picking.title.toLowerCase()}`}
           wide={picking.kind !== '3d'}
@@ -314,7 +337,7 @@ function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
           onClose={closeEditor}
           onSave={() => {
             setEditing(false);
-            act('Applying the theme…', () => host.call('screens.cooler.theme.save', { id: cooler.themeInfoId, onBackground: cooler.themeOnBackground }));
+            act('Applying the layout…', () => host.call('screens.cooler.theme.save', { id: cooler.themeInfoId, onBackground: cooler.themeOnBackground }));
           }}
           title={templateLabel(cooler.themeInfoId)}
         />
@@ -347,7 +370,7 @@ function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
 }
 
 export function CaseScreens() {
-  const { caseState } = useStore();
+  const { caseState, setCaseState } = useStore();
   const [state, setState] = useState<ScreensState | null>(null);
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
@@ -389,7 +412,7 @@ export function CaseScreens() {
   if (!state) {
     return (
       <div className="grid gap-6">
-        <PageHeader title="Case screens" />
+        <PageHeader title="Fans and cooler" />
         {problem ? (
           <EmptyState icon="panel" title="L-Connect 3 isn't running">
             Stagehand changes the fan and cooler screens through Lian Li L-Connect 3. Start it, then reopen this page.
@@ -404,7 +427,7 @@ export function CaseScreens() {
   if (state.fans.length === 0 && !state.cooler) {
     return (
       <div className="grid gap-6">
-        <PageHeader title="Case screens" />
+        <PageHeader title="Fans and cooler" />
         <EmptyState icon="panel" title="No fan or cooler screens found">
           L-Connect 3 doesn't list any LCD fans or a HydroShift II OLED Curve cooler. Stagehand shows them here once it does.
         </EmptyState>
@@ -417,7 +440,7 @@ export function CaseScreens() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Case screens">The LCD fans and the cooler screen, through L-Connect 3.</PageHeader>
+      <PageHeader title="Fans and cooler">The LCD fan screens and the cooler screen, through L-Connect 3.</PageHeader>
       {both && (
         <Tabs
           label="Screens"
@@ -429,7 +452,18 @@ export function CaseScreens() {
           value={tab}
         />
       )}
-      {caseState.screensOff && <Banner tone="info">The Screens switch on Home is off, so these screens may be dark.</Banner>}
+      {caseState.screensOff && (
+        <Banner
+          action={
+            <Button onClick={async () => setCaseState(await host.call('case.setScreens', { on: true }))} size="small" variant="secondary">
+              Turn screens on
+            </Button>
+          }
+          tone="info"
+        >
+          The Screens switch is off, so these screens may be dark.
+        </Banner>
+      )}
       {working && <Working message={working} />}
       {notice && <Banner title={notice} tone="danger" />}
       {section === 'fans' && state.fans.map((group) => <FanScreens act={act} group={group} key={group.hubId} />)}

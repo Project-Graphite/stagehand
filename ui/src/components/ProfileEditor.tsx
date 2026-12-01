@@ -7,6 +7,7 @@ import { useStore } from '../store.tsx';
 import { Range } from './Controls.tsx';
 import { EffectEditor } from './EffectEditor.tsx';
 import { EffectStrip } from './EffectStrip.tsx';
+import { MirrorStatus } from './LightingLink.tsx';
 
 const gainChannels = [
   { key: 'Red', letter: 'R' },
@@ -146,7 +147,7 @@ function DeviceCard({ device, name, index, grip, profile, effects, onChange, onC
 }
 
 export function ProfileEditor() {
-  const { lighting, setLighting, caseState } = useStore();
+  const { lighting, setLighting, caseState, setCaseState } = useStore();
   const active = lighting?.profiles.find((profile) => profile.Id === lighting.activeProfile);
   const [draft, setDraft] = useState<LightingProfile | undefined>(active);
   const [error, setError] = useState('');
@@ -192,7 +193,18 @@ export function ProfileEditor() {
   return (
     <div className="grid gap-8">
       {error && <Banner tone="danger">{error}</Banner>}
-      {caseState.lightsOff && <Banner tone="info">The lights are off. Changes apply when you turn them back on.</Banner>}
+      {caseState.lightsOff && (
+        <Banner
+          action={
+            <Button onClick={async () => setCaseState(await host.call('case.setLights', { on: true }))} size="small" variant="secondary">
+              Turn lights on
+            </Button>
+          }
+          tone="info"
+        >
+          The lights are off. Changes apply when you turn them back on.
+        </Banner>
+      )}
       <section className="grid gap-2.5">
         <SectionHeading description="The same look everywhere, or each device on its own." title={`Look: ${draft.Name}`} />
         <div className="panel-rows">
@@ -208,7 +220,10 @@ export function ProfileEditor() {
             />
           </div>
           {draft.Together ? (
-            <EffectEditor effects={lighting.effects} onChange={(All) => edit({ ...draft, All })} value={draft.All} />
+            <>
+              <EffectEditor effects={lighting.effects} onChange={(All) => edit({ ...draft, All })} value={draft.All} />
+              {draft.All.Effect === 1000 && <MirrorStatus effect="glitch" />}
+            </>
           ) : (
             <Note>Open a device below to give it its own effect, colours, speed and brightness. Devices with identical settings share one continuous effect.</Note>
           )}

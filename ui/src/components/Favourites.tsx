@@ -5,7 +5,8 @@ import { parseFavourite, settingDefs, sleepChoices, type CoolerKind, type Settin
 import { templateLabel } from '../format.ts';
 import { useSleep, useStore } from '../store.tsx';
 import { Range } from './Controls.tsx';
-import { useApplyTheme, ThemeStrip } from './Lighting.tsx';
+import { SceneThumb } from './SceneCanvas.tsx';
+import { ThemePreview, useApplyTheme, useThemeTemplates } from './Themes.tsx';
 import { ProfilePreview } from './ProfileCards.tsx';
 import { Badge, Icon, IconButton, SectionHeading, SegmentedControl, Select, SortableList, Switch, type IconName } from './ui/index.ts';
 
@@ -131,7 +132,7 @@ function SceneCard({ handle, id }: { handle: Handle; id: string }) {
   const scene = settings.Scenes.find((candidate) => candidate.Id === id)!;
   return (
     <Card active={settings.SceneOverride === id} handle={handle} icon="monitor" title={scene.Name}>
-      <ApplyBody active={settings.SceneOverride === id} busy={state.busy} caption="Show on the case screen" error={state.error} onApply={() => run(async () => setSettings(await host.call('scene.apply', { id })))} preview={placeholder('monitor')} />
+      <ApplyBody active={settings.SceneOverride === id} busy={state.busy} caption="Show on the case screen" error={state.error} onApply={() => run(async () => setSettings(await host.call('scene.apply', { id })))} preview={<SceneThumb scene={scene} />} />
     </Card>
   );
 }
@@ -149,10 +150,11 @@ function ProfileCard({ handle, profile }: { handle: Handle; profile: LightingPro
 
 function ThemeCard({ handle, theme, apply, error }: { handle: Handle; theme: LightingTheme; apply: (theme: LightingTheme) => void; error: string }) {
   const { lighting } = useStore();
+  const templates = useThemeTemplates([theme]);
   const active = theme.Id === lighting?.activeTheme;
   return (
     <Card active={active} handle={handle} icon="sparkles" title={theme.Name}>
-      <ApplyBody active={active} busy={false} caption="Apply theme" disabled={!lighting?.available} error={error} onApply={() => apply(theme)} preview={<ThemeStrip theme={theme} />} />
+      <ApplyBody active={active} busy={false} caption="Apply theme" disabled={!lighting?.available} error={error} onApply={() => apply(theme)} preview={<ThemePreview templates={templates} theme={theme} />} />
     </Card>
   );
 }
@@ -322,7 +324,7 @@ export function Favourites() {
           renderItem={(id, { grip }) => resolve(id, { id, grip, remove: () => remove(id) })}
         />
       )}
-      {theme.dialog}
+      {theme.feedback}
     </section>
   );
 }

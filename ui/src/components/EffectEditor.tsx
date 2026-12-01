@@ -3,11 +3,11 @@ import { useState } from 'react';
 import type { EffectInfo, EffectSetting } from '../bridge.ts';
 import { Range } from './Controls.tsx';
 import { EffectStrip } from './EffectStrip.tsx';
+import { ledColours } from '../palettes.ts';
 
 const speedNames = ['Slowest', 'Slow', 'Medium', 'Fast', 'Fastest'];
 const amountNames = ['Subtle', 'Light', 'Medium', 'Heavy', 'Chaos'];
 const glitchColourNames = ['Base light', 'Accent', 'Flash'];
-const presetColours = ['#FF2D2D', '#FF7A00', '#FFD000', '#00E65A', '#00D9FF', '#2D6BFF', '#9B3DFF', '#FF2DAA', '#FFFFFF'];
 
 export function withEffect(effects: EffectInfo[], current: EffectSetting, id: number): EffectSetting {
   const info = effects.find((effect) => effect.Id === id)!;
@@ -29,7 +29,7 @@ function Colours({ value, names, onChange }: { value: EffectSetting; names?: str
         </div>
       )}
       {names && <p className="w-24 text-small text-muted">{names[slot]}</p>}
-      <ColorSwatches colors={presetColours} label={names?.[slot] ?? `Colour ${slot + 1}`} onChange={set} value={value.Colors[slot]!} />
+      <ColorSwatches colors={ledColours} label={names?.[slot] ?? `Colour ${slot + 1}`} onChange={set} value={value.Colors[slot]!} />
     </div>
   );
 }

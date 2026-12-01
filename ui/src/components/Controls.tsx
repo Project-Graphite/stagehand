@@ -2,6 +2,7 @@ import { Button, ColorSwatches, Kbd, Slider } from './ui/index.ts';
 import { useState } from 'react';
 import { host, type Settings } from '../bridge.ts';
 import { hotkeyLabel } from '../format.ts';
+import { ledColours } from '../palettes.ts';
 import { useStore } from '../store.tsx';
 
 export function Range({ label, value, min, max, step, format, onChange, className = 'w-72' }: { className?: string; label: string; value: number; min: number; max: number; step: number; format: (value: number) => string; onChange: (value: number) => void }) {
@@ -25,10 +26,8 @@ export function Range({ label, value, min, max, step, format, onChange, classNam
   );
 }
 
-const gameColors = ['#FF2D2D', '#FF7A00', '#FFD000', '#00E65A', '#00D9FF', '#2D6BFF', '#9B3DFF', '#FF2DAA', '#FFFFFF'];
-
 export function Swatches({ value, onChange }: { value: string; onChange: (color: string) => void }) {
-  return <ColorSwatches colors={gameColors} custom={false} label="Lighting colour" onChange={onChange} value={value} />;
+  return <ColorSwatches colors={ledColours} custom={false} label="Lighting colour" onChange={onChange} value={value} />;
 }
 
 const modifierKeys = new Set(['Control', 'Alt', 'Shift', 'Meta']);

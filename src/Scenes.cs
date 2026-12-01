@@ -82,6 +82,11 @@ namespace Stagehand
         public double Dim = 1;
         public string Accent = "";
         public string TextColor = "";
+        public bool MirrorLighting = false;
+        public bool MirrorGlitch = true;
+        public bool MirrorMusic = true;
+        public double MirrorIntensity = 0.35;
+        public string MirrorLayer = "Behind";
         public SceneOptions Options = new SceneOptions();
 
         public bool Uses(string widget) => Layout == SceneLayouts.Custom ? Placements.Any(placement => placement.Widget == widget) : Widgets.Contains(widget);

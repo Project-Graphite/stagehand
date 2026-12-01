@@ -39,6 +39,10 @@ namespace Stagehand
             Begin();
         }
 
+        public double BeatLevel => Math.Max(Math.Pow(analysis.Bass, 1.5), analysis.Beat);
+
+        public Color? Shade => settings.MusicSyncColor == "Rainbow" || (!classic && !fromProfile) ? tint : (Color?)null;
+
         protected override void Open() => spectrum = new AudioSpectrum(Bands);
 
         protected override void Close() => spectrum.Stop();
@@ -199,6 +203,8 @@ namespace Stagehand
         }
 
         public bool Wanted { get; private set; }
+
+        public MusicLights Lights => lights;
 
         public void Check()
         {
