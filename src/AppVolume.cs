@@ -64,18 +64,40 @@ namespace Stagehand
             {
                 return found;
             }
+            return Sessions(manager).Where(session => string.Equals(session.Key, name, StringComparison.OrdinalIgnoreCase)).Select(session => session.Value).ToList();
+        }
+
+        static IEnumerable<KeyValuePair<string, ISimpleAudioVolume>> Sessions(IAudioSessionManager2 manager)
+        {
             manager.GetSessionEnumerator(out var sessions);
             sessions.GetCount(out var count);
             for (var i = 0; i < count; i++)
             {
                 sessions.GetSession(i, out var session);
                 session.GetProcessId(out var processId);
+                if (processId == 0) continue;
                 string processName;
                 try { processName = Process.GetProcessById((int)processId).ProcessName; }
                 catch (ArgumentException) { continue; }
-                if (string.Equals(processName, name, StringComparison.OrdinalIgnoreCase)) found.Add((ISimpleAudioVolume)session);
+                catch (InvalidOperationException) { continue; }
+                yield return new KeyValuePair<string, ISimpleAudioVolume>(processName, (ISimpleAudioVolume)session);
             }
-            return found;
+        }
+
+        public static List<string> SessionApps() =>
+            CoreAudio.Activate<IAudioSessionManager2>(CoreAudio.Outputs, CoreAudio.Names(CoreAudio.Outputs)).SelectMany(manager => Sessions(manager)).Select(session => session.Key)
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToList();
+
+        public static void Silence(ICollection<string> apps, ICollection<string> outputs)
+        {
+            if (apps.Count == 0) return;
+            var context = Guid.Empty;
+            foreach (var session in CoreAudio.Activate<IAudioSessionManager2>(CoreAudio.Outputs, outputs).SelectMany(manager => Sessions(manager)))
+            {
+                if (!apps.Contains(session.Key, StringComparer.OrdinalIgnoreCase)) continue;
+                session.Value.GetMasterVolume(out var level);
+                if (level != 0) session.Value.SetMasterVolume(0, ref context);
+            }
         }
 
         public static double? Get(string appId)

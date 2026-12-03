@@ -217,6 +217,7 @@ namespace Stagehand
                 case "rules.delete": return AutomationRules.Delete((string)args["id"]).Rules;
                 case "rules.reorder": return AutomationRules.Reorder(json.ConvertToType<List<string>>(args["ids"])).Rules;
                 case "apps.running": return Automations.RunningApps();
+                case "audio.get": return new Dictionary<string, object> { ["microphones"] = CoreAudio.Names(CoreAudio.Microphones), ["outputs"] = CoreAudio.Names(CoreAudio.Outputs), ["apps"] = AppVolume.SessionApps() };
                 case "wallpaper.list": return WallpaperList();
                 case "weather.search": return await OpenMeteo.SearchCitiesAsync((string)args["query"]);
                 case "hotkey.set": return SetHotkey(args);

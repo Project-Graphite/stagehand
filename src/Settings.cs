@@ -133,6 +133,10 @@ namespace Stagehand
         public string HotkeyLights = "";
         public string HotkeyScreens = "";
         public double? MicGainDb = null;
+        public List<string> MicHoldDevices = new List<string>();
+        public int MicHoldPercent = 100;
+        public List<string> SilencedApps = new List<string>();
+        public List<string> SilencedOutputs = new List<string>();
         public bool MusicSync = false;
         public string MusicSyncMode = "Spectrum";
         public bool MusicSyncFans = true;

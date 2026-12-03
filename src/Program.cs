@@ -132,6 +132,7 @@ namespace Stagehand
                 _ = lighting.RestoreAfterStartupAsync();
                 new Routines(settings, window);
                 new MicControl(settings, app.Dispatcher);
+                new VolumeGuard(settings);
                 SpotifyLyrics.Listen(lyrics => window.Dispatcher.BeginInvoke(new Action(() => window.SetSpotifyLyrics(lyrics))));
                 var automations = new Automations(settings, window, new Gaming(window), lighting);
                 glitch = new GlitchSync(lighting, () => switches, () => music.Wanted);

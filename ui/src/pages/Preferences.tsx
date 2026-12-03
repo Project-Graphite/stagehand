@@ -1,6 +1,6 @@
-import { Button, Note, PageHeader, Row, Section, Select, Tabs, Toggle } from '../components/ui/index.ts';
-import { useState } from 'react';
-import { host } from '../bridge.ts';
+import { Button, IconButton, Note, PageHeader, Row, Section, Select, Tabs, TextField, Toggle } from '../components/ui/index.ts';
+import { useEffect, useState } from 'react';
+import { host, type AudioDevices } from '../bridge.ts';
 import { fav } from '../favourites.ts';
 import { HotkeyField, Range } from '../components/Controls.tsx';
 import { signed } from '../format.ts';
@@ -16,13 +16,75 @@ const howItWorks = [
 
 type TabId = 'general' | 'shortcuts' | 'microphone' | 'advanced' | 'about';
 
+function NameToggles({ title, names, chosen, onChange }: { title: string; names: string[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
+  return (
+    <div>
+      <p className="px-4 pt-3 text-small text-muted">{title}</p>
+      {[...new Set([...chosen, ...names])].sort().map((name) => (
+        <Toggle checked={chosen.includes(name)} key={name} label={name} onChange={(on) => onChange(on ? [...chosen, name] : chosen.filter((candidate) => candidate !== name))} />
+      ))}
+    </div>
+  );
+}
+
+function Microphone() {
+  const { settings, update, app } = useStore();
+  const [audio, setAudio] = useState<AudioDevices>({ microphones: [], outputs: [], apps: [] });
+  const [appName, setAppName] = useState('');
+  useEffect(() => void host.call('audio.get').then(setAudio), []);
+
+  const silence = () => {
+    const name = appName.trim().replace(/\.exe$/i, '');
+    setAppName('');
+    if (name && !settings.SilencedApps.some((silenced) => silenced.toLowerCase() === name.toLowerCase())) update({ SilencedApps: [...settings.SilencedApps, name] });
+  };
+
+  return (
+    <>
+      {app.hasMic && (
+        <Section title="Microphone" description="Saved inside the mic, so it applies in every app.">
+          <Row favourite={fav.setting('MicGainDb')} label="Gain">
+            <Range format={(value) => signed(value, 1, 'dB')} label="Microphone gain" max={12} min={-20} onChange={(MicGainDb) => update({ MicGainDb })} step={0.5} value={settings.MicGainDb ?? app.micGainDb ?? 0} />
+          </Row>
+        </Section>
+      )}
+      <Section title="Fixed level" description="Call apps such as Zoom, Teams and browsers move the Windows microphone level on their own. Stagehand puts it back within a tenth of a second.">
+        <Row label="Level">
+          <Range format={(value) => `${value}%`} label="Microphone level" max={100} min={0} onChange={(MicHoldPercent) => update({ MicHoldPercent })} step={1} value={settings.MicHoldPercent} />
+        </Row>
+        <NameToggles chosen={settings.MicHoldDevices} names={audio.microphones} onChange={(MicHoldDevices) => update({ MicHoldDevices })} title="Microphones to keep at this level" />
+      </Section>
+      <Section title="Silenced apps" description="These apps stay at 0 volume on the outputs you tick, which keeps them out of your microphone and stream mix.">
+        <Row hint="Pick an app that is playing sound, or type its name." label="Add an app">
+          <TextField aria-label="App name" className="w-56" list="audio-apps" onChange={(event) => setAppName(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && silence()} placeholder="Discord" size="small" value={appName} />
+          <datalist id="audio-apps">
+            {audio.apps.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+          <Button icon="plus" onClick={silence} size="small">
+            Add
+          </Button>
+        </Row>
+        {settings.SilencedApps.map((name) => (
+          <Row key={name} label={name}>
+            <IconButton icon="x" label={`Stop silencing ${name}`} onClick={() => update({ SilencedApps: settings.SilencedApps.filter((silenced) => silenced !== name) })} size="small" />
+          </Row>
+        ))}
+        <NameToggles chosen={settings.SilencedOutputs} names={audio.outputs} onChange={(SilencedOutputs) => update({ SilencedOutputs })} title="On these outputs" />
+        <Note>An app you remove stays at 0 until you raise it in the Windows volume mixer.</Note>
+      </Section>
+    </>
+  );
+}
+
 export function Preferences() {
   const { settings, update, app, setApp, caseState } = useStore();
   const [tab, setTab] = useState<TabId>('general');
   const tabs: { value: TabId; label: string }[] = [
     { value: 'general', label: 'General' },
     ...(caseState.available ? [{ value: 'shortcuts' as const, label: 'Shortcuts' }] : []),
-    ...(app.hasMic ? [{ value: 'microphone' as const, label: 'Microphone' }] : []),
+    { value: 'microphone', label: 'Microphone' },
     { value: 'advanced', label: 'Advanced' },
     { value: 'about', label: 'About' },
   ];
@@ -72,13 +134,7 @@ export function Preferences() {
         </Section>
       )}
 
-      {shown === 'microphone' && (
-        <Section title="Microphone" description="Saved inside the mic, so it applies in every app.">
-          <Row favourite={fav.setting('MicGainDb')} label="Gain">
-            <Range format={(value) => signed(value, 1, 'dB')} label="Microphone gain" max={12} min={-20} onChange={(MicGainDb) => update({ MicGainDb })} step={0.5} value={settings.MicGainDb ?? app.micGainDb ?? 0} />
-          </Row>
-        </Section>
-      )}
+      {shown === 'microphone' && <Microphone />}
 
       {shown === 'advanced' && (
         <>

@@ -37,6 +37,10 @@ const settings: Settings = {
   HotkeyLights: 'Ctrl+Alt+L',
   HotkeyScreens: '',
   MicGainDb: 0,
+  MicHoldDevices: ['SteelSeries Sonar - Microphone (SteelSeries Sonar Virtual Audio Device)'],
+  MicHoldPercent: 100,
+  SilencedApps: ['Discord'],
+  SilencedOutputs: ['SteelSeries Sonar - Microphone (SteelSeries Sonar Virtual Audio Device)'],
   MusicSync: true,
   MusicSyncMode: 'Spectrum',
   MusicSyncFans: true,
@@ -391,6 +395,11 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'rules.delete': ({ id }) => (rules = rules.filter((rule) => rule.Id !== id)),
   'rules.reorder': ({ ids }) => (rules = ids.map((id) => rules.find((rule) => rule.Id === id)!)),
   'apps.running': () => runningApps,
+  'audio.get': () => ({
+    microphones: ['Microphone (fifine AM8 Pro)', 'SteelSeries Sonar - Microphone (SteelSeries Sonar Virtual Audio Device)'],
+    outputs: ['Speakers (Creative Pebble Pro)', 'SteelSeries Sonar - Gaming (SteelSeries Sonar Virtual Audio Device)', 'SteelSeries Sonar - Microphone (SteelSeries Sonar Virtual Audio Device)'],
+    apps: ['chrome', 'Discord', 'Spotify'],
+  }),
   'wallpaper.list': () => ({
     available: true,
     items: ['Cyan Matrix', 'Zoro (Black and White)', 'Gold Sparkle Nebula', 'Neon Sunset', 'Retro Rain', 'Deep Space', 'Audio Bars', 'Pixel Beach'].map((title, index) => ({

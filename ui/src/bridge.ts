@@ -113,6 +113,10 @@ export interface Settings {
   HotkeyLights: string;
   HotkeyScreens: string;
   MicGainDb: number | null;
+  MicHoldDevices: string[];
+  MicHoldPercent: number;
+  SilencedApps: string[];
+  SilencedOutputs: string[];
   MusicSync: boolean;
   MusicSyncMode: 'Spectrum' | 'Pulse' | 'Wave' | 'Meter';
   MusicSyncFans: boolean;
@@ -198,6 +202,12 @@ export interface AppInfo {
   hotGpuTemperature: number;
   micGainDb: number | null;
   hasMic: boolean;
+}
+
+export interface AudioDevices {
+  microphones: string[];
+  outputs: string[];
+  apps: string[];
 }
 
 export interface QueuedTrack {
@@ -489,6 +499,7 @@ export interface HostMethods {
   'rules.delete': [{ id: string }, AutomationRule[]];
   'rules.reorder': [{ ids: string[] }, AutomationRule[]];
   'apps.running': [void, string[]];
+  'audio.get': [void, AudioDevices];
   'wallpaper.list': [void, WallpaperList];
   'weather.search': [{ query: string }, CityResult[]];
   'hotkey.set': [{ name: 'Lights' | 'Screens'; keyCode: number; ctrl: boolean; alt: boolean; shift: boolean; win: boolean }, Settings];
