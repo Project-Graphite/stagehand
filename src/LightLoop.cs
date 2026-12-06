@@ -310,7 +310,18 @@ namespace Stagehand
 
         protected static Color Gain(DeviceLighting setting, Color colour) => setting == null || !LightingPayload.HasGains(setting) ? colour : LightingPayload.Adjust(colour, setting);
 
-        protected static Color Warm(Color colour, int warmth)
+        protected static Color Correct(DeviceLighting setting, Color colour, int warmth)
+        {
+            var peak = Math.Max(colour.R, Math.Max(colour.G, colour.B));
+            if (peak == 0) return colour;
+            var scale = peak / 255.0;
+            byte Up(byte value) => (byte)Math.Min(255, Math.Round(value / scale));
+            byte Down(byte value) => (byte)Math.Round(value * scale);
+            var corrected = Warm(Gain(setting, Color.FromRgb(Up(colour.R), Up(colour.G), Up(colour.B))), warmth);
+            return Color.FromRgb(Down(corrected.R), Down(corrected.G), Down(corrected.B));
+        }
+
+        static Color Warm(Color colour, int warmth)
         {
             if (warmth == 0 || colour.R + colour.G + colour.B == 0) return colour;
             var strength = Math.Abs(warmth) / 100.0;

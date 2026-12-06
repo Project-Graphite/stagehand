@@ -89,11 +89,11 @@ namespace Stagehand
     {
         static DeviceLighting Correction(string id, Dictionary<string, object> openRgb)
         {
-            if (id.Contains(":")) return new DeviceLighting { Warmth = 15, Red = 100, Green = 85, Blue = 90 };
+            if (id.Contains(":")) return new DeviceLighting { Warmth = 5, Red = 100, Green = 85, Blue = 90 };
             if (openRgb == null) return null;
             switch (Convert.ToInt32(openRgb["Type"]))
             {
-                case 1: return new DeviceLighting { Warmth = -45, Red = 55, Green = 40, Blue = 200 };
+                case 1: return new DeviceLighting { Warmth = -40, Red = 55, Green = 40, Blue = 200 };
                 case 2: return new DeviceLighting { Warmth = -75, Red = 65, Green = 85, Blue = 175 };
             }
             switch ((string)openRgb["Name"])

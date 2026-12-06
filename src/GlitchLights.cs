@@ -283,7 +283,7 @@ namespace Stagehand
                 field.Render(now, leds, device.Reverse[zone]);
                 for (var led = 0; led < leds; led++, at += 4)
                 {
-                    var colour = Warm(Gain(device.Setting, Color.FromRgb(Channel(field.Output[led * 3]), Channel(field.Output[led * 3 + 1]), Channel(field.Output[led * 3 + 2]))), device.Warmth[zone]);
+                    var colour = Correct(device.Setting, Color.FromRgb(Channel(field.Output[led * 3]), Channel(field.Output[led * 3 + 1]), Channel(field.Output[led * 3 + 2])), device.Warmth[zone]);
                     device.Packet[at] = colour.R;
                     device.Packet[at + 1] = colour.G;
                     device.Packet[at + 2] = colour.B;

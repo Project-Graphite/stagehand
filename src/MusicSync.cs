@@ -184,7 +184,7 @@ namespace Stagehand
                     var place = (led + 0.5) / leds;
                     if (device.Reverse[zone]) place = 1 - place;
                     var shade = fromProfile && device.Palette != null ? MusicColours.Gradient(device.Palette, place) : tint;
-                    var colour = Cap(Warm(Gain(device.Setting, leds == 1 ? Pulse(shade) : Colour(style, shade, place, leds)), device.Warmth[zone]));
+                    var colour = Cap(Correct(device.Setting, leds == 1 ? Pulse(shade) : Colour(style, shade, place, leds), device.Warmth[zone]));
                     device.Packet[at] = colour.R;
                     device.Packet[at + 1] = colour.G;
                     device.Packet[at + 2] = colour.B;
