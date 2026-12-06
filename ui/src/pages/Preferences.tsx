@@ -1,9 +1,11 @@
-import { Button, IconButton, Note, PageHeader, Row, Section, Select, Tabs, TextField, Toggle } from '../components/ui/index.ts';
+import { Button, ColorSwatches, IconButton, Note, PageHeader, Row, Section, SegmentedControl, Select, Tabs, TextField, Toggle } from '../components/ui/index.ts';
 import { useEffect, useState } from 'react';
-import { host, type AudioDevices } from '../bridge.ts';
+import { host, type AudioDevices, type MicLight } from '../bridge.ts';
 import { fav } from '../favourites.ts';
-import { HotkeyField, Range } from '../components/Controls.tsx';
+import { CorrectionRows, HotkeyField, isCorrected, noCorrection, Range } from '../components/Controls.tsx';
+import { KeyboardSettings } from './Keyboard.tsx';
 import { signed } from '../format.ts';
+import { ledColours } from '../palettes.ts';
 import { useStore } from '../store.tsx';
 
 const howItWorks = [
@@ -14,7 +16,7 @@ const howItWorks = [
   ['Privacy', 'Only the song title, artist, album and length leave this PC, to look up lyrics on LRCLIB.'],
 ];
 
-type TabId = 'general' | 'shortcuts' | 'microphone' | 'advanced' | 'about';
+type TabId = 'general' | 'shortcuts' | 'microphone' | 'keyboard' | 'advanced' | 'about';
 
 function NameToggles({ title, names, chosen, onChange }: { title: string; names: string[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
   return (
@@ -24,6 +26,56 @@ function NameToggles({ title, names, chosen, onChange }: { title: string; names:
         <Toggle checked={chosen.includes(name)} key={name} label={name} onChange={(on) => onChange(on ? [...chosen, name] : chosen.filter((candidate) => candidate !== name))} />
       ))}
     </div>
+  );
+}
+
+const micModes: { value: MicLight['Mode']; label: string }[] = [
+  { value: 'Off', label: 'Off' },
+  { value: 'Colour', label: 'Own colour' },
+  { value: 'Case', label: 'Follow the case' },
+];
+
+function MicLighting() {
+  const { settings, update } = useStore();
+  const light = settings.MicLight;
+  const set = (patch: Partial<MicLight>) => update({ MicLight: { ...light, ...patch } });
+
+  return (
+    <Section
+      title="Mic lighting"
+      description="Stagehand drives the ring on the mic while it runs. Off hands it back to the mic's own light mode."
+      action={
+        light.Mode !== 'Off' && (
+          <Button disabled={!isCorrected(light)} onClick={() => set(noCorrection)} size="small" variant="text">
+            Reset correction
+          </Button>
+        )
+      }
+    >
+      <Row label="Lighting">
+        <SegmentedControl label="Mic lighting" onChange={(Mode) => set({ Mode })} options={micModes} value={light.Mode} />
+      </Row>
+      {light.Mode === 'Colour' && (
+        <Row label="Colour">
+          <ColorSwatches colors={ledColours} label="Mic colour" onChange={(Colour) => set({ Colour })} value={light.Colour} />
+        </Row>
+      )}
+      {light.Mode === 'Case' && (
+        <>
+          <Toggle checked={light.FollowGlitch} description="Flashes, strobes and tears land on the mic with the case." label="Follow the glitch effect" onChange={(FollowGlitch) => set({ FollowGlitch })} />
+          <Toggle checked={light.FollowMusic} description="Pulses to the beat in the music sync colour." label="Follow music sync" onChange={(FollowMusic) => set({ FollowMusic })} />
+        </>
+      )}
+      {light.Mode !== 'Off' && (
+        <>
+          <Toggle checked={light.OffWithCase} description="Goes dark with the lights shortcut and the sleep timer." label="Turn off with the case lights" onChange={(OffWithCase) => set({ OffWithCase })} />
+          <Row label="Brightness">
+            <Range format={(value) => `${value}%`} label="Mic brightness" max={100} min={0} onChange={(Brightness) => set({ Brightness })} step={5} value={light.Brightness} />
+          </Row>
+          <CorrectionRows device="Mic" light={light} onChange={set} />
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -48,6 +100,7 @@ function Microphone() {
           </Row>
         </Section>
       )}
+      {app.micLights && <MicLighting />}
       <Section title="Fixed level" description="Call apps such as Zoom, Teams and browsers move the Windows microphone level on their own. Stagehand puts it back within a tenth of a second.">
         <Row label="Level">
           <Range format={(value) => `${value}%`} label="Microphone level" max={100} min={0} onChange={(MicHoldPercent) => update({ MicHoldPercent })} step={1} value={settings.MicHoldPercent} />
@@ -85,6 +138,7 @@ export function Preferences() {
     { value: 'general', label: 'General' },
     ...(caseState.available ? [{ value: 'shortcuts' as const, label: 'Shortcuts' }] : []),
     { value: 'microphone', label: 'Microphone' },
+    ...(app.keyboard ? [{ value: 'keyboard' as const, label: 'Keyboard' }] : []),
     { value: 'advanced', label: 'Advanced' },
     { value: 'about', label: 'About' },
   ];
@@ -145,6 +199,8 @@ export function Preferences() {
       )}
 
       {shown === 'microphone' && <Microphone />}
+
+      {shown === 'keyboard' && <KeyboardSettings />}
 
       {shown === 'advanced' && (
         <>

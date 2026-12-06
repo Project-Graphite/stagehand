@@ -45,6 +45,8 @@ const settings: Settings = {
   MusicSyncMode: 'Spectrum',
   MusicSyncFans: true,
   CalibrateWhite: false,
+  MicLight: { Mode: 'Off', Colour: '#FFFFFF', Brightness: 100, OffWithCase: true, FollowGlitch: true, FollowMusic: true, Warmth: 0, Red: 100, Green: 100, Blue: 100 },
+  KeyboardLight: { Mode: 'Off', Effect: 1, Speed: 50, Colour: '#FFFFFF', Brightness: 100, OffWithCase: true, FollowGlitch: true, FollowMusic: true, Warmth: 0, Red: 100, Green: 100, Blue: 100 },
   Backdrop: { Background: 'Plain', MediaPath: '', MediaZoom: 1, MediaFocusX: 0.5, MediaFocusY: 0.5, WallpaperFile: '', Blur: 0, Brightness: 1, Saturation: 1 },
   BackdropMigrated: true,
   TransitionSeconds: 0.75,
@@ -304,6 +306,8 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
       hotGpuTemperature: 85,
       micGainDb: 0,
       hasMic: true,
+      micLights: true,
+      keyboard: true,
     },
   }),
   'settings.set': (patch) => Object.assign(settings, patch) && { ...settings },
@@ -426,6 +430,8 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'preview.place': () => undefined,
   'app.stop': () => undefined,
   'app.open': ({ url }) => void window.open(url),
+  'keyboard.get': () => ({ highestEffect: 24, macroCount: 16, macros: [...[104, 105, 0, 1, 2, 224, 1, 1, 6, 1, 3, 224, 0, 1, 4, 53, 48, 48, 124, 0], ...Array(14).fill(0)] }),
+  'keyboard.macros.save': ({ macros }) => macros,
 };
 
 export const mockHost: Host = {

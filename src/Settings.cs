@@ -141,6 +141,8 @@ namespace Stagehand
         public string MusicSyncMode = "Spectrum";
         public bool MusicSyncFans = true;
         public bool CalibrateWhite = false;
+        public MicLight MicLight = new MicLight();
+        public KeyboardLight KeyboardLight = new KeyboardLight();
         public Backdrop Backdrop = new Backdrop();
         public bool BackdropMigrated = false;
         public double TransitionSeconds = 0.75;

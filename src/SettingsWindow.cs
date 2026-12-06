@@ -221,6 +221,15 @@ namespace Stagehand
                 case "rules.delete": return AutomationRules.Delete((string)args["id"]).Rules;
                 case "rules.reorder": return AutomationRules.Reorder(json.ConvertToType<List<string>>(args["ids"])).Rules;
                 case "apps.running": return Automations.RunningApps();
+                case "keyboard.get":
+                    using (var keyboard = FindKeyboard())
+                        return new Dictionary<string, object> { ["highestEffect"] = keyboard.HighestEffect(), ["macroCount"] = keyboard.MacroCount, ["macros"] = keyboard.ReadMacros() };
+                case "keyboard.macros.save":
+                    using (var keyboard = FindKeyboard())
+                    {
+                        keyboard.WriteMacros(json.ConvertToType<byte[]>(args["macros"]));
+                        return keyboard.ReadMacros();
+                    }
                 case "audio.get": return new Dictionary<string, object> { ["microphones"] = CoreAudio.Names(CoreAudio.Microphones), ["outputs"] = CoreAudio.Names(CoreAudio.Outputs), ["apps"] = AppVolume.SessionApps() };
                 case "wallpaper.list": return WallpaperList();
                 case "weather.search": return await OpenMeteo.SearchCitiesAsync((string)args["query"]);
@@ -249,10 +258,12 @@ namespace Stagehand
             var screen = ScreenPlacement.FindLyricsScreen(settings.Display);
             double? micGain = null;
             var hasMic = false;
+            var micLights = false;
             using (var mic = FifineMic.Find())
                 if (mic != null)
                 {
                     hasMic = true;
+                    micLights = mic.HasLights;
                     micGain = mic.GainDb;
                 }
             return new Dictionary<string, object>
@@ -277,9 +288,13 @@ namespace Stagehand
                 ["gpuName"] = hardware.HasGpu ? hardware.GpuName : null,
                 ["hotGpuTemperature"] = Meters.HotGpuTemperature,
                 ["hasMic"] = hasMic,
-                ["micGainDb"] = micGain
+                ["micLights"] = micLights,
+                ["micGainDb"] = micGain,
+                ["keyboard"] = Hid.Paths().Any(ViaKeyboard.Matches)
             };
         }
+
+        static ViaKeyboard FindKeyboard() => ViaKeyboard.Find() ?? throw new InvalidOperationException("The keyboard isn't connected by cable.");
 
         Settings Apply(Dictionary<string, object> patch)
         {

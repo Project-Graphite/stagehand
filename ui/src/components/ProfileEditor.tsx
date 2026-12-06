@@ -1,41 +1,13 @@
-import { Banner, Button, Note, SectionHeading, SegmentedControl, Slider, SortableList, Switch, Toggle } from './ui/index.ts';
+import { Banner, Button, Note, SectionHeading, SegmentedControl, SortableList, Switch, Toggle } from './ui/index.ts';
 import './lighting.css';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { host, type DeviceLighting, type EffectInfo, type LightingProfile } from '../bridge.ts';
 import { colourless, correctedColour, deviceEffect, hasGains, stripColours } from '../lighting.ts';
 import { useStore } from '../store.tsx';
-import { Range } from './Controls.tsx';
+import { gainChannels, Range, Warmth } from './Controls.tsx';
 import { EffectEditor } from './EffectEditor.tsx';
 import { EffectStrip } from './EffectStrip.tsx';
 import { MirrorStatus } from './LightingLink.tsx';
-
-const gainChannels = [
-  { key: 'Red', letter: 'R' },
-  { key: 'Green', letter: 'G' },
-  { key: 'Blue', letter: 'B' },
-] as const;
-
-function Warmth({ value, onChange }: { value: number; onChange: (warmth: number) => void }) {
-  const [shown, setShown] = useState<number | null>(null);
-  return (
-    <div className="flex w-72 items-center gap-3">
-      <span className="text-small text-muted">Cooler</span>
-      <Slider
-        label="Colour correction"
-        max={100}
-        min={-100}
-        onChange={setShown}
-        onCommit={(next) => {
-          setShown(null);
-          onChange(next);
-        }}
-        step={5}
-        value={shown ?? value}
-      />
-      <span className="text-small text-muted">Warmer</span>
-    </div>
-  );
-}
 
 function Corrected({ colours, device }: { colours: string[]; device: DeviceLighting }) {
   return (

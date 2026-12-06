@@ -310,7 +310,7 @@ namespace Stagehand
 
         protected static Color Gain(DeviceLighting setting, Color colour) => setting == null || !LightingPayload.HasGains(setting) ? colour : LightingPayload.Adjust(colour, setting);
 
-        protected static Color Correct(DeviceLighting setting, Color colour, int warmth)
+        public static Color Correct(DeviceLighting setting, Color colour, int warmth)
         {
             var peak = Math.Max(colour.R, Math.Max(colour.G, colour.B));
             if (peak == 0) return colour;

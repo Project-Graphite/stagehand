@@ -13,6 +13,39 @@ export interface Backdrop {
   Saturation: number;
 }
 
+export interface LightCorrection {
+  Warmth: number;
+  Red: number;
+  Green: number;
+  Blue: number;
+}
+
+export interface MicLight extends LightCorrection {
+  Mode: 'Off' | 'Colour' | 'Case';
+  Colour: string;
+  Brightness: number;
+  OffWithCase: boolean;
+  FollowGlitch: boolean;
+  FollowMusic: boolean;
+}
+
+export interface KeyboardLight extends LightCorrection {
+  Mode: 'Off' | 'Own' | 'Case';
+  Effect: number;
+  Speed: number;
+  Colour: string;
+  Brightness: number;
+  OffWithCase: boolean;
+  FollowGlitch: boolean;
+  FollowMusic: boolean;
+}
+
+export interface KeyboardState {
+  highestEffect: number;
+  macroCount: number;
+  macros: number[];
+}
+
 export interface WidgetPlacement {
   Widget: string;
   X: number;
@@ -121,6 +154,8 @@ export interface Settings {
   MusicSyncMode: 'Spectrum' | 'Pulse' | 'Wave' | 'Meter';
   MusicSyncFans: boolean;
   CalibrateWhite: boolean;
+  MicLight: MicLight;
+  KeyboardLight: KeyboardLight;
   Backdrop: Backdrop;
   BackdropMigrated: boolean;
   TransitionSeconds: number;
@@ -203,6 +238,8 @@ export interface AppInfo {
   hotGpuTemperature: number;
   micGainDb: number | null;
   hasMic: boolean;
+  micLights: boolean;
+  keyboard: boolean;
 }
 
 export interface AudioDevices {
@@ -501,6 +538,8 @@ export interface HostMethods {
   'rules.reorder': [{ ids: string[] }, AutomationRule[]];
   'apps.running': [void, string[]];
   'audio.get': [void, AudioDevices];
+  'keyboard.get': [void, KeyboardState];
+  'keyboard.macros.save': [{ macros: number[] }, number[]];
   'wallpaper.list': [void, WallpaperList];
   'weather.search': [{ query: string }, CityResult[]];
   'hotkey.set': [{ name: 'Lights' | 'Screens'; keyCode: number; ctrl: boolean; alt: boolean; shift: boolean; win: boolean }, Settings];

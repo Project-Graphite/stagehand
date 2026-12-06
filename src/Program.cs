@@ -139,11 +139,15 @@ namespace Stagehand
                 music = new MusicSync(settings, window, lighting, () => switches, glitch);
                 var profileColour = LightingProfiles.PrimaryColour(LightingProfiles.Load().Active);
                 window.FollowLighting(() => switches.LightsOff ? null : music.Lights?.Shade ?? profileColour, () => glitch.Moment, () => music.Lights);
+                var follower = new CaseFollower(() => switches.LightsOff, () => glitch.Moment, () => music.Lights);
+                new MicLights(settings, follower);
+                var keyboardLights = new KeyboardLights(settings, follower);
                 Settings.WatchDataFile(LightingProfiles.FileName, app.Dispatcher, () =>
                 {
                     lighting.Reapply();
                     music.Stop();
                     glitch.Reload();
+                    follower.Reload();
                     profileColour = LightingProfiles.PrimaryColour(LightingProfiles.Load().Active);
                 });
                 var keepScreensOff = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
@@ -164,6 +168,7 @@ namespace Stagehand
                 Action exit = async () =>
                 {
                     automations.Stop();
+                    keyboardLights.Stop();
                     wallpaper.Sync(null, "");
                     music.Stop();
                     glitch.Stop();
