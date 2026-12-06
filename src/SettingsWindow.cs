@@ -131,7 +131,11 @@ namespace Stagehand
             switch (method)
             {
                 case "state.get": return new Dictionary<string, object> { ["settings"] = settings, ["app"] = AppInfo() };
-                case "settings.set": return Apply(args);
+                case "settings.set":
+                    var calibrated = settings.CalibrateWhite;
+                    Apply(args);
+                    if (settings.CalibrateWhite != calibrated && LightingProfiles.Load().Active is LightingProfile active) await LightingProfiles.ApplyProfileAsync(active.Id);
+                    return settings;
                 case "startup.set":
                     if ((bool)args["enabled"]) StartupShortcut.Create(); else StartupShortcut.Remove();
                     return StartupShortcut.Exists;

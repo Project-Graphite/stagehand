@@ -380,9 +380,10 @@ namespace Stagehand
                 var client = await Task.Run(() => new OpenRgbClient(ids));
                 try
                 {
-                    var snapshot = CaseLighting.TakeSnapshot();
+                    var snapshot = await CaseLighting.TakeSnapshotAsync();
+                    var calibrated = await LightingProfiles.CalibratedAsync(profile);
                     lighting.Syncing = true;
-                    lights = new GlitchLights(client, snapshot, profile, ids);
+                    lights = new GlitchLights(client, snapshot, calibrated, ids);
                     lastFailure = null;
                 }
                 catch

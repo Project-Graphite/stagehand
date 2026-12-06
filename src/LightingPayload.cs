@@ -85,6 +85,44 @@ namespace Stagehand
         public EffectSetting EffectOf(DeviceLighting device) => Together ? All : device.Effect;
     }
 
+    static class WhiteCalibration
+    {
+        static DeviceLighting Correction(string id, Dictionary<string, object> openRgb)
+        {
+            if (id.Contains(":")) return new DeviceLighting { Warmth = 15, Red = 100, Green = 85, Blue = 90 };
+            if (openRgb == null) return null;
+            switch (Convert.ToInt32(openRgb["Type"]))
+            {
+                case 1: return new DeviceLighting { Warmth = -45, Red = 55, Green = 40, Blue = 200 };
+                case 2: return new DeviceLighting { Warmth = -75, Red = 65, Green = 85, Blue = 175 };
+            }
+            switch ((string)openRgb["Name"])
+            {
+                case "I/O Cover": return new DeviceLighting { Warmth = -5, Red = 80, Green = 100, Blue = 155 };
+                case "Chipset Accent": return new DeviceLighting { Warmth = -45, Red = 100, Green = 100, Blue = 100 };
+                default: return null;
+            }
+        }
+
+        public static DeviceLighting Apply(DeviceLighting device, Dictionary<string, object> openRgb)
+        {
+            var correction = Correction(device.Id, openRgb);
+            if (correction == null) return device;
+            int Combine(int gain, int calibration) => (int)Math.Round(gain * calibration / 100.0);
+            return new DeviceLighting
+            {
+                Id = device.Id,
+                Included = device.Included,
+                Reverse = device.Reverse,
+                Effect = device.Effect,
+                Warmth = Math.Max(-100, Math.Min(100, device.Warmth + correction.Warmth)),
+                Red = Combine(device.Red, correction.Red),
+                Green = Combine(device.Green, correction.Green),
+                Blue = Combine(device.Blue, correction.Blue)
+            };
+        }
+    }
+
     static class LightingPayload
     {
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };

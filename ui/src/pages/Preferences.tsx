@@ -111,6 +111,16 @@ export function Preferences() {
             />
             {!settings.KeepMouseOff && <Toggle checked={settings.HoverControls} favourite={fav.setting('HoverControls')} description="Previous, play and next appear when the pointer is over the screen." label="Playback controls on hover" onChange={(HoverControls) => update({ HoverControls })} />}
           </Section>
+          {caseState.available && (
+            <Section title="Case lighting">
+              <Toggle
+                checked={settings.CalibrateWhite}
+                description="Corrects the RAM, graphics card, I/O cover, chipset accent and wireless fans so white looks the same across the case. Each profile's own colour correction is added on top."
+                label="Calibrated white"
+                onChange={(CalibrateWhite) => update({ CalibrateWhite })}
+              />
+            </Section>
+          )}
           <div className="panel flex items-center justify-between gap-4 p-4">
             <div>
               <p className="text-body">Stop Stagehand</p>

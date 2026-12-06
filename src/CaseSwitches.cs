@@ -57,7 +57,7 @@ namespace Stagehand
                 try
                 {
                     await Task.Delay(400);
-                    LightingBefore = CaseLighting.TakeSnapshot();
+                    LightingBefore = await CaseLighting.TakeSnapshotAsync();
                     await LConnect.Post(LConnect.SetLighting, LConnect.Solid(LightingBefore, Colors.Black, Ids(excluded)));
                 }
                 catch
@@ -281,7 +281,7 @@ namespace Stagehand
 
         public static async Task<List<KeyValuePair<string, string>>> LightingDevices()
         {
-            var devices = ((IEnumerable)Json.DeserializeObject(await Post("action=GetOpenRgbDevice", ""))).Cast<Dictionary<string, object>>().ToList();
+            var devices = await OpenRgbDevices();
             var names = new Dictionary<string, string>();
             foreach (var device in devices)
             {
@@ -301,11 +301,10 @@ namespace Stagehand
                 .ToList();
         }
 
-        public static async Task<HashSet<string>> OpenRgbDeviceIds()
-        {
-            var devices = Json.DeserializeObject(await Post("action=GetOpenRgbDevice", "")) as object[];
-            return new HashSet<string>((devices ?? new object[0]).Cast<Dictionary<string, object>>().Select(device => Convert.ToString(device["devIndex"])));
-        }
+        public static async Task<List<Dictionary<string, object>>> OpenRgbDevices() =>
+            ((Json.DeserializeObject(await Post("action=GetOpenRgbDevice", "")) as object[]) ?? new object[0]).Cast<Dictionary<string, object>>().ToList();
+
+        public static async Task<HashSet<string>> OpenRgbDeviceIds() => new HashSet<string>((await OpenRgbDevices()).Select(device => Convert.ToString(device["devIndex"])));
 
         public static IEnumerable<string> DeviceIds(string lighting) => ((IEnumerable)Json.Deserialize<Dictionary<string, object>>(lighting)["MacList"]).Cast<object>().Select(Convert.ToString);
 

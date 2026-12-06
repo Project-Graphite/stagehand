@@ -120,6 +120,7 @@ export interface Settings {
   MusicSync: boolean;
   MusicSyncMode: 'Spectrum' | 'Pulse' | 'Wave' | 'Meter';
   MusicSyncFans: boolean;
+  CalibrateWhite: boolean;
   Backdrop: Backdrop;
   BackdropMigrated: boolean;
   TransitionSeconds: number;

@@ -88,9 +88,24 @@ namespace Stagehand
         static async Task PushAsync(LightingProfile profile, bool lightsOffBlocks = true)
         {
             if (lightsOffBlocks && CaseSwitches.Load().LightsOff) return;
+            profile = await CalibratedAsync(profile);
             var present = new HashSet<string>((await LConnect.LightingDevices()).Select(device => device.Key));
             foreach (var call in LightingPayload.Calls(profile, profile.Devices.Where(device => present.Contains(device.Id)).ToList()))
                 await LConnect.Post(LConnect.SetLighting, call);
+        }
+
+        public static async Task<LightingProfile> CalibratedAsync(LightingProfile profile)
+        {
+            if (profile == null || !Settings.Load().CalibrateWhite) return profile;
+            var openRgb = (await LConnect.OpenRgbDevices()).ToDictionary(device => Convert.ToString(device["devIndex"]));
+            return new LightingProfile
+            {
+                Id = profile.Id,
+                Name = profile.Name,
+                Together = profile.Together,
+                All = profile.All,
+                Devices = profile.Devices.Select(device => WhiteCalibration.Apply(device, openRgb.TryGetValue(device.Id, out var info) ? info : null)).ToList()
+            };
         }
 
         public static async Task RestoreAsync(string saved)

@@ -140,6 +140,7 @@ namespace Stagehand
         public bool MusicSync = false;
         public string MusicSyncMode = "Spectrum";
         public bool MusicSyncFans = true;
+        public bool CalibrateWhite = false;
         public Backdrop Backdrop = new Backdrop();
         public bool BackdropMigrated = false;
         public double TransitionSeconds = 0.75;

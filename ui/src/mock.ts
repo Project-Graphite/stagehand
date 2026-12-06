@@ -44,6 +44,7 @@ const settings: Settings = {
   MusicSync: true,
   MusicSyncMode: 'Spectrum',
   MusicSyncFans: true,
+  CalibrateWhite: false,
   Backdrop: { Background: 'Plain', MediaPath: '', MediaZoom: 1, MediaFocusX: 0.5, MediaFocusY: 0.5, WallpaperFile: '', Blur: 0, Brightness: 1, Saturation: 1 },
   BackdropMigrated: true,
   TransitionSeconds: 0.75,

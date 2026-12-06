@@ -29,11 +29,11 @@ namespace Stagehand
 
         public static void ForgetSnapshot() => File.Delete(SnapshotPath);
 
-        public static string TakeSnapshot()
+        public static async Task<string> TakeSnapshotAsync()
         {
             var snapshot = Snapshot();
             if (snapshot != null) return snapshot;
-            snapshot = LastGoodLighting() ?? throw new InvalidOperationException("L-Connect has no saved lighting");
+            snapshot = await LastGoodLightingAsync() ?? throw new InvalidOperationException("L-Connect has no saved lighting");
             Directory.CreateDirectory(Log.DataDir);
             File.WriteAllText(SnapshotPath, snapshot, Encoding.UTF8);
             return snapshot;
@@ -70,7 +70,7 @@ namespace Stagehand
 
         public async Task RestoreAfterStartupAsync()
         {
-            var lighting = LastGoodLighting();
+            var lighting = LastGoodLighting(LightingProfiles.Load().Active);
             if (lighting == null) return;
             var devices = LConnect.OpenRgbIds(lighting);
             if (devices.Count == 0 || await DevicesReady(devices)) return;
@@ -79,7 +79,7 @@ namespace Stagehand
             if (!ready) return;
             await Task.Delay(5000);
             if (switches().LightsOff || Target() != null || Snapshot() != null) return;
-            lighting = LastGoodLighting() ?? lighting;
+            lighting = LastGoodLighting(LightingProfiles.Load().Active) ?? lighting;
             try
             {
                 await LightingProfiles.RestoreAsync(lighting);
@@ -103,9 +103,10 @@ namespace Stagehand
             }
         }
 
-        static string LastGoodLighting()
+        static async Task<string> LastGoodLightingAsync() => LastGoodLighting(await LightingProfiles.CalibratedAsync(LightingProfiles.Load().Active));
+
+        static string LastGoodLighting(LightingProfile active)
         {
-            var active = LightingProfiles.Load().Active;
             if (active != null) return LightingPayload.Baseline(active);
             var saved = LConnect.SavedLighting();
             if (saved != null && LConnect.OpenRgbIds(saved).Count > 0)
@@ -145,7 +146,7 @@ namespace Stagehand
                         shown = null;
                         continue;
                     }
-                    TakeSnapshot();
+                    await TakeSnapshotAsync();
                     if (pulse)
                     {
                         breath = !breath;

@@ -49,8 +49,8 @@ namespace Stagehand
             }
         }
 
-        public MusicLights(OpenRgbClient client, Settings settings, string lighting, Func<string> mode, Func<Color> accent, bool withFans)
-            : base(client, lighting, LightingProfiles.Load().Active, "music", LConnect.OpenRgbIds(lighting), withFans ? LConnect.DeviceIds(lighting).Where(id => id == "HS2" || id.Contains(":")).ToList() : new List<string>())
+        public MusicLights(OpenRgbClient client, Settings settings, string lighting, LightingProfile profile, Func<string> mode, Func<Color> accent, bool withFans)
+            : base(client, lighting, profile, "music", LConnect.OpenRgbIds(lighting), withFans ? LConnect.DeviceIds(lighting).Where(id => id == "HS2" || id.Contains(":")).ToList() : new List<string>())
         {
             this.settings = settings;
             this.mode = mode;
@@ -307,10 +307,11 @@ namespace Stagehand
                 var client = await Task.Run(() => new OpenRgbClient());
                 try
                 {
-                    var snapshot = CaseLighting.TakeSnapshot();
+                    var snapshot = await CaseLighting.TakeSnapshotAsync();
+                    var profile = await LightingProfiles.CalibratedAsync(LightingProfiles.Load().Active);
                     withFans = settings.MusicSyncFans;
                     lighting.Syncing = true;
-                    lights = new MusicLights(client, settings, snapshot, () => settings.MusicSyncMode, () => settings.MusicSyncColor == "Cover" || settings.MusicSyncColor == "Profile" ? window.CoverAccent : Graphite.ParseColor(settings.MusicSyncColor, window.SceneAccent), withFans);
+                    lights = new MusicLights(client, settings, snapshot, profile, () => settings.MusicSyncMode, () => settings.MusicSyncColor == "Cover" || settings.MusicSyncColor == "Profile" ? window.CoverAccent : Graphite.ParseColor(settings.MusicSyncColor, window.SceneAccent), withFans);
                     lastFailure = null;
                 }
                 catch
