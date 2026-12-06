@@ -1,7 +1,8 @@
-import { Badge, Banner, Button, Checkbox, ColorSwatches, IconButton, Kbd, Note, Row, Section, SegmentedControl, Select, TextField, Toggle } from '../components/ui/index.ts';
+import { Badge, Banner, Button, Checkbox, ColorSwatches, IconButton, Kbd, Note, OptionGrid, OptionTile, Row, Section, SegmentedControl, Select, TextField, Toggle } from '../components/ui/index.ts';
 import { useEffect, useState } from 'react';
 import { host, type KeyboardLight, type KeyboardState } from '../bridge.ts';
 import { CorrectionRows, isCorrected, noCorrection, Range } from '../components/Controls.tsx';
+import { ShowcaseControls, useShowcase } from '../components/EffectShowcase.tsx';
 import { chunkMacro, keyOptions, modifiers, parseMacros, pressSteps, serializeMacros, typeable, type Macro, type MacroStep } from '../macros.ts';
 import { ledColours } from '../palettes.ts';
 import { useStore } from '../store.tsx';
@@ -18,11 +19,45 @@ const modeNotes: Record<KeyboardLight['Mode'], string> = {
   Case: 'A live colour that is never saved. Switching away or quitting Stagehand puts the keyboard back how it was.',
 };
 
+const effectName = (effect: number) => (effect === 0 ? 'Off' : effect === 1 ? 'Solid colour' : `Effect ${effect}`);
+const previewSeconds = 4;
+
+function KeyboardEffects({ highestEffect, light, onChoose }: { highestEffect: number; light: KeyboardLight; onChoose: (effect: number) => void }) {
+  const effects = Array.from({ length: highestEffect }, (_, index) => index + 1);
+  const showcase = useShowcase(effects, previewSeconds, (effect) => host.call('keyboard.preview', { effect }), () => host.call('keyboard.preview', { effect: light.Effect }));
+  const shown = showcase.playing ?? light.Effect;
+
+  return (
+    <>
+      <div className="panel-row grid gap-3">
+        <p className="text-body">Effect</p>
+        <OptionGrid min="6.5rem">
+          {[0, ...effects].map((effect) => (
+            <OptionTile
+              key={effect}
+              label={effectName(effect)}
+              onSelect={async () => {
+                await showcase.stop();
+                onChoose(effect);
+              }}
+              selected={effect === shown}
+            >
+              <span className="grid h-9 place-items-center rounded-md font-mono text-body text-ink" style={{ background: effect === 0 ? '#0b0c0f' : `color-mix(in srgb, ${light.Colour} 35%, #0b0c0f)` }}>
+                {effect}
+              </span>
+            </OptionTile>
+          ))}
+        </OptionGrid>
+      </div>
+      <ShowcaseControls describe={effectName} items={effects} seconds={previewSeconds} showcase={showcase} />
+    </>
+  );
+}
+
 function KeyboardLighting({ highestEffect }: { highestEffect: number }) {
   const { settings, update } = useStore();
   const light = settings.KeyboardLight;
   const set = (patch: Partial<KeyboardLight>) => update({ KeyboardLight: { ...light, ...patch } });
-  const effects = [{ value: '0', label: 'Off' }, ...Array.from({ length: highestEffect }, (_, index) => ({ value: String(index + 1), label: index === 0 ? 'Solid colour' : `Effect ${index + 1}` }))];
 
   return (
     <Section
@@ -41,9 +76,7 @@ function KeyboardLighting({ highestEffect }: { highestEffect: number }) {
       </Row>
       {light.Mode === 'Own' && (
         <>
-          <Row hint="Numbered as the keyboard's firmware lists them." label="Effect">
-            <Select aria-label="Keyboard effect" onChange={(value) => set({ Effect: Number(value) })} options={effects} size="small" value={String(light.Effect)} />
-          </Row>
+          <KeyboardEffects highestEffect={highestEffect} light={light} onChoose={(Effect) => set({ Effect })} />
           <Row hint="For the effects that take a colour." label="Colour">
             <ColorSwatches colors={ledColours} label="Keyboard colour" onChange={(Colour) => set({ Colour })} value={light.Colour} />
           </Row>
@@ -65,6 +98,7 @@ function KeyboardLighting({ highestEffect }: { highestEffect: number }) {
             <Range format={(value) => `${value}%`} label="Keyboard brightness" max={100} min={0} onChange={(Brightness) => set({ Brightness })} step={5} value={light.Brightness} />
           </Row>
           <CorrectionRows device="Keyboard" light={light} onChange={set} />
+          <Note>Only white and pale colours are corrected, so the red switches' warm tint goes away while full colours stay true.</Note>
         </>
       )}
     </Section>

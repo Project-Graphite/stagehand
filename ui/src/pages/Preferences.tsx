@@ -1,6 +1,8 @@
-import { Button, ColorSwatches, IconButton, Note, PageHeader, Row, Section, SegmentedControl, Select, Tabs, TextField, Toggle } from '../components/ui/index.ts';
+import { Banner, Button, ColorSwatches, IconButton, Note, OptionGrid, OptionTile, PageHeader, Row, Section, SegmentedControl, Select, Tabs, TextField, Toggle } from '../components/ui/index.ts';
 import { useEffect, useState } from 'react';
 import { host, type AudioDevices, type MicLight } from '../bridge.ts';
+import { EffectStrip } from '../components/EffectStrip.tsx';
+import { ShowcaseControls, useShowcase } from '../components/EffectShowcase.tsx';
 import { fav } from '../favourites.ts';
 import { CorrectionRows, HotkeyField, isCorrected, noCorrection, Range } from '../components/Controls.tsx';
 import { KeyboardSettings } from './Keyboard.tsx';
@@ -29,8 +31,75 @@ function NameToggles({ title, names, chosen, onChange }: { title: string; names:
   );
 }
 
+const micEffects = [
+  { mode: 1, name: 'Rainbow flow', strip: 1 },
+  { mode: 13, name: 'Rainbow wave', strip: 1 },
+  { mode: 2, name: 'Colour gradient', strip: 2 },
+  { mode: 3, name: 'Colour breathing', strip: 4 },
+  { mode: 4, name: 'Colour marquee', strip: 5 },
+];
+
+const micColours = [
+  { mode: 5, name: 'Sky blue', colour: '#5AC8FA' },
+  { mode: 6, name: 'Yellow', colour: '#FFFF00' },
+  { mode: 7, name: 'Green', colour: '#00FF00' },
+  { mode: 8, name: 'Cyan', colour: '#00FFFF' },
+  { mode: 9, name: 'Red', colour: '#FF0000' },
+  { mode: 10, name: 'Blue', colour: '#0000FF' },
+  { mode: 11, name: 'Purple', colour: '#8000FF' },
+  { mode: 12, name: 'White', colour: '#FFFFFF' },
+];
+
+const micPreviewSeconds = 5;
+const micModeName = (mode: number) => [...micEffects, ...micColours].find((entry) => entry.mode === mode)?.name ?? `Mode ${mode}`;
+
+function MicEffects() {
+  const [mode, setMode] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  const effects = micEffects.map((effect) => effect.mode);
+  const showcase = useShowcase(effects, micPreviewSeconds, (next) => host.call('mic.lightMode.set', { mode: next }), async () => mode !== null && host.call('mic.lightMode.set', { mode }));
+  const shown = showcase.playing ?? (mode === 14 || mode === 15 ? 13 : mode);
+
+  useEffect(() => void host.call('mic.lightMode.get').then(setMode, (failure: Error) => setError(failure.message)), []);
+
+  const choose = async (next: number) => {
+    await showcase.stop();
+    setError('');
+    try {
+      setMode(await host.call('mic.lightMode.set', { mode: next }));
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+  };
+
+  return (
+    <>
+      {error && <Banner tone="danger">{error}</Banner>}
+      <div className="panel-row grid gap-3">
+        <p className="text-body">Effect</p>
+        <OptionGrid min="8rem">
+          {micEffects.map((effect) => (
+            <OptionTile key={effect.mode} label={effect.name} onSelect={() => choose(effect.mode)} selected={effect.mode === shown}>
+              <EffectStrip colours={[]} effect={effect.strip} />
+            </OptionTile>
+          ))}
+        </OptionGrid>
+        <p className="text-body">Colour</p>
+        <OptionGrid min="6.5rem">
+          {micColours.map((colour) => (
+            <OptionTile key={colour.mode} label={colour.name} onSelect={() => choose(colour.mode)} selected={colour.mode === shown}>
+              <EffectStrip colours={[colour.colour]} effect={3} />
+            </OptionTile>
+          ))}
+        </OptionGrid>
+      </div>
+      <ShowcaseControls describe={micModeName} items={effects} seconds={micPreviewSeconds} showcase={showcase} />
+    </>
+  );
+}
+
 const micModes: { value: MicLight['Mode']; label: string }[] = [
-  { value: 'Off', label: 'Off' },
+  { value: 'Off', label: "Mic's own" },
   { value: 'Colour', label: 'Own colour' },
   { value: 'Case', label: 'Follow the case' },
 ];
@@ -43,7 +112,7 @@ function MicLighting() {
   return (
     <Section
       title="Mic lighting"
-      description="Stagehand drives the ring on the mic while it runs. Off hands it back to the mic's own light mode."
+      description="Mic's own plays an effect saved inside the mic. Own colour and Follow the case are drawn by Stagehand while it runs."
       action={
         light.Mode !== 'Off' && (
           <Button disabled={!isCorrected(light)} onClick={() => set(noCorrection)} size="small" variant="text">
@@ -55,6 +124,7 @@ function MicLighting() {
       <Row label="Lighting">
         <SegmentedControl label="Mic lighting" onChange={(Mode) => set({ Mode })} options={micModes} value={light.Mode} />
       </Row>
+      {light.Mode === 'Off' && <MicEffects />}
       {light.Mode === 'Colour' && (
         <Row label="Colour">
           <ColorSwatches colors={ledColours} label="Mic colour" onChange={(Colour) => set({ Colour })} value={light.Colour} />

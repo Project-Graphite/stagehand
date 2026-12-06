@@ -74,6 +74,39 @@ namespace Stagehand
                 if (!HidD_SetOutputReport(handle, request, request.Length)) throw new IOException("the microphone stopped taking colours");
         }
 
+        public int? LightMode
+        {
+            get
+            {
+                var request = new byte[ReportLength];
+                request[1] = 0xA5; request[2] = 0x5A; request[3] = 0xFE; request[5] = 0x16;
+                for (var attempt = 0; attempt < 5; attempt++)
+                {
+                    var reply = new byte[ReportLength];
+                    lock (Wire)
+                    {
+                        if (!HidD_SetOutputReport(handle, request, request.Length)) return null;
+                        Thread.Sleep(15);
+                        if (!HidD_GetInputReport(handle, reply, reply.Length) || reply[1] != 0xA5 || reply[2] != 0x5A || reply[3] != 0xFE || reply[4] == 0) continue;
+                    }
+                    return reply[5];
+                }
+                return null;
+            }
+        }
+
+        public void SetLightMode(byte mode)
+        {
+            foreach (var command in new[] { new byte[] { 0x11, 1 }, new byte[] { 0x00, mode } })
+            {
+                var request = new byte[ReportLength];
+                request[1] = 0xA5; request[2] = 0x5A; request[3] = 0xFE; request[4] = 2; request[5] = command[0]; request[6] = command[1]; request[7] = 0x16;
+                lock (Wire)
+                    if (!HidD_SetOutputReport(handle, request, request.Length)) throw new IOException("the microphone didn't take the light mode");
+                Thread.Sleep(15);
+            }
+        }
+
         short[] Values()
         {
             var request = new byte[ReportLength];

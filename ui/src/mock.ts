@@ -432,6 +432,9 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'app.open': ({ url }) => void window.open(url),
   'keyboard.get': () => ({ highestEffect: 24, macroCount: 16, macros: [...[104, 105, 0, 1, 2, 224, 1, 1, 6, 1, 3, 224, 0, 1, 4, 53, 48, 48, 124, 0], ...Array(14).fill(0)] }),
   'keyboard.macros.save': ({ macros }) => macros,
+  'keyboard.preview': () => undefined,
+  'mic.lightMode.get': () => 12,
+  'mic.lightMode.set': ({ mode }) => mode,
 };
 
 export const mockHost: Host = {

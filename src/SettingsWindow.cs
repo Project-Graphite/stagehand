@@ -230,6 +230,17 @@ namespace Stagehand
                         keyboard.WriteMacros(json.ConvertToType<byte[]>(args["macros"]));
                         return keyboard.ReadMacros();
                     }
+                case "keyboard.preview":
+                    using (var keyboard = FindKeyboard()) keyboard.ShowEffect((byte)Convert.ToInt32(args["effect"]));
+                    return null;
+                case "mic.lightMode.get":
+                    using (var mic = FindMic()) return mic.LightMode;
+                case "mic.lightMode.set":
+                    using (var mic = FindMic())
+                    {
+                        mic.SetLightMode((byte)Convert.ToInt32(args["mode"]));
+                        return mic.LightMode;
+                    }
                 case "audio.get": return new Dictionary<string, object> { ["microphones"] = CoreAudio.Names(CoreAudio.Microphones), ["outputs"] = CoreAudio.Names(CoreAudio.Outputs), ["apps"] = AppVolume.SessionApps() };
                 case "wallpaper.list": return WallpaperList();
                 case "weather.search": return await OpenMeteo.SearchCitiesAsync((string)args["query"]);
@@ -293,6 +304,8 @@ namespace Stagehand
                 ["keyboard"] = Hid.Paths().Any(ViaKeyboard.Matches)
             };
         }
+
+        static FifineMic FindMic() => FifineMic.Find() ?? throw new InvalidOperationException("The mic isn't connected.");
 
         static ViaKeyboard FindKeyboard() => ViaKeyboard.Find() ?? throw new InvalidOperationException("The keyboard isn't connected by cable.");
 

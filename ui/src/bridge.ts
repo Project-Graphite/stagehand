@@ -540,6 +540,9 @@ export interface HostMethods {
   'audio.get': [void, AudioDevices];
   'keyboard.get': [void, KeyboardState];
   'keyboard.macros.save': [{ macros: number[] }, number[]];
+  'keyboard.preview': [{ effect: number }, void];
+  'mic.lightMode.get': [void, number | null];
+  'mic.lightMode.set': [{ mode: number }, number | null];
   'wallpaper.list': [void, WallpaperList];
   'weather.search': [{ query: string }, CityResult[]];
   'hotkey.set': [{ name: 'Lights' | 'Screens'; keyCode: number; ctrl: boolean; alt: boolean; shift: boolean; win: boolean }, Settings];

@@ -40,11 +40,13 @@ namespace Stagehand
         public int HighestEffect()
         {
             var effect = Ask(0x08, RgbMatrix, 2)[3];
-            Ask(0x07, RgbMatrix, 2, 255);
+            ShowEffect(255);
             var highest = Ask(0x08, RgbMatrix, 2)[3];
-            Ask(0x07, RgbMatrix, 2, effect);
+            ShowEffect(effect);
             return highest;
         }
+
+        public void ShowEffect(byte effect) => Ask(0x07, RgbMatrix, 2, effect);
 
         public KeyboardLighting ReadLighting()
         {
@@ -249,8 +251,10 @@ namespace Stagehand
             var following = light.Mode == "Case";
             var dark = following && light.OffWithCase && follower.LightsOff;
             var colour = following ? follower.Frame(1, now, light.FollowGlitch, light.FollowMusic, chosen)[0] : chosen;
-            colour = LightLoop.Correct(new DeviceLighting { Red = light.Red, Green = light.Green, Blue = light.Blue }, colour, light.Warmth);
-            var top = Math.Max(colour.R, Math.Max(colour.G, colour.B));
+            var brightest = Math.Max(colour.R, Math.Max(colour.G, colour.B));
+            var whiteness = brightest == 0 ? 1 : Math.Min(colour.R, Math.Min(colour.G, colour.B)) / (double)brightest;
+            colour = CaseFollower.Mix(colour, LightLoop.Correct(new DeviceLighting { Red = light.Red, Green = light.Green, Blue = light.Blue }, colour, light.Warmth), whiteness);
+            var top =Math.Max(colour.R, Math.Max(colour.G, colour.B));
             var low = Math.Min(colour.R, Math.Min(colour.G, colour.B));
             var span = (double)(top - low);
             var hue = span == 0 ? 0 : top == colour.R ? (colour.G - colour.B) / span : top == colour.G ? 2 + (colour.B - colour.R) / span : 4 + (colour.R - colour.G) / span;
