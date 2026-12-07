@@ -2,10 +2,12 @@ import { Banner, Button, ColorSwatches, IconButton, Note, OptionGrid, OptionTile
 import { useEffect, useState } from 'react';
 import { host, type AudioDevices, type MicLight } from '../bridge.ts';
 import { EffectStrip } from '../components/EffectStrip.tsx';
+import type { PreviewKind } from '../lighting.ts';
 import { ShowcaseControls, useShowcase } from '../components/EffectShowcase.tsx';
 import { fav } from '../favourites.ts';
-import { CorrectionRows, HotkeyField, isCorrected, noCorrection, Range } from '../components/Controls.tsx';
+import { HotkeyField, Range } from '../components/Controls.tsx';
 import { KeyboardSettings } from './Keyboard.tsx';
+import { WhiteCorrection } from './WhiteCorrection.tsx';
 import { signed } from '../format.ts';
 import { ledColours } from '../palettes.ts';
 import { useStore } from '../store.tsx';
@@ -18,7 +20,7 @@ const howItWorks = [
   ['Privacy', 'Only the song title, artist, album and length leave this PC, to look up lyrics on LRCLIB.'],
 ];
 
-type TabId = 'general' | 'shortcuts' | 'microphone' | 'keyboard' | 'advanced' | 'about';
+type TabId = 'general' | 'shortcuts' | 'microphone' | 'keyboard' | 'white' | 'advanced' | 'about';
 
 function NameToggles({ title, names, chosen, onChange }: { title: string; names: string[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
   return (
@@ -31,12 +33,12 @@ function NameToggles({ title, names, chosen, onChange }: { title: string; names:
   );
 }
 
-const micEffects = [
-  { mode: 1, name: 'Rainbow flow', strip: 1 },
-  { mode: 13, name: 'Rainbow wave', strip: 1 },
-  { mode: 2, name: 'Colour gradient', strip: 2 },
-  { mode: 3, name: 'Colour breathing', strip: 4 },
-  { mode: 4, name: 'Colour marquee', strip: 5 },
+const micEffects: { mode: number; name: string; look: PreviewKind }[] = [
+  { mode: 1, name: 'Rainbow flow', look: 'rainbow' },
+  { mode: 13, name: 'Rainbow wave', look: 'rainbow' },
+  { mode: 2, name: 'Colour gradient', look: 'morph' },
+  { mode: 3, name: 'Colour breathing', look: 'pulse' },
+  { mode: 4, name: 'Colour marquee', look: 'flow' },
 ];
 
 const micColours = [
@@ -80,7 +82,7 @@ function MicEffects() {
         <OptionGrid min="8rem">
           {micEffects.map((effect) => (
             <OptionTile key={effect.mode} label={effect.name} onSelect={() => choose(effect.mode)} selected={effect.mode === shown}>
-              <EffectStrip colours={[]} effect={effect.strip} />
+              <EffectStrip colours={[]} look={effect.look} />
             </OptionTile>
           ))}
         </OptionGrid>
@@ -88,7 +90,7 @@ function MicEffects() {
         <OptionGrid min="6.5rem">
           {micColours.map((colour) => (
             <OptionTile key={colour.mode} label={colour.name} onSelect={() => choose(colour.mode)} selected={colour.mode === shown}>
-              <EffectStrip colours={[colour.colour]} effect={3} />
+              <EffectStrip colours={[colour.colour]} look="solid" />
             </OptionTile>
           ))}
         </OptionGrid>
@@ -113,13 +115,6 @@ function MicLighting() {
     <Section
       title="Mic lighting"
       description="Mic's own plays an effect saved inside the mic. Own colour and Follow the case are drawn by Stagehand while it runs."
-      action={
-        light.Mode !== 'Off' && (
-          <Button disabled={!isCorrected(light)} onClick={() => set(noCorrection)} size="small" variant="text">
-            Reset correction
-          </Button>
-        )
-      }
     >
       <Row label="Lighting">
         <SegmentedControl label="Mic lighting" onChange={(Mode) => set({ Mode })} options={micModes} value={light.Mode} />
@@ -142,7 +137,6 @@ function MicLighting() {
           <Row label="Brightness">
             <Range format={(value) => `${value}%`} label="Mic brightness" max={100} min={0} onChange={(Brightness) => set({ Brightness })} step={5} value={light.Brightness} />
           </Row>
-          <CorrectionRows device="Mic" light={light} onChange={set} />
         </>
       )}
     </Section>
@@ -209,6 +203,7 @@ export function Preferences() {
     ...(caseState.available ? [{ value: 'shortcuts' as const, label: 'Shortcuts' }] : []),
     { value: 'microphone', label: 'Microphone' },
     ...(app.keyboard ? [{ value: 'keyboard' as const, label: 'Keyboard' }] : []),
+    ...(caseState.available || app.keyboard || app.micLights ? [{ value: 'white' as const, label: 'White correction' }] : []),
     { value: 'advanced', label: 'Advanced' },
     { value: 'about', label: 'About' },
   ];
@@ -235,16 +230,6 @@ export function Preferences() {
             />
             {!settings.KeepMouseOff && <Toggle checked={settings.HoverControls} favourite={fav.setting('HoverControls')} description="Previous, play and next appear when the pointer is over the screen." label="Playback controls on hover" onChange={(HoverControls) => update({ HoverControls })} />}
           </Section>
-          {caseState.available && (
-            <Section title="Case lighting">
-              <Toggle
-                checked={settings.CalibrateWhite}
-                description="Corrects the RAM, graphics card, I/O cover, chipset accent and wireless fans so white looks the same across the case. Each profile's own colour correction is added on top."
-                label="Calibrated white"
-                onChange={(CalibrateWhite) => update({ CalibrateWhite })}
-              />
-            </Section>
-          )}
           <div className="panel flex items-center justify-between gap-4 p-4">
             <div>
               <p className="text-body">Stop Stagehand</p>
@@ -271,6 +256,8 @@ export function Preferences() {
       {shown === 'microphone' && <Microphone />}
 
       {shown === 'keyboard' && <KeyboardSettings />}
+
+      {shown === 'white' && <WhiteCorrection />}
 
       {shown === 'advanced' && (
         <>

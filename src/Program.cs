@@ -117,6 +117,7 @@ namespace Stagehand
                 var switches = CaseSwitches.Load();
                 var lighting = new CaseLighting(() => switches);
                 settings.Changed += () => lighting.Refresh();
+                lighting.FollowWhite(settings);
                 window.SetBlackout(switches.BlacksOutCaseScreen);
                 MusicSync music = null;
                 GlitchSync glitch = null;

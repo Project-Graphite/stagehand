@@ -20,6 +20,7 @@ namespace Stagehand
         public List<int> Warmth = new List<int>();
         public List<bool> Reverse = new List<bool>();
         public DeviceLighting Setting;
+        public DeviceWhite White;
         public Color[] Palette;
         public byte[] Packet;
     }
@@ -153,20 +154,22 @@ namespace Stagehand
             public readonly string Id;
             public readonly bool Cooler;
             public readonly DeviceLighting Setting;
+            public readonly DeviceWhite White;
             public readonly Color[] Palette;
             public double At = -100, Extra = 0;
             public FanLook Shown;
 
-            public Glow(string id, DeviceLighting setting, Color[] palette)
+            public Glow(string id, DeviceLighting setting, DeviceWhite white, Color[] palette)
             {
                 Id = id;
                 Cooler = id == "HS2";
                 Setting = setting;
+                White = white;
                 Palette = palette;
             }
         }
 
-        protected LightLoop(OpenRgbClient client, string lighting, LightingProfile profile, string label, HashSet<string> held, IEnumerable<string> fanIds)
+        protected LightLoop(OpenRgbClient client, string lighting, LightingProfile profile, Dictionary<string, DeviceWhite> whites, string label, HashSet<string> held, IEnumerable<string> fanIds)
         {
             this.client = client;
             this.lighting = lighting;
@@ -178,11 +181,13 @@ namespace Stagehand
                 var colours = setting == null ? null : profile.EffectOf(setting).Colors;
                 return colours == null || colours.Count == 0 ? null : colours.Select(colour => (Color)ColorConverter.ConvertFromString(colour)).ToArray();
             }
-            foreach (var id in fanIds) glows.Add(new Glow(id, SettingOf(id), PaletteOf(SettingOf(id))));
+            DeviceWhite WhiteOf(string id) => whites.TryGetValue(id, out var white) ? white : null;
+            foreach (var id in fanIds) glows.Add(new Glow(id, SettingOf(id), WhiteOf(id), PaletteOf(SettingOf(id))));
             var zone = 0;
             foreach (var device in client.Devices)
             {
                 device.Setting = SettingOf(device.Index.ToString());
+                device.White = WhiteOf(device.Index.ToString());
                 device.Palette = PaletteOf(device.Setting);
                 foreach (var leds in device.Zones)
                 {
@@ -319,6 +324,17 @@ namespace Stagehand
             byte Down(byte value) => (byte)Math.Round(value * scale);
             var corrected = Warm(Gain(setting, Color.FromRgb(Up(colour.R), Up(colour.G), Up(colour.B))), warmth);
             return Color.FromRgb(Down(corrected.R), Down(corrected.G), Down(corrected.B));
+        }
+
+        public static Color CorrectWhite(DeviceLighting setting, Color colour, int warmth)
+        {
+            var peak = Math.Max(colour.R, Math.Max(colour.G, colour.B));
+            if (peak == 0) return colour;
+            var whiteness = Math.Min(colour.R, Math.Min(colour.G, colour.B)) / (double)peak;
+            var weight = Math.Max(0, (whiteness - 0.8) / 0.2);
+            var corrected = Correct(setting, colour, warmth);
+            byte Blend(byte from, byte to) => (byte)Math.Round(from + (to - from) * weight);
+            return Color.FromRgb(Blend(colour.R, corrected.R), Blend(colour.G, corrected.G), Blend(colour.B, corrected.B));
         }
 
         static Color Warm(Color colour, int warmth)

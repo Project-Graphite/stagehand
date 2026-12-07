@@ -13,11 +13,21 @@ namespace Stagehand
         public byte Brightness, Effect, Speed, Hue, Saturation;
     }
 
+    sealed class KeyboardBackup
+    {
+        public string Keyboard = "AL80";
+        public ushort[] Keymap;
+        public ushort[] Encoders;
+        public byte[] Macros;
+        public KeyboardLighting Lighting;
+    }
+
     sealed class ViaKeyboard : IDisposable
     {
         const int ReportLength = 65;
         const int MacroChunk = 28;
         const byte RgbMatrix = 3;
+        public const int Rows = 6, Columns = 15, Encoders = 1;
         static readonly string[] Models = { "vid_28e9&pid_30af&mi_01" };
         readonly FileStream stream;
         readonly byte[] incoming = new byte[ReportLength];
@@ -70,6 +80,79 @@ namespace Stagehand
         }
 
         public void SaveLighting() => Ask(0x09, RgbMatrix);
+
+        public int LayerCount => Ask(0x11)[1];
+
+        public ushort[] ReadKeymap(int layers)
+        {
+            var bytes = new byte[layers * Rows * Columns * 2];
+            for (var offset = 0; offset < bytes.Length; offset += MacroChunk)
+            {
+                var length = (byte)Math.Min(MacroChunk, bytes.Length - offset);
+                Array.Copy(Ask(0x12, (byte)(offset >> 8), (byte)offset, length), 4, bytes, offset, length);
+            }
+            return Enumerable.Range(0, bytes.Length / 2).Select(index => (ushort)((bytes[index * 2] << 8) | bytes[index * 2 + 1])).ToArray();
+        }
+
+        public void WriteKeymap(ushort[] keymap)
+        {
+            if (keymap.Length != LayerCount * Rows * Columns) throw new InvalidOperationException("The backup's keymap doesn't fit this keyboard.");
+            var bytes = keymap.SelectMany(keycode => new[] { (byte)(keycode >> 8), (byte)keycode }).ToArray();
+            for (var offset = 0; offset < bytes.Length; offset += MacroChunk)
+            {
+                var length = Math.Min(MacroChunk, bytes.Length - offset);
+                Ask(new byte[] { 0x13, (byte)(offset >> 8), (byte)offset, (byte)length }.Concat(bytes.Skip(offset).Take(length)).ToArray());
+            }
+        }
+
+        public ushort SetKey(byte layer, byte row, byte column, ushort keycode)
+        {
+            Ask(0x05, layer, row, column, (byte)(keycode >> 8), (byte)keycode);
+            var reply = Ask(0x04, layer, row, column);
+            return (ushort)((reply[4] << 8) | reply[5]);
+        }
+
+        public ushort[] ReadEncoders(int layers)
+        {
+            try
+            {
+                return Enumerable.Range(0, layers * Encoders * 2).Select(index => ReadEncoder((byte)(index / (Encoders * 2)), (byte)(index / 2 % Encoders), index % 2 == 1)).ToArray();
+            }
+            catch (IOException error) when (error.Message.StartsWith("the keyboard doesn't support", StringComparison.Ordinal))
+            {
+                return null;
+            }
+        }
+
+        ushort ReadEncoder(byte layer, byte encoder, bool clockwise)
+        {
+            var reply = Ask(0x14, layer, encoder, (byte)(clockwise ? 1 : 0));
+            return (ushort)((reply[4] << 8) | reply[5]);
+        }
+
+        public ushort SetEncoder(byte layer, byte encoder, bool clockwise, ushort keycode)
+        {
+            Ask(0x15, layer, encoder, (byte)(clockwise ? 1 : 0), (byte)(keycode >> 8), (byte)keycode);
+            return ReadEncoder(layer, encoder, clockwise);
+        }
+
+        public void WriteEncoders(ushort[] encoders)
+        {
+            if (encoders.Length != LayerCount * Encoders * 2) throw new InvalidOperationException("The backup's knob keys don't fit this keyboard.");
+            for (var index = 0; index < encoders.Length; index++) SetEncoder((byte)(index / (Encoders * 2)), (byte)(index / 2 % Encoders), index % 2 == 1, encoders[index]);
+        }
+
+        public bool[] PressedKeys()
+        {
+            var reply = Ask(0x02, 0x03, 0x00);
+            var width = (Columns + 7) / 8;
+            return Enumerable.Range(0, Rows * Columns).Select(index =>
+            {
+                var row = index / Columns;
+                var column = index % Columns;
+                return (reply[3 + row * width + width - 1 - column / 8] & (1 << (column % 8))) != 0;
+            }).ToArray();
+        }
 
         public int MacroCount => Ask(0x0C)[1];
 
@@ -190,10 +273,11 @@ namespace Stagehand
             while (true)
             {
                 var light = settings.KeyboardLight;
+                var showWhite = settings.WhitePreview == "Keyboard";
                 Thread.Sleep(light.Mode == "Case" ? 33 : 250);
                 lock (gate)
                 {
-                    if (light.Mode == "Off" && before == null)
+                    if (light.Mode == "Off" && before == null && !showWhite)
                     {
                         Forget();
                         continue;
@@ -201,7 +285,7 @@ namespace Stagehand
                     if (!Connect()) continue;
                     try
                     {
-                        Step(light, clock.Elapsed.TotalSeconds);
+                        Step(light, clock.Elapsed.TotalSeconds, showWhite);
                     }
                     catch (IOException error)
                     {
@@ -212,12 +296,12 @@ namespace Stagehand
             }
         }
 
-        void Step(KeyboardLight light, double now)
+        void Step(KeyboardLight light, double now, bool showWhite)
         {
-            if (light.Mode == "Case")
+            if (light.Mode == "Case" || showWhite)
             {
                 before = before ?? shown;
-                Show(Target(light, now));
+                Show(Target(light, now, showWhite));
                 return;
             }
             if (before is KeyboardLighting restore)
@@ -226,7 +310,7 @@ namespace Stagehand
                 before = null;
             }
             if (light.Mode != "Own") return;
-            var target = Target(light, now);
+            var target = Target(light, now, false);
             if (!target.Equals(shown))
             {
                 Show(target);
@@ -245,22 +329,20 @@ namespace Stagehand
             shown = lighting;
         }
 
-        KeyboardLighting Target(KeyboardLight light, double now)
+        KeyboardLighting Target(KeyboardLight light, double now, bool showWhite)
         {
-            var chosen = Graphite.ParseColor(light.Colour, Colors.White);
-            var following = light.Mode == "Case";
+            var chosen = showWhite ? Colors.White : Graphite.ParseColor(light.Colour, Colors.White);
+            var following = !showWhite && light.Mode == "Case";
             var dark = following && light.OffWithCase && follower.LightsOff;
             var colour = following ? follower.Frame(1, now, light.FollowGlitch, light.FollowMusic, chosen)[0] : chosen;
-            var brightest = Math.Max(colour.R, Math.Max(colour.G, colour.B));
-            var whiteness = brightest == 0 ? 1 : Math.Min(colour.R, Math.Min(colour.G, colour.B)) / (double)brightest;
-            colour = CaseFollower.Mix(colour, LightLoop.Correct(new DeviceLighting { Red = light.Red, Green = light.Green, Blue = light.Blue }, colour, light.Warmth), whiteness);
-            var top =Math.Max(colour.R, Math.Max(colour.G, colour.B));
+            colour = LightLoop.CorrectWhite(new DeviceLighting { Red = light.Red, Green = light.Green, Blue = light.Blue }, colour, light.Warmth);
+            var top = Math.Max(colour.R, Math.Max(colour.G, colour.B));
             var low = Math.Min(colour.R, Math.Min(colour.G, colour.B));
             var span = (double)(top - low);
             var hue = span == 0 ? 0 : top == colour.R ? (colour.G - colour.B) / span : top == colour.G ? 2 + (colour.B - colour.R) / span : 4 + (colour.R - colour.G) / span;
             return new KeyboardLighting
             {
-                Effect = (byte)(following ? 1 : light.Effect),
+                Effect = (byte)(following || showWhite ? 1 : light.Effect),
                 Speed = (byte)Math.Round(light.Speed * 2.55),
                 Brightness = dark ? (byte)0 : (byte)Math.Round(light.Brightness * 2.55 * (following ? top / 255.0 : 1)),
                 Hue = (byte)Math.Round((hue / 6 + 1) % 1 * 255),

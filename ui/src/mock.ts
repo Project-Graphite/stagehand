@@ -1,4 +1,4 @@
-import type { AutomationRule, CaseState, LayoutInfo, SlotInfo, CoolerScreen, EffectInfo, EffectSetting, Host, HostEvents, HostMethods, LightingLibrary, Scene, ScreensState, ScreenTemplate, Settings, SleepState, TemplateKind } from './bridge.ts';
+import type { AutomationRule, CaseState, LayoutInfo, SlotInfo, CoolerScreen, EffectInfo, EffectSetting, Host, HostEvents, HostMethods, KeyboardState, LightingLibrary, Scene, ScreensState, ScreenTemplate, Settings, SleepState, TemplateKind } from './bridge.ts';
 import { blankScene } from './scenes.ts';
 
 const scene = (Id: string, Name: string, Layout: string, Widgets: string[], patch: Partial<Scene> = {}): Scene => blankScene({ Id, Name, Layout, Widgets, ...patch });
@@ -45,8 +45,10 @@ const settings: Settings = {
   MusicSyncMode: 'Spectrum',
   MusicSyncFans: true,
   CalibrateWhite: false,
+  CaseWhite: [],
   MicLight: { Mode: 'Off', Colour: '#FFFFFF', Brightness: 100, OffWithCase: true, FollowGlitch: true, FollowMusic: true, Warmth: 0, Red: 100, Green: 100, Blue: 100 },
   KeyboardLight: { Mode: 'Off', Effect: 1, Speed: 50, Colour: '#FFFFFF', Brightness: 100, OffWithCase: true, FollowGlitch: true, FollowMusic: true, Warmth: 0, Red: 100, Green: 100, Blue: 100 },
+  WhitePreview: '',
   Backdrop: { Background: 'Plain', MediaPath: '', MediaZoom: 1, MediaFocusX: 0.5, MediaFocusY: 0.5, WallpaperFile: '', Blur: 0, Brightness: 1, Saturation: 1 },
   BackdropMigrated: true,
   TransitionSeconds: 0.75,
@@ -120,6 +122,17 @@ const effects: EffectInfo[] = [
   { Id: 26, Name: 'Echo', Colors: ['#000000', '#00FFFF'], Speed: true, Direction: true, Software: false, Amount: false, DefaultSpeed: 4 },
   { Id: 1000, Name: 'Glitch', Colors: ['#00D7FF', '#FF00AA', '#FFFFFF'], Speed: true, Direction: true, Software: true, Amount: true, DefaultSpeed: 3 },
 ];
+
+const baseLayer = [0x29, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x4c, 0xa8, 0x35, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2d, 0x2e, 0x2a, 0x4b, 0x2b, 0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30, 0x31, 0x4e, 0x39, 0x04, 0x16, 0x07, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x33, 0x34, 0, 0x28, 0, 0xe1, 0, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0xe5, 0x52, 0, 0xe0, 0xe3, 0xe2, 0, 0, 0, 0x2c, 0, 0, 0, 0x5221, 0xe4, 0x50, 0x51, 0x4f];
+
+const keyboardState: KeyboardState = {
+  highestEffect: 24,
+  macroCount: 16,
+  macros: [...[104, 105, 0, 1, 2, 224, 1, 1, 6, 1, 3, 224, 0, 1, 4, 53, 48, 48, 124, 0], ...Array(14).fill(0)],
+  layers: 4,
+  keymap: [...baseLayer, ...baseLayer.map((code) => (code ? 1 : 0)), ...baseLayer, ...baseLayer.map((code) => (code ? 1 : 0))],
+  encoders: [0xaa, 0xa9, 0xaa, 0xa9, 0xaa, 0xa9, 0xaa, 0xa9],
+};
 
 const lightingDevices = [
   { id: '0', name: 'RAM stick 1' },
@@ -430,11 +443,21 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'preview.place': () => undefined,
   'app.stop': () => undefined,
   'app.open': ({ url }) => void window.open(url),
-  'keyboard.get': () => ({ highestEffect: 24, macroCount: 16, macros: [...[104, 105, 0, 1, 2, 224, 1, 1, 6, 1, 3, 224, 0, 1, 4, 53, 48, 48, 124, 0], ...Array(14).fill(0)] }),
+  'keyboard.get': () => keyboardState,
   'keyboard.macros.save': ({ macros }) => macros,
   'keyboard.preview': () => undefined,
+  'keyboard.key.set': ({ layer, row, column, keycode }) => (keyboardState.keymap[layer * 90 + row * 15 + column] = keycode),
+  'keyboard.encoder.set': ({ layer, encoder, clockwise, keycode }) => (keyboardState.encoders![(layer + encoder) * 2 + (clockwise ? 1 : 0)] = keycode),
+  'keyboard.pressed': () => keyboardState.keymap.slice(0, 90).map((_, index) => index === 33 || index === 34),
+  'keyboard.backup.save': () => true,
+  'keyboard.backup.load': () => keyboardState,
   'mic.lightMode.get': () => 12,
   'mic.lightMode.set': ({ mode }) => mode,
+  'white.calibration': () => [
+    { Id: '0', Warmth: -40, Red: 55, Green: 40, Blue: 200 },
+    { Id: '1', Warmth: -40, Red: 55, Green: 40, Blue: 200 },
+    { Id: '2', Warmth: -75, Red: 65, Green: 85, Blue: 175 },
+  ],
 };
 
 export const mockHost: Host = {

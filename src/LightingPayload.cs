@@ -85,40 +85,60 @@ namespace Stagehand
         public EffectSetting EffectOf(DeviceLighting device) => Together ? All : device.Effect;
     }
 
-    static class WhiteCalibration
+    sealed class DeviceWhite
     {
-        static DeviceLighting Correction(string id, Dictionary<string, object> openRgb)
+        public string Id = "";
+        public int Warmth = 0;
+        public int Red = 100;
+        public int Green = 100;
+        public int Blue = 100;
+    }
+
+    static class WhiteCorrection
+    {
+        public static DeviceWhite Calibration(string id, Dictionary<string, object> openRgb)
         {
-            if (id.Contains(":")) return new DeviceLighting { Warmth = 5, Red = 100, Green = 85, Blue = 90 };
+            if (id.Contains(":")) return new DeviceWhite { Id = id, Warmth = 5, Red = 100, Green = 85, Blue = 90 };
             if (openRgb == null) return null;
             switch (Convert.ToInt32(openRgb["Type"]))
             {
-                case 1: return new DeviceLighting { Warmth = -40, Red = 55, Green = 40, Blue = 200 };
-                case 2: return new DeviceLighting { Warmth = -75, Red = 65, Green = 85, Blue = 175 };
+                case 1: return new DeviceWhite { Id = id, Warmth = -40, Red = 55, Green = 40, Blue = 200 };
+                case 2: return new DeviceWhite { Id = id, Warmth = -75, Red = 65, Green = 85, Blue = 175 };
             }
             switch ((string)openRgb["Name"])
             {
-                case "I/O Cover": return new DeviceLighting { Warmth = -5, Red = 80, Green = 100, Blue = 155 };
-                case "Chipset Accent": return new DeviceLighting { Warmth = -45, Red = 100, Green = 100, Blue = 100 };
+                case "I/O Cover": return new DeviceWhite { Id = id, Warmth = -5, Red = 80, Green = 100, Blue = 155 };
+                case "Chipset Accent": return new DeviceWhite { Id = id, Warmth = -45, Red = 100, Green = 100, Blue = 100 };
                 default: return null;
             }
         }
 
-        public static DeviceLighting Apply(DeviceLighting device, Dictionary<string, object> openRgb)
+        public static DeviceWhite For(Settings settings, string id, Dictionary<string, object> openRgb) =>
+            settings.CaseWhite.Count > 0 ? settings.CaseWhite.FirstOrDefault(white => white.Id == id) : settings.CalibrateWhite ? Calibration(id, openRgb) : null;
+
+        public static Color Correct(DeviceWhite white, Color colour) =>
+            white == null ? colour : LightLoop.CorrectWhite(new DeviceLighting { Red = white.Red, Green = white.Green, Blue = white.Blue }, colour, white.Warmth);
+
+        public static DeviceLighting Apply(DeviceLighting device, EffectSetting effect, DeviceWhite white)
         {
-            var correction = Correction(device.Id, openRgb);
-            if (correction == null) return device;
-            int Combine(int gain, int calibration) => (int)Math.Round(gain * calibration / 100.0);
             return new DeviceLighting
             {
                 Id = device.Id,
                 Included = device.Included,
                 Reverse = device.Reverse,
-                Effect = device.Effect,
-                Warmth = Math.Max(-100, Math.Min(100, device.Warmth + correction.Warmth)),
-                Red = Combine(device.Red, correction.Red),
-                Green = Combine(device.Green, correction.Green),
-                Blue = Combine(device.Blue, correction.Blue)
+                Warmth = device.Warmth,
+                Red = device.Red,
+                Green = device.Green,
+                Blue = device.Blue,
+                Effect = white == null ? effect : new EffectSetting
+                {
+                    Effect = effect.Effect,
+                    Speed = effect.Speed,
+                    Brightness = effect.Brightness,
+                    Direction = effect.Direction,
+                    Amount = effect.Amount,
+                    Colors = effect.Colors.Select(colour => LightingPayload.Hex(Correct(white, (Color)ColorConverter.ConvertFromString(colour)))).ToList()
+                }
             };
         }
     }
@@ -152,9 +172,11 @@ namespace Stagehand
                 Brightness = setting.Brightness,
                 Direction = setting.Direction,
                 Amount = setting.Amount,
-                Colors = setting.Colors.Select(colour => Adjust((Color)ColorConverter.ConvertFromString(colour), device)).Select(adjusted => "#" + adjusted.R.ToString("X2") + adjusted.G.ToString("X2") + adjusted.B.ToString("X2")).ToList()
+                Colors = setting.Colors.Select(colour => Hex(Adjust((Color)ColorConverter.ConvertFromString(colour), device))).ToList()
             };
         }
+
+        public static string Hex(Color colour) => "#" + colour.R.ToString("X2") + colour.G.ToString("X2") + colour.B.ToString("X2");
 
         public static void Validate(LightingProfile profile)
         {

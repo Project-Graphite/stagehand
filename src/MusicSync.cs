@@ -49,8 +49,8 @@ namespace Stagehand
             }
         }
 
-        public MusicLights(OpenRgbClient client, Settings settings, string lighting, LightingProfile profile, Func<string> mode, Func<Color> accent, bool withFans)
-            : base(client, lighting, profile, "music", LConnect.OpenRgbIds(lighting), withFans ? LConnect.DeviceIds(lighting).Where(id => id == "HS2" || id.Contains(":")).ToList() : new List<string>())
+        public MusicLights(OpenRgbClient client, Settings settings, string lighting, LightingProfile profile, Dictionary<string, DeviceWhite> whites, Func<string> mode, Func<Color> accent, bool withFans)
+            : base(client, lighting, profile, whites, "music", LConnect.OpenRgbIds(lighting), withFans ? LConnect.DeviceIds(lighting).Where(id => id == "HS2" || id.Contains(":")).ToList() : new List<string>())
         {
             this.settings = settings;
             this.mode = mode;
@@ -163,7 +163,7 @@ namespace Stagehand
         {
             if (!(glow.Cooler ? coolerTick : fanTick)) return null;
             var shown = glow.Cooler && last != null && now < next.At ? last : next;
-            var colour = Gain(glow.Setting, fromProfile && glow.Palette != null ? glow.Palette[shown.Phrase % glow.Palette.Length] : tint);
+            var colour = Gain(glow.Setting, WhiteCorrection.Correct(glow.White, fromProfile && glow.Palette != null ? glow.Palette[shown.Phrase % glow.Palette.Length] : tint));
             var follow = energy.Follow;
             if (!animated) return new FanLook(3, 0, 0, new[] { Cap(Lit(colour, settings.MusicSyncFanIntensity * (!glow.Cooler ? 0.12 + 0.88 * follow : accented ? 1 : 0.15 + 0.45 * follow), 0)) });
             var info = LightingEffects.All.FirstOrDefault(effect => effect.Id == settings.MusicSyncFanEffect) ?? LightingEffects.Find(AutoEffects[shown.Section]);
@@ -184,7 +184,7 @@ namespace Stagehand
                     var place = (led + 0.5) / leds;
                     if (device.Reverse[zone]) place = 1 - place;
                     var shade = fromProfile && device.Palette != null ? MusicColours.Gradient(device.Palette, place) : tint;
-                    var colour = Cap(Correct(device.Setting, leds == 1 ? Pulse(shade) : Colour(style, shade, place, leds), device.Warmth[zone]));
+                    var colour = Cap(Correct(device.Setting, WhiteCorrection.Correct(device.White, leds == 1 ? Pulse(shade) : Colour(style, shade, place, leds)), device.Warmth[zone]));
                     device.Packet[at] = colour.R;
                     device.Packet[at + 1] = colour.G;
                     device.Packet[at + 2] = colour.B;
@@ -307,11 +307,12 @@ namespace Stagehand
                 var client = await Task.Run(() => new OpenRgbClient());
                 try
                 {
-                    var snapshot = await CaseLighting.TakeSnapshotAsync();
-                    var profile = await LightingProfiles.CalibratedAsync(LightingProfiles.Load().Active);
+                    var snapshot = CaseLighting.TakeSnapshot();
+                    var profile = LightingProfiles.Load().Active;
+                    var whites = await LightingProfiles.WhitesAsync(profile);
                     withFans = settings.MusicSyncFans;
                     lighting.Syncing = true;
-                    lights = new MusicLights(client, settings, snapshot, profile, () => settings.MusicSyncMode, () => settings.MusicSyncColor == "Cover" || settings.MusicSyncColor == "Profile" ? window.CoverAccent : Graphite.ParseColor(settings.MusicSyncColor, window.SceneAccent), withFans);
+                    lights = new MusicLights(client, settings, snapshot, profile, whites, () => settings.MusicSyncMode, () => settings.MusicSyncColor == "Cover" || settings.MusicSyncColor == "Profile" ? window.CoverAccent : Graphite.ParseColor(settings.MusicSyncColor, window.SceneAccent), withFans);
                     lastFailure = null;
                 }
                 catch

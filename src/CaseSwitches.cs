@@ -57,7 +57,7 @@ namespace Stagehand
                 try
                 {
                     await Task.Delay(400);
-                    LightingBefore = await CaseLighting.TakeSnapshotAsync();
+                    LightingBefore = CaseLighting.TakeSnapshot();
                     await LConnect.Post(LConnect.SetLighting, LConnect.Solid(LightingBefore, Colors.Black, Ids(excluded)));
                 }
                 catch

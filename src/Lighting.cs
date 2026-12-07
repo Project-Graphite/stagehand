@@ -88,24 +88,47 @@ namespace Stagehand
         static async Task PushAsync(LightingProfile profile, bool lightsOffBlocks = true)
         {
             if (lightsOffBlocks && CaseSwitches.Load().LightsOff) return;
-            profile = await CalibratedAsync(profile);
+            profile = await WhiteCorrectedAsync(profile);
             var present = new HashSet<string>((await LConnect.LightingDevices()).Select(device => device.Key));
             foreach (var call in LightingPayload.Calls(profile, profile.Devices.Where(device => present.Contains(device.Id)).ToList()))
                 await LConnect.Post(LConnect.SetLighting, call);
         }
 
-        public static async Task<LightingProfile> CalibratedAsync(LightingProfile profile)
+        public static async Task<Dictionary<string, DeviceWhite>> WhitesAsync(LightingProfile profile)
         {
-            if (profile == null || !Settings.Load().CalibrateWhite) return profile;
+            var settings = Settings.Load();
+            var whites = new Dictionary<string, DeviceWhite>();
+            if (profile == null || settings.CaseWhite.Count == 0 && !settings.CalibrateWhite) return whites;
             var openRgb = (await LConnect.OpenRgbDevices()).ToDictionary(device => Convert.ToString(device["devIndex"]));
+            foreach (var device in profile.Devices)
+                if (WhiteCorrection.For(settings, device.Id, openRgb.TryGetValue(device.Id, out var info) ? info : null) is DeviceWhite white) whites[device.Id] = white;
+            return whites;
+        }
+
+        static async Task<LightingProfile> WhiteCorrectedAsync(LightingProfile profile)
+        {
+            var whites = await WhitesAsync(profile);
+            if (whites.Count == 0) return profile;
             return new LightingProfile
             {
                 Id = profile.Id,
                 Name = profile.Name,
-                Together = profile.Together,
+                Together = false,
                 All = profile.All,
-                Devices = profile.Devices.Select(device => WhiteCalibration.Apply(device, openRgb.TryGetValue(device.Id, out var info) ? info : null)).ToList()
+                Devices = profile.Devices.Select(device => WhiteCorrection.Apply(device, profile.EffectOf(device), whites.TryGetValue(device.Id, out var white) ? white : null)).ToList()
             };
+        }
+
+        public static async Task<List<DeviceWhite>> WhiteCalibrationAsync()
+        {
+            var openRgb = (await LConnect.OpenRgbDevices()).ToDictionary(device => Convert.ToString(device["devIndex"]));
+            return (await LConnect.LightingDevices()).Select(device => WhiteCorrection.Calibration(device.Key, openRgb.TryGetValue(device.Key, out var info) ? info : null)).Where(white => white != null).ToList();
+        }
+
+        public static async Task ShowWhiteAsync()
+        {
+            var devices = Load().Active?.Devices ?? (await LConnect.LightingDevices()).Select(device => new DeviceLighting { Id = device.Key }).ToList();
+            await PushAsync(new LightingProfile { Name = "White", All = new EffectSetting { Effect = 3, Colors = new List<string> { "#FFFFFF" } }, Devices = devices });
         }
 
         public static async Task RestoreAsync(string saved)

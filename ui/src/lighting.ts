@@ -4,9 +4,9 @@ export const colourless = (info: EffectInfo | undefined) => !info || info.Colors
 
 export const hasGains = (device: Pick<DeviceLighting, 'Red' | 'Green' | 'Blue'>) => device.Red !== 100 || device.Green !== 100 || device.Blue !== 100;
 
-const channels = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+export const channels = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
 
-const toHex = (values: number[]) => `#${values.map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+export const toHex = (values: number[]) => `#${values.map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 
 export function adjustColour(hex: string, device: Pick<DeviceLighting, 'Red' | 'Green' | 'Blue'>) {
   const [red, green, blue] = channels(hex) as [number, number, number];

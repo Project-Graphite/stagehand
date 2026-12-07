@@ -231,9 +231,10 @@ namespace Stagehand
             Array.Copy(Output, scratch, leds * 3);
             for (var led = from; led < to; led++)
             {
-                double red = scratch[Math.Max(0, Math.Min(leds - 1, led + shift)) * 3];
-                double green = scratch[led * 3 + 1];
-                double blue = scratch[Math.Max(0, Math.Min(leds - 1, led - shift)) * 3 + 2];
+                var source = Math.Max(0, Math.Min(leds - 1, led + shift)) * 3;
+                double red = scratch[source];
+                double green = scratch[source + 1];
+                double blue = scratch[source + 2];
                 Mix(ref red, ref green, ref blue, palette, colour, 0.6);
                 Output[led * 3] = (float)red;
                 Output[led * 3 + 1] = (float)green;
@@ -252,8 +253,8 @@ namespace Stagehand
         double now;
         public volatile GlitchMoment Moment;
 
-        public GlitchLights(OpenRgbClient client, string lighting, LightingProfile profile, HashSet<string> ids)
-            : base(client, lighting, profile, "glitch", new HashSet<string>(LConnect.OpenRgbIds(lighting).Where(ids.Contains)), ids.Where(id => id == "HS2" || id.Contains(":")).ToList())
+        public GlitchLights(OpenRgbClient client, string lighting, LightingProfile profile, Dictionary<string, DeviceWhite> whites, HashSet<string> ids)
+            : base(client, lighting, profile, whites, "glitch", new HashSet<string>(LConnect.OpenRgbIds(lighting).Where(ids.Contains)), ids.Where(id => id == "HS2" || id.Contains(":")).ToList())
         {
             this.profile = profile;
             var seed = random.Next();
@@ -283,7 +284,7 @@ namespace Stagehand
                 field.Render(now, leds, device.Reverse[zone]);
                 for (var led = 0; led < leds; led++, at += 4)
                 {
-                    var colour = Correct(device.Setting, Color.FromRgb(Channel(field.Output[led * 3]), Channel(field.Output[led * 3 + 1]), Channel(field.Output[led * 3 + 2])), device.Warmth[zone]);
+                    var colour = Correct(device.Setting, WhiteCorrection.Correct(device.White, Color.FromRgb(Channel(field.Output[led * 3]), Channel(field.Output[led * 3 + 1]), Channel(field.Output[led * 3 + 2]))), device.Warmth[zone]);
                     device.Packet[at] = colour.R;
                     device.Packet[at + 1] = colour.G;
                     device.Packet[at + 2] = colour.B;
@@ -302,7 +303,7 @@ namespace Stagehand
             var setting = profile.EffectOf(glow.Setting);
             var effect = FanEffects[random.Next(FanEffects.Length)];
             while (effect == glow.Shown?.Effect) effect = FanEffects[random.Next(FanEffects.Length)];
-            Color Tone(int index) => Gain(glow.Setting, glow.Palette[index]);
+            Color Tone(int index) => Gain(glow.Setting, WhiteCorrection.Correct(glow.White, glow.Palette[index]));
             Color Dim(Color colour) => Color.FromRgb((byte)(colour.R / 4), (byte)(colour.G / 4), (byte)(colour.B / 4));
             var colours = effect == 6 ? new[] { Tone(random.Next(3)) }
                 : effect == 22 ? new[] { Tone(0), Tone(1) }
@@ -380,10 +381,10 @@ namespace Stagehand
                 var client = await Task.Run(() => new OpenRgbClient(ids));
                 try
                 {
-                    var snapshot = await CaseLighting.TakeSnapshotAsync();
-                    var calibrated = await LightingProfiles.CalibratedAsync(profile);
+                    var snapshot = CaseLighting.TakeSnapshot();
+                    var whites = await LightingProfiles.WhitesAsync(profile);
                     lighting.Syncing = true;
-                    lights = new GlitchLights(client, snapshot, calibrated, ids);
+                    lights = new GlitchLights(client, snapshot, profile, whites, ids);
                     lastFailure = null;
                 }
                 catch

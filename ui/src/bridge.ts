@@ -20,6 +20,10 @@ export interface LightCorrection {
   Blue: number;
 }
 
+export interface DeviceWhite extends LightCorrection {
+  Id: string;
+}
+
 export interface MicLight extends LightCorrection {
   Mode: 'Off' | 'Colour' | 'Case';
   Colour: string;
@@ -44,6 +48,9 @@ export interface KeyboardState {
   highestEffect: number;
   macroCount: number;
   macros: number[];
+  layers: number;
+  keymap: number[];
+  encoders: number[] | null;
 }
 
 export interface WidgetPlacement {
@@ -154,8 +161,10 @@ export interface Settings {
   MusicSyncMode: 'Spectrum' | 'Pulse' | 'Wave' | 'Meter';
   MusicSyncFans: boolean;
   CalibrateWhite: boolean;
+  CaseWhite: DeviceWhite[];
   MicLight: MicLight;
   KeyboardLight: KeyboardLight;
+  WhitePreview: '' | 'Case' | 'Mic' | 'Keyboard';
   Backdrop: Backdrop;
   BackdropMigrated: boolean;
   TransitionSeconds: number;
@@ -541,8 +550,14 @@ export interface HostMethods {
   'keyboard.get': [void, KeyboardState];
   'keyboard.macros.save': [{ macros: number[] }, number[]];
   'keyboard.preview': [{ effect: number }, void];
+  'keyboard.key.set': [{ layer: number; row: number; column: number; keycode: number }, number];
+  'keyboard.encoder.set': [{ layer: number; encoder: number; clockwise: boolean; keycode: number }, number];
+  'keyboard.pressed': [void, boolean[]];
+  'keyboard.backup.save': [void, boolean];
+  'keyboard.backup.load': [void, KeyboardState | null];
   'mic.lightMode.get': [void, number | null];
   'mic.lightMode.set': [{ mode: number }, number | null];
+  'white.calibration': [void, DeviceWhite[]];
   'wallpaper.list': [void, WallpaperList];
   'weather.search': [{ query: string }, CityResult[]];
   'hotkey.set': [{ name: 'Lights' | 'Screens'; keyCode: number; ctrl: boolean; alt: boolean; shift: boolean; win: boolean }, Settings];

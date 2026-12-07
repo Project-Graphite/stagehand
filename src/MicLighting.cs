@@ -45,15 +45,17 @@ namespace Stagehand
             while (true)
             {
                 var light = settings.MicLight;
-                Thread.Sleep(light.Mode == "Off" ? 500 : 33);
-                if (light.Mode == "Off" || !Connect())
+                var showWhite = settings.WhitePreview == "Mic";
+                var active = light.Mode != "Off" || showWhite;
+                Thread.Sleep(active ? 33 : 500);
+                if (!active || !Connect())
                 {
-                    if (light.Mode == "Off") Forget();
+                    if (!active) Forget();
                     sent = null;
                     continue;
                 }
                 var now = clock.Elapsed.TotalSeconds;
-                var colours = Frame(light, now);
+                var colours = Frame(light, now, showWhite);
                 if (sent != null && colours.SequenceEqual(sent) && now - sentAt < KeepAliveSeconds) continue;
                 try
                 {
@@ -86,13 +88,13 @@ namespace Stagehand
             device = null;
         }
 
-        Color[] Frame(MicLight light, double now)
+        Color[] Frame(MicLight light, double now, bool showWhite)
         {
-            if (light.OffWithCase && follower.LightsOff) return CaseFollower.Solid(Colors.Black, FifineMic.Leds);
-            var chosen = Graphite.ParseColor(light.Colour, Colors.White);
-            var colours = light.Mode == "Case" ? follower.Frame(FifineMic.Leds, now, light.FollowGlitch, light.FollowMusic, chosen) : CaseFollower.Solid(chosen, FifineMic.Leds);
+            if (!showWhite && light.OffWithCase && follower.LightsOff) return CaseFollower.Solid(Colors.Black, FifineMic.Leds);
+            var chosen = showWhite ? Colors.White : Graphite.ParseColor(light.Colour, Colors.White);
+            var colours = !showWhite && light.Mode == "Case" ? follower.Frame(FifineMic.Leds, now, light.FollowGlitch, light.FollowMusic, chosen) : CaseFollower.Solid(chosen, FifineMic.Leds);
             var gains = new DeviceLighting { Red = light.Red, Green = light.Green, Blue = light.Blue };
-            return colours.Select(colour => CaseFollower.Scale(LightLoop.Correct(gains, colour, light.Warmth), light.Brightness / 100.0 * MaxLevel)).ToArray();
+            return colours.Select(colour => CaseFollower.Scale(LightLoop.CorrectWhite(gains, colour, light.Warmth), light.Brightness / 100.0 * MaxLevel)).ToArray();
         }
     }
 }

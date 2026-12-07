@@ -81,6 +81,7 @@ namespace Stagehand
             Closed += (s, e) =>
             {
                 tick.Stop();
+                if (settings.WhitePreview != "") Apply(new Dictionary<string, object> { ["WhitePreview"] = "" });
                 if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail);
             };
             nowPlaying.TrackChanged += next => { track = next; artworkVersion++; };
@@ -131,11 +132,8 @@ namespace Stagehand
             switch (method)
             {
                 case "state.get": return new Dictionary<string, object> { ["settings"] = settings, ["app"] = AppInfo() };
-                case "settings.set":
-                    var calibrated = settings.CalibrateWhite;
-                    Apply(args);
-                    if (settings.CalibrateWhite != calibrated && LightingProfiles.Load().Active is LightingProfile active) await LightingProfiles.ApplyProfileAsync(active.Id);
-                    return settings;
+                case "settings.set": return Apply(args);
+                case "white.calibration": return await LightingProfiles.WhiteCalibrationAsync();
                 case "startup.set":
                     if ((bool)args["enabled"]) StartupShortcut.Create(); else StartupShortcut.Remove();
                     return StartupShortcut.Exists;
@@ -222,8 +220,39 @@ namespace Stagehand
                 case "rules.reorder": return AutomationRules.Reorder(json.ConvertToType<List<string>>(args["ids"])).Rules;
                 case "apps.running": return Automations.RunningApps();
                 case "keyboard.get":
+                    using (var keyboard = FindKeyboard()) return KeyboardState(keyboard);
+                case "keyboard.key.set":
                     using (var keyboard = FindKeyboard())
-                        return new Dictionary<string, object> { ["highestEffect"] = keyboard.HighestEffect(), ["macroCount"] = keyboard.MacroCount, ["macros"] = keyboard.ReadMacros() };
+                        return keyboard.SetKey((byte)Convert.ToInt32(args["layer"]), (byte)Convert.ToInt32(args["row"]), (byte)Convert.ToInt32(args["column"]), Keycode(args["keycode"]));
+                case "keyboard.encoder.set":
+                    using (var keyboard = FindKeyboard())
+                        return keyboard.SetEncoder((byte)Convert.ToInt32(args["layer"]), (byte)Convert.ToInt32(args["encoder"]), (bool)args["clockwise"], Keycode(args["keycode"]));
+                case "keyboard.pressed":
+                    using (var keyboard = FindKeyboard()) return keyboard.PressedKeys();
+                case "keyboard.backup.save":
+                    using (var keyboard = FindKeyboard())
+                    {
+                        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Back up the keyboard", Filter = "Keyboard backup|*.json", FileName = "AL80 backup.json" };
+                        if (dialog.ShowDialog(this) != true) return false;
+                        var layers = keyboard.LayerCount;
+                        File.WriteAllText(dialog.FileName, json.Serialize(new KeyboardBackup { Keymap = keyboard.ReadKeymap(layers), Encoders = keyboard.ReadEncoders(layers), Macros = keyboard.ReadMacros(), Lighting = keyboard.ReadLighting() }), new System.Text.UTF8Encoding(false));
+                        return true;
+                    }
+                case "keyboard.backup.load":
+                    using (var keyboard = FindKeyboard())
+                    {
+                        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Restore a keyboard backup", Filter = "Keyboard backup|*.json" };
+                        if (dialog.ShowDialog(this) != true) return null;
+                        var backup = json.Deserialize<KeyboardBackup>(File.ReadAllText(dialog.FileName));
+                        if (backup.Keyboard != "AL80" || backup.Keymap == null || backup.Macros == null) throw new InvalidOperationException("That file isn't an AL80 backup from Stagehand.");
+                        foreach (var keycode in backup.Keymap.Concat(backup.Encoders ?? new ushort[0])) Keycode(keycode);
+                        keyboard.WriteKeymap(backup.Keymap);
+                        if (backup.Encoders != null) keyboard.WriteEncoders(backup.Encoders);
+                        keyboard.WriteMacros(backup.Macros);
+                        keyboard.SetLighting(backup.Lighting, null);
+                        keyboard.SaveLighting();
+                        return KeyboardState(keyboard);
+                    }
                 case "keyboard.macros.save":
                     using (var keyboard = FindKeyboard())
                     {
@@ -308,6 +337,27 @@ namespace Stagehand
         static FifineMic FindMic() => FifineMic.Find() ?? throw new InvalidOperationException("The mic isn't connected.");
 
         static ViaKeyboard FindKeyboard() => ViaKeyboard.Find() ?? throw new InvalidOperationException("The keyboard isn't connected by cable.");
+
+        static Dictionary<string, object> KeyboardState(ViaKeyboard keyboard)
+        {
+            var layers = keyboard.LayerCount;
+            return new Dictionary<string, object>
+            {
+                ["highestEffect"] = keyboard.HighestEffect(),
+                ["macroCount"] = keyboard.MacroCount,
+                ["macros"] = keyboard.ReadMacros(),
+                ["layers"] = layers,
+                ["keymap"] = keyboard.ReadKeymap(layers),
+                ["encoders"] = keyboard.ReadEncoders(layers)
+            };
+        }
+
+        static ushort Keycode(object value)
+        {
+            var keycode = Convert.ToUInt16(value);
+            if (keycode == 0x7C00 || keycode == 0x7C03) throw new InvalidOperationException("Stagehand doesn't put the bootloader or EEPROM reset on a key.");
+            return keycode;
+        }
 
         Settings Apply(Dictionary<string, object> patch)
         {

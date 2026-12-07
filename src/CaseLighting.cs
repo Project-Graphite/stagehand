@@ -4,6 +4,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows.Media;
 
 namespace Stagehand
@@ -16,7 +17,7 @@ namespace Stagehand
         readonly Func<CaseSwitches> switches;
         Color? shown;
         Color? colour;
-        bool pulse, breath, stopping;
+        bool pulse, breath, stopping, showWhite;
         Task pump = Task.CompletedTask;
         public volatile bool Syncing;
 
@@ -29,11 +30,11 @@ namespace Stagehand
 
         public static void ForgetSnapshot() => File.Delete(SnapshotPath);
 
-        public static async Task<string> TakeSnapshotAsync()
+        public static string TakeSnapshot()
         {
             var snapshot = Snapshot();
             if (snapshot != null) return snapshot;
-            snapshot = await LastGoodLightingAsync() ?? throw new InvalidOperationException("L-Connect has no saved lighting");
+            snapshot = LastGoodLighting(LightingProfiles.Load().Active) ?? throw new InvalidOperationException("L-Connect has no saved lighting");
             Directory.CreateDirectory(Log.DataDir);
             File.WriteAllText(SnapshotPath, snapshot, Encoding.UTF8);
             return snapshot;
@@ -53,6 +54,30 @@ namespace Stagehand
             colour = solid;
             pulse = pulsing;
             Refresh();
+        }
+
+        public void FollowWhite(Settings settings)
+        {
+            string Correction() => new JavaScriptSerializer().Serialize(new object[] { settings.CalibrateWhite, settings.CaseWhite });
+            var applied = Correction();
+            settings.Changed += async () =>
+            {
+                var preview = settings.WhitePreview == "Case";
+                var correction = Correction();
+                if (preview == showWhite && correction == applied) return;
+                var corrected = correction != applied;
+                showWhite = preview;
+                applied = correction;
+                try
+                {
+                    if (Overriding || !corrected) await Reapply();
+                    else if (LightingProfiles.Load().Active is LightingProfile active) await LightingProfiles.ApplyProfileAsync(active.Id);
+                }
+                catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException || error is InvalidOperationException)
+                {
+                    Log.Write("case white: " + error.Message);
+                }
+            };
         }
 
         public Task Refresh()
@@ -103,8 +128,6 @@ namespace Stagehand
             }
         }
 
-        static async Task<string> LastGoodLightingAsync() => LastGoodLighting(await LightingProfiles.CalibratedAsync(LightingProfiles.Load().Active));
-
         static string LastGoodLighting(LightingProfile active)
         {
             if (active != null) return LightingPayload.Baseline(active);
@@ -122,7 +145,7 @@ namespace Stagehand
         {
             if (stopping) return null;
             if (pulse) return HeatBright;
-            return colour;
+            return colour ?? (showWhite ? Colors.White : (Color?)null);
         }
 
         async Task Pump()
@@ -146,7 +169,7 @@ namespace Stagehand
                         shown = null;
                         continue;
                     }
-                    await TakeSnapshotAsync();
+                    TakeSnapshot();
                     if (pulse)
                     {
                         breath = !breath;
@@ -156,7 +179,7 @@ namespace Stagehand
                         continue;
                     }
                     if (shown == target) return;
-                    await Show(target.Value);
+                    await (colour == null ? LightingProfiles.ShowWhiteAsync() : Show(target.Value));
                     shown = target;
                 }
             }

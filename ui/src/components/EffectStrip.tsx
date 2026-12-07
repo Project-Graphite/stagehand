@@ -1,12 +1,12 @@
 import './lighting.css';
-import { previewKind, rainbowStops } from '../lighting.ts';
+import { previewKind, rainbowStops, type PreviewKind } from '../lighting.ts';
 
 const dark = '#0b0c0f';
 const gradient = (colours: string[]) => `linear-gradient(90deg, ${colours.join(', ')})`;
 const dots = Array.from({ length: 14 }, (_, index) => index);
 
-export function EffectStrip({ effect, colours, live, size = 'small' }: { effect: number; colours: string[]; live?: boolean; size?: 'small' | 'large' | 'thin' }) {
-  const kind = previewKind(effect);
+export function EffectStrip({ effect, look, colours, live, size = 'small' }: { effect?: number; look?: PreviewKind; colours: string[]; live?: boolean; size?: 'small' | 'large' | 'thin' }) {
+  const kind = look ?? previewKind(effect ?? 0);
   const palette = colours.length > 0 ? colours : rainbowStops;
   const first = palette[0]!;
   const second = palette[1] ?? first;
