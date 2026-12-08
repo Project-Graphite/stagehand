@@ -14,8 +14,27 @@ product, though: what it does and how it changes follows Amr's use cases.
 - Time-synced lyrics for whatever Windows is playing, shown on the case screen.
 - Scenes for the case screen: lyrics, now playing, clock, PC stats or weather.
 - Case lighting through L-Connect 3: effects, profiles, themes, music sync and calibrated white.
-- Looks for the fan and cooler screens.
+- Content for the fan and cooler screens, switched together with the case screen.
 - Automations, such as switching the case off at night or showing stats while a game runs.
+
+## How it works
+
+```mermaid
+flowchart LR
+    M["Music source<br/>(whatever Windows plays)"] -->|track and position| N[Stagehand]
+    S["Spotify + Spicetify extension"] -.->|synced lines, localhost:47820| N
+    L[LRCLIB] -->|time-synced lyrics| N
+    N --> C["Lyrics scene<br/>on the case screen"]
+    N -->|HTTP, localhost:11021| LC[L-Connect 3]
+    N -->|OpenRGB, localhost:6742| R[Lights]
+    LC --> F[Fans]
+    LC --> SC[Fan and cooler screens]
+```
+
+Stagehand reads the current track from Windows, fetches time-synced lyrics from LRCLIB (or takes
+them from Spotify through the optional Spicetify extension in `spicetify/`) and draws them on the
+case screen. It controls the case lights, fans and screens through L-Connect 3 and its OpenRGB
+server.
 
 ## Use it
 
