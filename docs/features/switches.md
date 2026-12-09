@@ -1,0 +1,36 @@
+# Case switches
+
+The case switches turn the case's RGB lighting and screens off and on, and put each back exactly as it was.
+
+## Switches
+
+| Switch | Label | Effect |
+| :--- | :--- | :--- |
+| Lights | `RGB lighting` | Switches off the lights reachable through L-Connect 3 and OpenRGB |
+| Screens | `Screens` | Switches off the cooler screen, the fan screens and the case screen. The screens can take a few seconds to switch |
+
+Both appear on **Home** and at the top of **Lights**, and need L-Connect 3. `What the switches control` on **Lights** unticks devices and screens the switches leave alone (`LightsExcluded`, `ScreensExcluded`).
+
+## Behaviour
+
+`CaseSwitches` records what it is about to change in `switches.json`, applies the change and restores it when the switch is turned on.
+
+- Lights are switched off by posting a static black effect over L-Connect 3's lighting, and restored from a snapshot.
+- Screens record the cooler screen state, each fan screen's brightness and the case screen's brightness or backlight. While screens are off the agent re-applies the off state every 30 seconds.
+- Keyboard and microphone lighting go dark with the lights switch when `OffWithCase` is on.
+
+## Hotkeys
+
+**Settings**, **Shortcuts** assigns a global hotkey to each switch (`HotkeyLights`, `HotkeyScreens`). Press the keys with Ctrl, Alt, Shift or Win; Backspace clears the shortcut. A combination that another application already holds is refused.
+
+## Sleep timer
+
+The sleep timer on **Home** fades the music out, pauses it and then optionally switches the case off.
+
+| Setting | Default | Description |
+| :--- | :--- | :--- |
+| `SleepFadeSeconds` | `60` | Fade-out length, 5 to 180 seconds |
+| `SleepLights` | `true` | Then turn off the case lights |
+| `SleepScreens` | `true` | Then turn off the case screens |
+
+The running timer is stored in `sleep-timer.json`.
