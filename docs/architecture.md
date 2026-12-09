@@ -15,7 +15,7 @@ Started with `--agent`. It holds a named mutex so only one runs, and it shows a 
 
 ## The settings app
 
-Started without arguments. It is a WPF window (`SettingsWindow.cs`) that hosts a React page in WebView2. The page lives in `ui/` and is built into `ui.zip`, which is embedded in the executable and extracted to `%LOCALAPPDATA%\Stagehand\runtime` on first run of each build. The page talks to C# through a bridge (`ui/src/bridge.ts`); a mock (`ui/src/mock.ts`) lets the page run on its own.
+Started without arguments. It is a WPF window (`SettingsWindow.cs`) that hosts a React page in WebView2. The page lives in `ui/` and is built into `ui.zip`, which is embedded in the executable and extracted to `%LOCALAPPDATA%\Stagehand\runtime` on first run of each build. The page talks to C# through a bridge (`ui/src/shared/bridge/bridge.ts`); a mock (`ui/src/shared/bridge/mock.ts`) lets the page run on its own.
 
 The two roles do not call each other directly. The settings app writes JSON files, and the agent watches them with `FileSystemWatcher` and applies changes. For Spotify controls the settings app also calls the agent's local HTTP listener on port 47820.
 

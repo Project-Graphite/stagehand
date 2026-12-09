@@ -32,7 +32,7 @@ $out = Join-Path $obj "tests"
 New-Item -ItemType Directory -Force $out | Out-Null
 $exe = Join-Path $out "Stagehand.Tests.exe"
 & $csc -nologo -noconfig -nostdlib -langversion:latest -optimize+ -platform:x64 -target:exe -warnaserror -main:Stagehand.Tests.Runner "-out:$exe" `
-    @references (Get-ChildItem (Join-Path $root "src") -Filter *.cs | ForEach-Object FullName) (Get-ChildItem $PSScriptRoot -Filter *.cs | ForEach-Object FullName)
+    @references (Get-ChildItem (Join-Path $root "src") -Filter *.cs -Recurse | ForEach-Object FullName) (Get-ChildItem $PSScriptRoot -Filter *.cs | ForEach-Object FullName)
 if ($LASTEXITCODE) { throw "The tests didn't compile." }
 & $exe
 if ($LASTEXITCODE) { throw "Tests failed." }

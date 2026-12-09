@@ -32,7 +32,7 @@ Writes use a temporary file and keep a `.bak` copy. If a file is unreadable, Sta
 | White and devices | `CalibrateWhite`, `WhitePreview`, `MicHoldPercent` |
 | Weather | `WeatherCity`, `WeatherLatitude`, `WeatherLongitude`, `WeatherFahrenheit` |
 
-The full list is in `src/Settings.cs`.
+The full list is in `src/App/Settings.cs`.
 
 ## Network
 
