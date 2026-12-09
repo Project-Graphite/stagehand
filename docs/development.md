@@ -30,7 +30,7 @@ npm ci
 npm run dev
 ```
 
-The UI uses React 19, TypeScript, Vite and Tailwind CSS. Under `npm run dev`, with no WebView2 host attached, it uses the mock in `ui/src/mock.ts`.
+The UI uses React 19, TypeScript, Vite and Tailwind CSS. Under `npm run dev`, with no WebView2 host attached, it uses the mock in `ui/src/shared/bridge/mock.ts`.
 
 ## Layout
 
