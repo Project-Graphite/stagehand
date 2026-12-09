@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon.tsx';
 import { Popover } from './Popover.tsx';
 
-export interface Option<T extends string> {
+interface Option<T extends string> {
   value: T;
   label: string;
 }

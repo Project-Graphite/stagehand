@@ -55,12 +55,12 @@ namespace Stagehand
         {
             tint = accent;
             paintedHeight = height;
-            var lit = Mix(accent, Colors.White, 0.35);
+            var lit = Graphite.Mix(accent, Colors.White, 0.35);
             rising = Gradient(height, Stop(accent, 0xB0, 1), Stop(accent, 0x38, 0.55), Stop(accent, 0x00, 0.12));
             centred = Gradient(height, Stop(accent, 0x00, 0.1), Stop(accent, 0x90, 0.5), Stop(accent, 0x00, 0.9));
             back = Gradient(height, Stop(accent, 0x70, 1), Stop(accent, 0x00, 0.3));
-            core = Brush(lit, 0xB0);
-            edge = new Pen(Brush(lit, 0xD0), 2.5) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            core = Graphite.Brush(lit, 0xB0);
+            edge = new Pen(Graphite.Brush(lit, 0xD0), 2.5) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             edge.Freeze();
         }
 
@@ -182,10 +182,5 @@ namespace Stagehand
         }
 
         static Tuple<Color, double> Stop(Color color, byte alpha, double at) => Tuple.Create(Color.FromArgb(alpha, color.R, color.G, color.B), at);
-
-        static Brush Brush(Color color, byte alpha) => Graphite.Brush(color, alpha);
-
-        static Color Mix(Color from, Color to, double amount) => Color.FromRgb(
-            (byte)(from.R + (to.R - from.R) * amount), (byte)(from.G + (to.G - from.G) * amount), (byte)(from.B + (to.B - from.B) * amount));
     }
 }

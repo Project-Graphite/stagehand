@@ -4,7 +4,6 @@
   overflow: hidden;
   border-radius: 0.375rem;
   background: #0b0c0f;
-  --fx-dark: #0b0c0f;
 }
 
 .fx[data-size='large'] {

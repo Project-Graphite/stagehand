@@ -2,7 +2,7 @@ import type { AppInfo, Settings } from './bridge.ts';
 import type { IconName } from './components/ui/Icon.tsx';
 import { signed } from './format.ts';
 
-export type ChoiceValue = string | number;
+type ChoiceValue = string | number;
 
 export type SettingDef = {
   label: string;

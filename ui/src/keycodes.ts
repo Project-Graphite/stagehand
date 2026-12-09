@@ -66,7 +66,7 @@ export const modifierBits = [
 
 export const rightHand = 16;
 
-export const modifierLabel = (mods: number) =>
+const modifierLabel = (mods: number) =>
   modifierBits
     .filter(({ bit }) => mods & bit)
     .map(({ label }) => (mods & rightHand ? `Right ${label}` : label))
@@ -81,7 +81,7 @@ const layerKinds = [
   { base: 0x5240, short: 'DF', title: 'Makes layer {n} the default' },
 ] as const;
 
-export const customLabel = (index: number) => (index === 0 ? 'USB Mode' : `Custom ${index}`);
+const customLabel = (index: number) => (index === 0 ? 'USB Mode' : `Custom ${index}`);
 
 export function keycodeLabel(code: number): string {
   if (code === 0) return '';

@@ -24,21 +24,16 @@ namespace Stagehand
         public Meter(string label, MeterLook look)
         {
             this.look = look;
-            Label = Text(look.LabelSize, look.LabelColor, FontWeights.SemiBold);
+            Label = Graphite.Text(look.LabelSize, look.LabelColor, FontWeights.SemiBold);
             Label.Text = label;
-            Value = Text(look.ValueSize, Graphite.Ink, look.ValueWeight);
+            Value = Graphite.Text(look.ValueSize, Graphite.Ink, look.ValueWeight);
             Value.FontFamily = look.ValueFont;
-            Detail = Text(look.DetailSize, Graphite.Muted, FontWeights.Normal);
-            Caption = Text(look.DetailSize, Graphite.Muted, FontWeights.Normal);
+            Detail = Graphite.Text(look.DetailSize, Graphite.Muted, FontWeights.Normal);
+            Caption = Graphite.Text(look.DetailSize, Graphite.Muted, FontWeights.Normal);
             bar = new Grid { Height = look.BarHeight };
             bar.Children.Add(new Border { CornerRadius = new CornerRadius(look.BarHeight / 2), Background = Graphite.Brush(Graphite.Ink, 0x22) });
             bar.Children.Add(new Border { CornerRadius = new CornerRadius(look.BarHeight / 2), Background = Graphite.Brush(Graphite.Ink), RenderTransform = fill });
         }
-
-        static TextBlock Text(double size, Color color, FontWeight weight) => new TextBlock
-        {
-            FontFamily = Graphite.Sans, FontSize = size, FontWeight = weight, Foreground = Graphite.Brush(color), TextTrimming = TextTrimming.CharacterEllipsis
-        };
 
         public FrameworkElement Row()
         {

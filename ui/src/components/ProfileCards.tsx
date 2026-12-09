@@ -7,7 +7,7 @@ import { profileColours, stripColours } from '../lighting.ts';
 import { useStore } from '../store.tsx';
 import { EffectStrip } from './EffectStrip.tsx';
 
-export function NameDialog({ title, initial, onClose, onSubmit }: { title: string; initial: string; onClose: () => void; onSubmit: (name: string) => Promise<void> }) {
+function NameDialog({ title, initial, onClose, onSubmit }: { title: string; initial: string; onClose: () => void; onSubmit: (name: string) => Promise<void> }) {
   const [name, setName] = useState(initial);
   const [error, setError] = useState('');
   const submit = async () => {

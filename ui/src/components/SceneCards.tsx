@@ -9,7 +9,7 @@ import { LinkedBadge } from './LightingLink.tsx';
 import { SceneThumb } from './SceneCanvas.tsx';
 import { Badge, Button, ConfirmDialog, Icon, Menu, OptionGrid, Row, Section, SectionHeading, SegmentedControl, Select } from './ui/index.ts';
 
-export const openScene = (id: string) => {
+const openScene = (id: string) => {
   location.hash = `#/screen?scene=${encodeURIComponent(id)}`;
 };
 

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { IconButton } from './Button.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 
-export interface NavItem {
+interface NavItem {
   id: string;
   label: string;
   icon: IconName;
