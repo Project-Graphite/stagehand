@@ -148,7 +148,6 @@ namespace Stagehand
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr window, ref GlassMargins margins);
 
         const double BaseWidth = 1920, BaseHeight = 464;
-        const double ArtLeft = 48;
         const double WordGap = 14;
         const double StatsWidth = 384;
         static readonly Color Dim = Color.FromArgb(0x8C, Graphite.Ink.R, Graphite.Ink.G, Graphite.Ink.B);
@@ -180,24 +179,24 @@ namespace Stagehand
         readonly Border artFrame = new Border { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1), BorderBrush = Graphite.Brush(Graphite.Ink, 0x22) };
         readonly Border artShadow = new Border { Child = new Border { CornerRadius = new CornerRadius(18), Background = Brushes.Black, Effect = new DropShadowEffect { BlurRadius = 48, ShadowDepth = 10, Opacity = 0.55, RenderingBias = RenderingBias.Performance } } };
         BitmapCache lineCache = new BitmapCache();
-        readonly TextBlock titleText = Text(28, Graphite.Ink, FontWeights.Bold);
-        readonly TextBlock artistText = Text(21, Graphite.Muted, FontWeights.Normal);
+        readonly TextBlock titleText = Graphite.Text(28, Graphite.Ink, FontWeights.Bold);
+        readonly TextBlock artistText = Graphite.Text(21, Graphite.Muted, FontWeights.Normal);
         readonly Canvas lyricsViewport = new Canvas { ClipToBounds = true };
         readonly Border lyricsHost = new Border();
         readonly StackPanel lyricsStack = new StackPanel();
         readonly TranslateTransform scroll = new TranslateTransform();
         readonly StackPanel emptyState = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        readonly TextBlock emptyTitle = Text(40, Graphite.Ink, FontWeights.SemiBold);
-        readonly TextBlock emptyDetail = Text(22, Graphite.Muted, FontWeights.Normal);
+        readonly TextBlock emptyTitle = Graphite.Text(40, Graphite.Ink, FontWeights.SemiBold);
+        readonly TextBlock emptyDetail = Graphite.Text(22, Graphite.Muted, FontWeights.Normal);
         readonly Bubble emptyBubble = new Bubble(16);
         readonly Border statsPanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         readonly FitBox detailsHost = new FitBox { Padding = 16 };
-        readonly TextBlock sourceText = Text(16, Graphite.Ink, FontWeights.SemiBold);
-        readonly TextBlock elapsedText = Text(46, Graphite.Ink, FontWeights.Normal);
-        readonly TextBlock remainingText = Text(22, Graphite.Muted, FontWeights.Normal);
+        readonly TextBlock sourceText = Graphite.Text(16, Graphite.Ink, FontWeights.SemiBold);
+        readonly TextBlock elapsedText = Graphite.Text(46, Graphite.Ink, FontWeights.Normal);
+        readonly TextBlock remainingText = Graphite.Text(22, Graphite.Muted, FontWeights.Normal);
         readonly Border progressFill = new Border { Height = 7, CornerRadius = new CornerRadius(3.5), HorizontalAlignment = HorizontalAlignment.Left, Background = Graphite.Brush(Graphite.Ink) };
-        readonly TextBlock albumValue = Text(19, Graphite.Ink, FontWeights.Normal);
-        readonly TextBlock trackValue = Text(19, Graphite.Ink, FontWeights.Normal);
+        readonly TextBlock albumValue = Graphite.Text(19, Graphite.Ink, FontWeights.Normal);
+        readonly TextBlock trackValue = Graphite.Text(19, Graphite.Ink, FontWeights.Normal);
         readonly List<CoverLayer> coverFading = new List<CoverLayer>();
         readonly Canvas widgetLayer = new Canvas();
         readonly Canvas videoLayer = new Canvas { Opacity = 0 };
@@ -205,11 +204,11 @@ namespace Stagehand
         readonly Border videoThumbBack = new Border { Width = 604, Height = 340, CornerRadius = new CornerRadius(16), Background = Graphite.Brush(Graphite.Surface, 0xB8) };
         readonly Border videoThumbFrame = new Border { Width = 604, Height = 340, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), BorderBrush = Graphite.Brush(Graphite.Ink, 0x22) };
         readonly StackPanel videoDetails = new StackPanel();
-        readonly TextBlock videoSource = Text(15, Graphite.Muted, FontWeights.SemiBold);
-        readonly TextBlock videoTitle = Text(52, Graphite.Ink, FontWeights.SemiBold);
-        readonly TextBlock videoChannel = Text(26, Graphite.Muted, FontWeights.Normal);
-        readonly TextBlock videoElapsed = Text(30, Graphite.Ink, FontWeights.Normal);
-        readonly TextBlock videoRemaining = Text(20, Graphite.Muted, FontWeights.Normal);
+        readonly TextBlock videoSource = Graphite.Text(15, Graphite.Muted, FontWeights.SemiBold);
+        readonly TextBlock videoTitle = Graphite.Text(52, Graphite.Ink, FontWeights.SemiBold);
+        readonly TextBlock videoChannel = Graphite.Text(26, Graphite.Muted, FontWeights.Normal);
+        readonly TextBlock videoElapsed = Graphite.Text(30, Graphite.Ink, FontWeights.Normal);
+        readonly TextBlock videoRemaining = Graphite.Text(20, Graphite.Muted, FontWeights.Normal);
         readonly Border videoProgress = new Border { Height = 8, CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Background = Graphite.Brush(Graphite.Ink) };
         double videoMix;
         static readonly Geometry PlayShape = Geometry.Parse("M4,2 L18,10 L4,18 Z");
@@ -226,8 +225,8 @@ namespace Stagehand
         readonly Border seekFill = new Border();
         readonly Border volumeFill = new Border();
         readonly StackPanel volumeGroup = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 0, 0, 0) };
-        readonly TextBlock controlsElapsed = Text(15, Graphite.Ink, FontWeights.Normal);
-        readonly TextBlock controlsRemaining = Text(15, Graphite.Muted, FontWeights.Normal);
+        readonly TextBlock controlsElapsed = Graphite.Text(15, Graphite.Ink, FontWeights.Normal);
+        readonly TextBlock controlsRemaining = Graphite.Text(15, Graphite.Muted, FontWeights.Normal);
         double controlsMix;
         double? scrubbing;
         DateTime volumeReadAt = DateTime.MinValue;
@@ -247,14 +246,14 @@ namespace Stagehand
         readonly FitBox pcPanelHost = new FitBox { Padding = 16 };
         readonly Meter[] pcMeters = Meters.Create(new MeterLook { LabelColor = Soft });
         readonly FitBox clockTileHost = new FitBox();
-        readonly TextBlock clockTime = Text(150, Graphite.Ink, FontWeights.Light), clockDay = Text(34, Graphite.Ink, FontWeights.SemiBold), clockDate = Text(26, Graphite.Muted, FontWeights.Normal);
+        readonly TextBlock clockTime = Graphite.Text(150, Graphite.Ink, FontWeights.Light), clockDay = Graphite.Text(34, Graphite.Ink, FontWeights.SemiBold), clockDate = Graphite.Text(26, Graphite.Muted, FontWeights.Normal);
         readonly StackPanel clockBare = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = TextShadow() };
         readonly FitBox clockHost = new FitBox { Padding = 32 };
-        readonly TextBlock weatherLabel = Text(18, Soft, FontWeights.SemiBold), weatherTemperature = Text(120, Graphite.Ink, FontWeights.Light), weatherCondition = Text(34, Graphite.Ink, FontWeights.SemiBold), weatherRange = Text(26, Graphite.Muted, FontWeights.Normal);
+        readonly TextBlock weatherLabel = Graphite.Text(18, Soft, FontWeights.SemiBold), weatherTemperature = Graphite.Text(120, Graphite.Ink, FontWeights.Light), weatherCondition = Graphite.Text(34, Graphite.Ink, FontWeights.SemiBold), weatherRange = Graphite.Text(26, Graphite.Muted, FontWeights.Normal);
         readonly StackPanel weatherBare = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = TextShadow() };
         readonly FitBox weatherHost = new FitBox { Padding = 32 };
         readonly WeatherWatcher weather = new WeatherWatcher();
-        readonly TextBlock songLineTitle = Text(21, Graphite.Ink, FontWeights.SemiBold), songLineLyric = Text(21, Graphite.Muted, FontWeights.Normal);
+        readonly TextBlock songLineTitle = Graphite.Text(21, Graphite.Ink, FontWeights.SemiBold), songLineLyric = Graphite.Text(21, Graphite.Muted, FontWeights.Normal);
         readonly DockPanel songLine = new DockPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 14, 10, 0) };
         readonly FitBox songLineHost = new FitBox { FitWidth = false };
         readonly DispatcherTimer clockTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -495,11 +494,6 @@ namespace Stagehand
             fade.Completed += (s, e) => app.Shutdown();
             ((UIElement)Content).BeginAnimation(OpacityProperty, fade);
         }
-
-        static TextBlock Text(double size, Color color, FontWeight weight) => new TextBlock
-        {
-            FontFamily = Graphite.Sans, FontSize = size, FontWeight = weight, Foreground = Graphite.Brush(color), TextTrimming = TextTrimming.CharacterEllipsis
-        };
 
         void Fit(double width, double height)
         {
@@ -818,7 +812,7 @@ namespace Stagehand
         {
             var stack = new StackPanel { Effect = TextShadow() };
             var header = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 20) };
-            var label = Text(15, Soft, FontWeights.SemiBold);
+            var label = Graphite.Text(15, Soft, FontWeights.SemiBold);
             label.Text = "NOW PLAYING";
             DockPanel.SetDock(label, Dock.Left);
             DockPanel.SetDock(sourceText, Dock.Right);
@@ -851,7 +845,7 @@ namespace Stagehand
 
         void BuildPcPanel()
         {
-            var label = Text(15, Soft, FontWeights.SemiBold);
+            var label = Graphite.Text(15, Soft, FontWeights.SemiBold);
             label.Text = "THIS PC";
             label.Margin = new Thickness(0, 0, 0, 16);
             var stack = new StackPanel { Children = { label }, Effect = TextShadow() };
@@ -943,7 +937,7 @@ namespace Stagehand
         static FrameworkElement StatRow(string name, TextBlock value)
         {
             var row = new DockPanel { LastChildFill = false };
-            var label = Text(15, Soft, FontWeights.SemiBold);
+            var label = Graphite.Text(15, Soft, FontWeights.SemiBold);
             label.Text = name;
             label.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(label, Dock.Left);

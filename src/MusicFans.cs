@@ -167,7 +167,7 @@ namespace Stagehand
         {
             var colours = new Color[count];
             for (var index = 0; index < count; index++)
-                colours[index] = index == 0 ? colour : count == 2 ? Mix(colour, Colors.White, 0.6) : Rotate(colour, 360.0 * index / count);
+                colours[index] = index == 0 ? colour : count == 2 ? Graphite.Mix(colour, Colors.White, 0.6) : Rotate(colour, 360.0 * index / count);
             return colours;
         }
 
@@ -175,11 +175,8 @@ namespace Stagehand
         {
             var at = place * (palette.Length - 1);
             var from = (int)at;
-            return from + 1 >= palette.Length ? palette[from] : Mix(palette[from], palette[from + 1], at - from);
+            return from + 1 >= palette.Length ? palette[from] : Graphite.Mix(palette[from], palette[from + 1], at - from);
         }
-
-        static Color Mix(Color from, Color to, double amount) =>
-            Color.FromRgb((byte)(from.R + (to.R - from.R) * amount), (byte)(from.G + (to.G - from.G) * amount), (byte)(from.B + (to.B - from.B) * amount));
 
         static Color Rotate(Color colour, double degrees)
         {

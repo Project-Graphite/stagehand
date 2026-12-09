@@ -28,6 +28,14 @@ namespace Stagehand
         public static Brush Glass(byte topAlpha, byte bottomAlpha) => new LinearGradientBrush(
             Color.FromArgb(topAlpha, Ink.R, Ink.G, Ink.B), Color.FromArgb(bottomAlpha, Ink.R, Ink.G, Ink.B), new System.Windows.Point(0, 0), new System.Windows.Point(0.4, 1));
 
+        public static System.Windows.Controls.TextBlock Text(double size, Color color, System.Windows.FontWeight weight) => new System.Windows.Controls.TextBlock
+        {
+            FontFamily = Sans, FontSize = size, FontWeight = weight, Foreground = Brush(color), TextTrimming = System.Windows.TextTrimming.CharacterEllipsis
+        };
+
+        public static Color Mix(Color from, Color to, double amount) =>
+            Color.FromRgb((byte)(from.R + (to.R - from.R) * amount), (byte)(from.G + (to.G - from.G) * amount), (byte)(from.B + (to.B - from.B) * amount));
+
         public static Color ParseColor(string hex, Color fallback)
         {
             if (string.IsNullOrEmpty(hex) || hex[0] != '#' || hex.Length != 7) return fallback;
