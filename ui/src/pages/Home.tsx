@@ -8,10 +8,10 @@ import { SceneThumb } from '../components/SceneCanvas.tsx';
 import { ThemesStrip } from '../components/Themes.tsx';
 import { fav, sleepChoices } from '../favourites.ts';
 import { time } from '../format.ts';
-import { usePc, useSleep, useStore } from '../store.tsx';
+import { useLive, usePc, useSleep, useStore } from '../store.tsx';
 
 function CaseSwitches() {
-  const { caseState, setCaseState } = useStore();
+  const { caseState, setCaseState } = useLive();
   if (!caseState.available) return null;
   return (
     <Section title="Case">
@@ -22,7 +22,8 @@ function CaseSwitches() {
 }
 
 function Lighting() {
-  const { caseState, settings, update } = useStore();
+  const { settings, update } = useStore();
+  const { caseState } = useLive();
   if (!caseState.available) return null;
   return (
     <Section title="Lighting">
@@ -53,7 +54,8 @@ function SceneSwitch() {
 }
 
 function SleepTimer() {
-  const { caseState, settings, update } = useStore();
+  const { settings, update } = useStore();
+  const { caseState } = useLive();
   const [sleep, setSleep] = useSleep();
   return (
     <Section

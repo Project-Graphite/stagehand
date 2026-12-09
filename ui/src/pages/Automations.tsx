@@ -4,12 +4,13 @@ import { host, type AutomationRule } from '../bridge.ts';
 import { fav } from '../favourites.ts';
 import { RuleEditor } from '../components/RuleEditor.tsx';
 import { newTrigger, summarize } from '../rules.ts';
-import { useHostEvent, useStore } from '../store.tsx';
+import { useHostEvent, useLive, useStore } from '../store.tsx';
 
 const blankRule = (): AutomationRule => ({ Id: '', Name: 'New rule', Enabled: true, Match: 'All', Triggers: [newTrigger('game')], Actions: [] });
 
 export function Automations() {
-  const { settings, setSettings, lighting } = useStore();
+  const { settings, setSettings } = useStore();
+  const { lighting } = useLive();
   const pinned = settings.Scenes.find((scene) => scene.Id === settings.SceneOverride);
   const [rules, setRules] = useState<AutomationRule[] | null>(null);
   const [editing, setEditing] = useState<AutomationRule | null>(null);

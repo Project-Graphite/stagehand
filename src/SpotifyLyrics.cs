@@ -40,42 +40,58 @@ namespace Stagehand
             {
                 while (true)
                 {
-                    var context = listener.GetContext();
-                    var request = context.Request;
-                    var fromSpotify = request.Headers["Origin"] == "https://xpui.app.spotify.com";
-                    var fromStagehand = request.Headers["Origin"] == null;
-                    var path = request.Url.AbsolutePath;
-                    context.Response.StatusCode = 404;
                     try
                     {
-                        if (request.HttpMethod == "POST" && fromSpotify && path == "/spotify-lyrics")
-                        {
-                            received(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<SpotifyLyrics>(Body(request)));
-                            context.Response.StatusCode = 204;
-                        }
-                        else if (request.HttpMethod == "POST" && fromSpotify && path == "/spotify-state")
-                        {
-                            context.Response.AddHeader("Access-Control-Allow-Origin", "https://xpui.app.spotify.com");
-                            Reply(context.Response, SpotifyRemote.Accept(Body(request)));
-                        }
-                        else if (request.HttpMethod == "GET" && fromStagehand && path == "/spotify-remote") Reply(context.Response, SpotifyRemote.Current());
-                        else if (request.HttpMethod == "POST" && fromStagehand && path == "/spotify-command")
-                        {
-                            SpotifyRemote.Command(Body(request));
-                            context.Response.StatusCode = 204;
-                        }
+                        Serve(listener.GetContext(), received);
                     }
-                    catch (Exception error) when (error is ArgumentException || error is InvalidOperationException)
+                    catch (Exception error)
                     {
-                        context.Response.StatusCode = 400;
+                        Log.Write("spotify lyrics: " + error);
+                        Thread.Sleep(1000);
                     }
-                    context.Response.Close();
                 }
             }) { IsBackground = true, Name = "spotify lyrics" }.Start();
         }
 
+        static void Serve(HttpListenerContext context, Action<SpotifyLyrics> received)
+        {
+            var request = context.Request;
+            var fromSpotify = request.Headers["Origin"] == "https://xpui.app.spotify.com";
+            var fromStagehand = request.Headers["Origin"] == null;
+            var path = request.Url.AbsolutePath;
+            context.Response.StatusCode = 404;
+            try
+            {
+                if (request.HttpMethod == "POST" && fromSpotify && path == "/spotify-lyrics")
+                {
+                    received(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<SpotifyLyrics>(Body(request)));
+                    context.Response.StatusCode = 204;
+                }
+                else if (request.HttpMethod == "POST" && fromSpotify && path == "/spotify-state")
+                {
+                    context.Response.AddHeader("Access-Control-Allow-Origin", "https://xpui.app.spotify.com");
+                    Reply(context.Response, SpotifyRemote.Accept(Body(request)));
+                }
+                else if (request.HttpMethod == "GET" && fromStagehand && path == "/spotify-remote") Reply(context.Response, SpotifyRemote.Current());
+                else if (request.HttpMethod == "POST" && fromStagehand && path == "/spotify-command")
+                {
+                    SpotifyRemote.Command(Body(request));
+                    context.Response.StatusCode = 204;
+                }
+            }
+            catch (Exception error) when (error is ArgumentException || error is InvalidOperationException)
+            {
+                context.Response.StatusCode = 400;
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
         static string Body(HttpListenerRequest request)
         {
+            if (request.ContentLength64 < 0 || request.ContentLength64 > 4 << 20) throw new ArgumentException("The request body is too large.");
             using (var reader = new StreamReader(request.InputStream, Encoding.UTF8)) return reader.ReadToEnd();
         }
 

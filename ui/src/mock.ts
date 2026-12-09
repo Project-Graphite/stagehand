@@ -325,6 +325,7 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   }),
   'settings.set': (patch) => Object.assign(settings, patch) && { ...settings },
   'startup.set': ({ enabled }) => enabled,
+  'pc.watch': () => undefined,
   'case.get': () => caseState,
   'case.setLights': ({ on }) => (caseState = { ...caseState, lightsOff: !on }),
   'case.setScreens': ({ on }) => (caseState = { ...caseState, screensOff: !on }),

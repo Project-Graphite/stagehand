@@ -29,6 +29,7 @@ namespace Stagehand
         readonly CaseFollower follower;
         FifineMic device;
         DateTime searchAt = DateTime.MinValue;
+        volatile bool stopped;
 
         public MicLights(Settings settings, CaseFollower follower)
         {
@@ -42,35 +43,40 @@ namespace Stagehand
             var clock = Stopwatch.StartNew();
             Color[] sent = null;
             var sentAt = 0.0;
-            while (true)
+            while (!stopped)
             {
-                var light = settings.MicLight;
-                var showWhite = settings.WhitePreview == "Mic";
-                var active = light.Mode != "Off" || showWhite;
-                Thread.Sleep(active ? 33 : 500);
-                if (!active || !Connect())
-                {
-                    if (!active) Forget();
-                    sent = null;
-                    continue;
-                }
-                var now = clock.Elapsed.TotalSeconds;
-                var colours = Frame(light, now, showWhite);
-                if (sent != null && colours.SequenceEqual(sent) && now - sentAt < KeepAliveSeconds) continue;
                 try
                 {
+                    var light = settings.MicLight;
+                    var showWhite = settings.WhitePreview == "Mic";
+                    var active = light.Mode != "Off" || showWhite;
+                    Thread.Sleep(active ? 33 : 500);
+                    if (stopped) break;
+                    if (!active || !Connect())
+                    {
+                        if (!active) Forget();
+                        sent = null;
+                        continue;
+                    }
+                    var now = clock.Elapsed.TotalSeconds;
+                    var colours = Frame(light, now, showWhite);
+                    if (sent != null && colours.SequenceEqual(sent) && now - sentAt < KeepAliveSeconds) continue;
                     device.ShowLights(colours);
                     sent = colours;
                     sentAt = now;
                 }
-                catch (IOException error)
+                catch (Exception error)
                 {
-                    Log.Write("microphone lights: " + error.Message);
+                    Log.Write("microphone lights: " + error);
                     Forget();
                     sent = null;
+                    Thread.Sleep(5000);
                 }
             }
+            Forget();
         }
+
+        public void Stop() => stopped = true;
 
         bool Connect()
         {

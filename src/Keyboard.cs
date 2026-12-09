@@ -206,11 +206,23 @@ namespace Stagehand
                 while (true)
                 {
                     pending = pending ?? stream.ReadAsync(incoming, 0, ReportLength);
-                    if (!pending.Wait(Math.Max(0, 500 - (int)deadline.ElapsedMilliseconds))) throw new IOException("the keyboard didn't answer");
+                    bool answered;
+                    try
+                    {
+                        answered = pending.Wait(Math.Max(0, 500 - (int)deadline.ElapsedMilliseconds));
+                    }
+                    catch (AggregateException error)
+                    {
+                        throw new IOException(error.InnerException.Message, error.InnerException);
+                    }
+                    if (!answered) throw new IOException("the keyboard didn't answer");
                     pending = null;
-                    var reply = incoming.Skip(1).ToArray();
+                    var reply = new byte[ReportLength - 1];
+                    Array.Copy(incoming, 1, reply, 0, reply.Length);
                     if (reply[0] == 0xFF) throw new IOException("the keyboard doesn't support command " + command[0]);
-                    if (Enumerable.Range(0, Math.Min(3, command.Length)).All(i => reply[i] == command[i])) return reply;
+                    var same = true;
+                    for (var i = 0; i < Math.Min(3, command.Length); i++) same &= reply[i] == command[i];
+                    if (same) return reply;
                 }
             }
         }
@@ -242,6 +254,7 @@ namespace Stagehand
         DateTime searchAt = DateTime.MinValue;
         KeyboardLighting? shown, before;
         double changedAt = -1;
+        bool stopped;
 
         public KeyboardLights(Settings settings, CaseFollower follower)
         {
@@ -254,6 +267,7 @@ namespace Stagehand
         {
             lock (gate)
             {
+                stopped = true;
                 if (device != null && before is KeyboardLighting restore)
                     try
                     {
@@ -270,30 +284,40 @@ namespace Stagehand
         void Run()
         {
             var clock = Stopwatch.StartNew();
-            while (true)
+            while (!stopped)
             {
-                var light = settings.KeyboardLight;
-                var showWhite = settings.WhitePreview == "Keyboard";
-                Thread.Sleep(light.Mode == "Case" ? 33 : 250);
-                lock (gate)
+                try
                 {
-                    if (light.Mode == "Off" && before == null && !showWhite)
+                    var light = settings.KeyboardLight;
+                    var showWhite = settings.WhitePreview == "Keyboard";
+                    Thread.Sleep(light.Mode == "Case" ? 60 : 250);
+                    lock (gate)
                     {
-                        Forget();
-                        continue;
-                    }
-                    if (!Connect()) continue;
-                    try
-                    {
+                        if (stopped) return;
+                        if (light.Mode == "Off" && before == null && !showWhite)
+                        {
+                            Forget();
+                            continue;
+                        }
+                        if (!Connect()) continue;
                         Step(light, clock.Elapsed.TotalSeconds, showWhite);
                     }
-                    catch (IOException error)
-                    {
-                        Log.Write("keyboard lights: " + error.Message);
-                        Forget();
-                    }
+                }
+                catch (Exception error)
+                {
+                    Log.Write("keyboard lights: " + error);
+                    lock (gate) Forget();
+                    Thread.Sleep(5000);
                 }
             }
+        }
+
+        static bool Near(KeyboardLighting? previous, KeyboardLighting next)
+        {
+            if (!(previous is KeyboardLighting last) || last.Effect != next.Effect || last.Speed != next.Speed) return false;
+            var hue = Math.Abs(last.Hue - next.Hue);
+            var dim = last.Brightness == 0 || next.Brightness == 0;
+            return Math.Min(hue, 256 - hue) <= 2 && Math.Abs(last.Saturation - next.Saturation) <= 2 && (dim ? last.Brightness == next.Brightness : Math.Abs(last.Brightness - next.Brightness) <= 2);
         }
 
         void Step(KeyboardLight light, double now, bool showWhite)
@@ -301,7 +325,8 @@ namespace Stagehand
             if (light.Mode == "Case" || showWhite)
             {
                 before = before ?? shown;
-                Show(Target(light, now, showWhite));
+                var frame = Target(light, now, showWhite);
+                if (!Near(shown, frame)) Show(frame);
                 return;
             }
             if (before is KeyboardLighting restore)

@@ -15,17 +15,22 @@ export function useShowcase<T>(items: T[], seconds: number, show: (item: T) => P
   const active = useRef(false);
   const latestRestore = useRef(restore);
   latestRestore.current = restore;
+  const restoring = useRef<Promise<unknown>>(Promise.resolve());
 
   const stop = async () => {
     run.current += 1;
     setPlaying(null);
     if (!active.current) return;
     active.current = false;
-    await latestRestore.current();
+    const restored = latestRestore.current();
+    restoring.current = restored.catch(() => undefined);
+    await restored;
   };
 
   const start = async () => {
     const id = ++run.current;
+    await restoring.current;
+    if (run.current !== id) return;
     active.current = true;
     setError('');
     try {

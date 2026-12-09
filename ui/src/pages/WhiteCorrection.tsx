@@ -2,7 +2,7 @@ import { Button, Note, Section, Toggle } from '../components/ui/index.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { host, type DeviceWhite, type LightCorrection, type Settings } from '../bridge.ts';
 import { CorrectionRows, isCorrected, noCorrection } from '../components/Controls.tsx';
-import { useStore } from '../store.tsx';
+import { useLive, useStore } from '../store.tsx';
 
 function ShowWhite({ device, description = 'Lights it in plain white so you can compare it with the case while you adjust. Turns off when you leave this tab.' }: { device: Settings['WhitePreview']; description?: string }) {
   const { settings, update } = useStore();
@@ -27,7 +27,8 @@ function WhiteSection({ title, description, light, onChange, children }: { title
 }
 
 function CaseWhite({ calibration }: { calibration: DeviceWhite[] }) {
-  const { settings, update, caseState } = useStore();
+  const { settings, update } = useStore();
+  const { caseState } = useLive();
   const legacy = settings.CaseWhite.length === 0 && settings.CalibrateWhite;
   const whiteOf = (id: string): LightCorrection => settings.CaseWhite.find((white) => white.Id === id) ?? (legacy ? calibration.find((white) => white.Id === id) : undefined) ?? noCorrection;
   const save = (whites: DeviceWhite[]) => update({ CaseWhite: whites.filter(isCorrected), CalibrateWhite: false });
@@ -54,7 +55,8 @@ function CaseWhite({ calibration }: { calibration: DeviceWhite[] }) {
 }
 
 export function WhiteCorrection() {
-  const { settings, update, app, caseState } = useStore();
+  const { settings, update, app } = useStore();
+  const { caseState } = useLive();
   const [calibration, setCalibration] = useState<DeviceWhite[] | null>(null);
   const previewing = useRef(settings.WhitePreview);
   previewing.current = settings.WhitePreview;

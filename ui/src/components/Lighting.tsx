@@ -1,10 +1,10 @@
 import { Row, Select } from './ui/index.ts';
 import { useState } from 'react';
 import { host } from '../bridge.ts';
-import { useStore } from '../store.tsx';
+import { useLive } from '../store.tsx';
 
 export function ProfilePicker() {
-  const { lighting, setLighting } = useStore();
+  const { lighting, setLighting } = useLive();
   const [error, setError] = useState('');
   if (!lighting || lighting.profiles.length === 0) return null;
   const apply = async (id: string) => {

@@ -21,8 +21,12 @@ namespace Stagehand
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
-        [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT point);
         [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int hookType, HookProc callback, IntPtr module, uint thread);
+        [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
+        [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern IntPtr SetTimer(IntPtr window, IntPtr id, uint milliseconds, IntPtr callback);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
         [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc callback, IntPtr param);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
@@ -37,6 +41,7 @@ namespace Stagehand
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
         [DllImport("user32.dll")] static extern int GetMessage(out MSG message, IntPtr hwnd, uint filterMin, uint filterMax);
         delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr param);
+        delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
         delegate void WinEventProc(IntPtr hook, uint eventType, IntPtr hwnd, int objectId, int childId, uint thread, uint time);
         [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
@@ -49,12 +54,16 @@ namespace Stagehand
         const int OBJID_WINDOW = 0;
         const uint GA_ROOT = 2;
 
-        const int SweepMilliseconds = 250;
+        const uint GuardCheckMilliseconds = 1000;
+        const int WH_MOUSE_LL = 14;
+        const uint WM_TIMER = 0x0113, WM_MOUSEMOVE = 0x0200;
         static readonly uint OwnProcess = (uint)Process.GetCurrentProcess().Id;
         static readonly string[] ShellClasses = { "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW" };
         static readonly WinEventProc WindowEvent = OnWindowEvent;
+        static readonly HookProc MouseEvent = OnMouseEvent;
         static volatile Forms.Screen lyricsScreen;
-        static IntPtr draggedWindow;
+        static IntPtr draggedWindow, mouseHook;
+        static string sweptFor;
 
         public static volatile bool CursorGuardEnabled = true;
         public static volatile bool WindowGuardEnabled = true;
@@ -85,27 +94,41 @@ namespace Stagehand
         {
             new Thread(() =>
             {
-                Forms.Screen lyrics = null;
-                var sweptAt = Environment.TickCount - SweepMilliseconds;
-                while (true)
-                {
-                    if (Environment.TickCount - sweptAt >= SweepMilliseconds)
-                    {
-                        sweptAt = Environment.TickCount;
-                        lyrics = lyricsScreen = FindLyricsScreen();
-                        if (lyrics != null && WindowGuardEnabled) MoveWindowsOff(lyrics);
-                    }
-                    if (lyrics != null && CursorGuardEnabled && GetCursorPos(out var p) && lyrics.Bounds.Contains(p.X, p.Y)) MoveCursorOff(lyrics, p);
-                    Thread.Sleep(CursorGuardEnabled && lyrics != null ? 8 : SweepMilliseconds);
-                }
-            }) { IsBackground = true, Name = "screen guard" }.Start();
-
-            new Thread(() =>
-            {
                 foreach (var eventType in new[] { EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE })
                     SetWinEventHook(eventType, eventType, IntPtr.Zero, WindowEvent, 0, 0, WINEVENT_SKIPOWNPROCESS);
-                while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
+                SetTimer(IntPtr.Zero, IntPtr.Zero, GuardCheckMilliseconds, IntPtr.Zero);
+                SyncGuards();
+                while (GetMessage(out var message, IntPtr.Zero, 0, 0) > 0)
+                    if (message.Message == WM_TIMER) SyncGuards();
             }) { IsBackground = true, Name = "window watch" }.Start();
+        }
+
+        static void SyncGuards()
+        {
+            var lyrics = lyricsScreen = FindLyricsScreen();
+            var swept = lyrics != null && WindowGuardEnabled ? lyrics.DeviceName + lyrics.Bounds : null;
+            if (swept != null && swept != sweptFor) MoveWindowsOff(lyrics);
+            sweptFor = swept;
+            if (lyrics != null && CursorGuardEnabled && mouseHook == IntPtr.Zero) mouseHook = SetWindowsHookEx(WH_MOUSE_LL, MouseEvent, GetModuleHandle(null), 0);
+            else if ((lyrics == null || !CursorGuardEnabled) && mouseHook != IntPtr.Zero)
+            {
+                UnhookWindowsHookEx(mouseHook);
+                mouseHook = IntPtr.Zero;
+            }
+        }
+
+        static IntPtr OnMouseEvent(int code, IntPtr wParam, IntPtr lParam)
+        {
+            if (code >= 0 && wParam == (IntPtr)WM_MOUSEMOVE && CursorGuardEnabled && lyricsScreen is Forms.Screen lyrics)
+            {
+                var point = new POINT { X = Marshal.ReadInt32(lParam), Y = Marshal.ReadInt32(lParam, 4) };
+                if (lyrics.Bounds.Contains(point.X, point.Y))
+                {
+                    MoveCursorOff(lyrics, point);
+                    return (IntPtr)1;
+                }
+            }
+            return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
         }
 
         static void OnWindowEvent(IntPtr hook, uint eventType, IntPtr hwnd, int objectId, int childId, uint thread, uint time)

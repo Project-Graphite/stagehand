@@ -510,6 +510,7 @@ export interface HostMethods {
   'state.get': [void, { settings: Settings; app: AppInfo }];
   'settings.set': [Partial<Settings>, Settings];
   'startup.set': [{ enabled: boolean }, boolean];
+  'pc.watch': [{ on: boolean }, void];
   'case.get': [void, CaseState];
   'case.setLights': [{ on: boolean }, CaseState];
   'case.setScreens': [{ on: boolean }, CaseState];

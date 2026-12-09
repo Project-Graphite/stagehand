@@ -1,11 +1,11 @@
-import { Badge, Banner, Button, EmptyState, Icon, Note, OptionGrid, OptionTile, PageHeader, Progress, Row, SectionHeading, SegmentedControl, Switch, Tabs, Toggle, type IconName } from '../components/ui/index.ts';
+import { Badge, Banner, Button, EmptyState, Icon, Note, OptionGrid, OptionTile, PageHeader, Progress, Row, SectionHeading, SegmentedControl, Switch, TabPanel, Tabs, Toggle, type IconName } from '../components/ui/index.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { host, type CoolerScreen, type CoolerScreensaver, type FanGroup, type HostMethods, type ScreensState } from '../bridge.ts';
 import { Range } from '../components/Controls.tsx';
 import { ScreenPicker, type Choice } from '../components/ScreenPicker.tsx';
 import { ScreenPreview } from '../components/ScreenPreview.tsx';
 import { templateLabel } from '../format.ts';
-import { useStore } from '../store.tsx';
+import { useLive } from '../store.tsx';
 
 const converting = 'Waiting for L-Connect to convert the file. A video can take a minute or more.';
 
@@ -231,7 +231,7 @@ function Cooler({ cooler, act }: { cooler: CoolerScreen; act: Act }) {
 }
 
 export function CaseScreens() {
-  const { caseState, setCaseState } = useStore();
+  const { caseState, setCaseState } = useLive();
   const [state, setState] = useState<ScreensState | null>(null);
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
@@ -304,6 +304,7 @@ export function CaseScreens() {
       <PageHeader title="Fans and cooler">The LCD fan screens and the cooler screen, through L-Connect 3.</PageHeader>
       {both && (
         <Tabs
+          id="screens"
           label="Screens"
           onChange={setTab}
           tabs={[
@@ -327,8 +328,10 @@ export function CaseScreens() {
       )}
       {working && <Working message={working} />}
       {notice && <Banner title={notice} tone="danger" />}
-      {section === 'fans' && state.fans.map((group) => <FanScreens act={act} group={group} key={group.hubId} />)}
-      {section === 'cooler' && state.cooler && <Cooler act={act} cooler={state.cooler} />}
+      <TabPanel id="screens" value={section}>
+        {section === 'fans' && state.fans.map((group) => <FanScreens act={act} group={group} key={group.hubId} />)}
+        {section === 'cooler' && state.cooler && <Cooler act={act} cooler={state.cooler} />}
+      </TabPanel>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { host, type AutomationRule, type CoolerScreen, type LightingProfile, type LightingTheme, type ScreenTemplate, type Settings, type WallpaperList } from '../bridge.ts';
 import { parseFavourite, settingDefs, sleepChoices, type CoolerKind, type SettingDef, type SettingKey } from '../favourites.ts';
 import { templateLabel } from '../format.ts';
-import { useSleep, useStore } from '../store.tsx';
+import { useLive, useSleep, useStore } from '../store.tsx';
 import { Range } from './Controls.tsx';
 import { SceneThumb } from './SceneCanvas.tsx';
 import { ThemePreview, useApplyTheme, useThemeTemplates } from './Themes.tsx';
@@ -112,7 +112,7 @@ function SettingCard({ handle, name }: { handle: Handle; name: SettingKey }) {
 }
 
 function CaseCard({ handle, part }: { handle: Handle; part: 'lights' | 'screens' }) {
-  const { caseState, setCaseState } = useStore();
+  const { caseState, setCaseState } = useLive();
   const [run] = useAction();
   const lights = part === 'lights';
   return (
@@ -138,7 +138,7 @@ function SceneCard({ handle, id }: { handle: Handle; id: string }) {
 }
 
 function ProfileCard({ handle, profile }: { handle: Handle; profile: LightingProfile }) {
-  const { lighting, setLighting } = useStore();
+  const { lighting, setLighting } = useLive();
   const [run, state] = useAction();
   const active = profile.Id === lighting?.activeProfile;
   return (
@@ -149,7 +149,7 @@ function ProfileCard({ handle, profile }: { handle: Handle; profile: LightingPro
 }
 
 function ThemeCard({ handle, theme, apply, error }: { handle: Handle; theme: LightingTheme; apply: (theme: LightingTheme) => void; error: string }) {
-  const { lighting } = useStore();
+  const { lighting } = useLive();
   const templates = useThemeTemplates([theme]);
   const active = theme.Id === lighting?.activeTheme;
   return (
@@ -204,7 +204,8 @@ function coolerActive(cooler: CoolerScreen, kind: CoolerKind, id: string) {
 }
 
 export function Favourites() {
-  const { settings, update, app, caseState, lighting } = useStore();
+  const { settings, update, app } = useStore();
+  const { caseState, lighting } = useLive();
   const ids = settings.Favourites;
   const kinds = new Set(ids.map((id) => parseFavourite(id).kind));
   const coolerKinds = new Set(ids.filter((id) => id.startsWith('cooler:')).map((id) => parseFavourite(parseFavourite(id).rest).kind));

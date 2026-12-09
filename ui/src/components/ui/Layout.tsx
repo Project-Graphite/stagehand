@@ -1,4 +1,4 @@
-import { useId, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon.tsx';
 
 export function PageHeader({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children?: ReactNode }) {
@@ -50,23 +50,35 @@ export function Note({ children }: { children: ReactNode }) {
   return <p className="panel-row text-small text-muted">{children}</p>;
 }
 
-export function Tabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: { value: T; label: string; icon?: IconName }[]; value: T; onChange: (value: T) => void }) {
+export function Tabs<T extends string>({ id, label, tabs, value, onChange }: { id: string; label: string; tabs: { value: T; label: string; icon?: IconName }[]; value: T; onChange: (value: T) => void }) {
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
     const index = tabs.findIndex((tab) => tab.value === value);
-    const next = (index + step + tabs.length) % tabs.length;
+    const next =
+      event.key === 'ArrowRight' ? (index + 1) % tabs.length
+      : event.key === 'ArrowLeft' ? (index - 1 + tabs.length) % tabs.length
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? tabs.length - 1
+      : -1;
+    if (next < 0) return;
+    event.preventDefault();
     onChange(tabs[next]!.value);
     (event.currentTarget.children[next] as HTMLElement).focus();
   };
   return (
     <div aria-label={label} className="tabs" onKeyDown={move} role="tablist">
       {tabs.map((tab) => (
-        <button aria-selected={tab.value === value} key={tab.value} onClick={() => onChange(tab.value)} role="tab" tabIndex={tab.value === value ? 0 : -1} type="button">
+        <button aria-controls={`${id}-panel`} aria-selected={tab.value === value} id={`${id}-tab-${tab.value}`} key={tab.value} onClick={() => onChange(tab.value)} role="tab" tabIndex={tab.value === value ? 0 : -1} type="button">
           {tab.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+export function TabPanel({ id, value, children }: { id: string; value: string; children: ReactNode }) {
+  return (
+    <div aria-labelledby={`${id}-tab-${value}`} className="contents" id={`${id}-panel`} role="tabpanel">
+      {children}
     </div>
   );
 }
@@ -210,15 +222,54 @@ export function SortableList<T>({ items, getKey, onReorder, renderItem, label, c
 }
 
 export function ColorSwatches({ colors, value, onChange, label, custom = true }: { colors: string[]; value: string; onChange: (color: string) => void; label: string; custom?: boolean }) {
-  const preset = colors.some((color) => color.toLowerCase() === value.toLowerCase());
+  const [draft, setDraft] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const timer = useRef(0);
+  const latest = useRef({ draft: '', onChange });
+  latest.current.onChange = onChange;
+  const shown = draft ?? value;
+  const preset = colors.some((color) => color.toLowerCase() === shown.toLowerCase());
+
+  const commit = (color: string) => {
+    clearTimeout(timer.current);
+    timer.current = 0;
+    setDraft(null);
+    latest.current.onChange(color);
+  };
+
+  useEffect(() => {
+    const picker = input.current;
+    const settle = () => commit(picker!.value.toUpperCase());
+    picker?.addEventListener('change', settle);
+    return () => {
+      picker?.removeEventListener('change', settle);
+      clearTimeout(timer.current);
+    };
+  }, [custom]);
+
   return (
     <div aria-label={label} className="flex flex-wrap items-center gap-2" role="group">
       {colors.map((color) => (
-        <button aria-label={color} aria-pressed={color.toLowerCase() === value.toLowerCase()} className="swatch" key={color} onClick={() => onChange(color)} style={{ background: color }} type="button" />
+        <button aria-label={color} aria-pressed={color.toLowerCase() === shown.toLowerCase()} className="swatch" key={color} onClick={() => commit(color)} style={{ background: color }} type="button" />
       ))}
       {custom && (
-        <label className="relative grid size-7 cursor-pointer place-items-center overflow-hidden rounded-full outline outline-1 outline-line" style={{ background: preset || !value ? 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)' : value }} title="Custom colour">
-          <input aria-label="Custom colour" className="absolute inset-0 size-full cursor-pointer opacity-0" onChange={(event) => onChange(event.target.value.toUpperCase())} type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} />
+        <label className="relative grid size-7 cursor-pointer place-items-center overflow-hidden rounded-full outline outline-1 outline-line" style={{ background: preset || !shown ? 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)' : shown }} title="Custom colour">
+          <input
+            aria-label="Custom colour"
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            onBlur={() => setDraft(null)}
+            onChange={(event) => {
+              latest.current.draft = event.target.value.toUpperCase();
+              setDraft(latest.current.draft);
+              timer.current ||= window.setTimeout(() => {
+                timer.current = 0;
+                latest.current.onChange(latest.current.draft);
+              }, 200);
+            }}
+            ref={input}
+            type="color"
+            value={/^#[0-9a-f]{6}$/i.test(shown) ? shown : '#ffffff'}
+          />
         </label>
       )}
     </div>

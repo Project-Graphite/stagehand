@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { host, type FanGroup, type LightingTheme, type ScreenTemplate, type TemplateKind, type ThemeCooler, type ThemeFan } from '../bridge.ts';
 import { fav } from '../favourites.ts';
 import { templateLabel } from '../format.ts';
-import { useStore } from '../store.tsx';
+import { useLive, useStore } from '../store.tsx';
 import { ProfilePreview } from './ProfileCards.tsx';
 import { SceneThumb } from './SceneCanvas.tsx';
 import { ScreenPicker, type Choice } from './ScreenPicker.tsx';
@@ -27,7 +27,8 @@ export function useThemeTemplates(themes: LightingTheme[]) {
 }
 
 export function useApplyTheme() {
-  const { lighting, settings, setLighting, setSettings, reloadLighting } = useStore();
+  const { settings, setSettings } = useStore();
+  const { lighting, setLighting, reloadLighting } = useLive();
   const [pending, setPending] = useState<LightingTheme | null>(null);
   const [step, setStep] = useState('');
   const [error, setError] = useState('');
@@ -106,7 +107,7 @@ function CaseThumb({ theme }: { theme: LightingTheme }) {
 }
 
 export function ThemePreview({ theme, templates }: { theme: LightingTheme; templates: Templates }) {
-  const { lighting } = useStore();
+  const { lighting } = useLive();
   const profile = lighting?.profiles.find((candidate) => candidate.Id === theme.Profile);
   const side = theme.Cooler !== null || theme.Fans.length > 0;
   return (
@@ -138,7 +139,8 @@ export function ThemePreview({ theme, templates }: { theme: LightingTheme; templ
 }
 
 function useSummary() {
-  const { lighting, settings } = useStore();
+  const { settings } = useStore();
+  const { lighting } = useLive();
   return (theme: LightingTheme) =>
     [
       lighting?.profiles.find((profile) => profile.Id === theme.Profile)?.Name ?? 'Lighting as it is',
@@ -166,7 +168,8 @@ function Part({ title, description, included, onInclude, children }: { title: st
 }
 
 function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => void }) {
-  const { lighting, settings, setLighting, caseState } = useStore();
+  const { settings } = useStore();
+  const { lighting, setLighting, caseState } = useLive();
   const [draft, setDraft] = useState(theme);
   const [error, setError] = useState('');
   const [snapping, setSnapping] = useState(false);
@@ -377,7 +380,7 @@ function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => 
 }
 
 export function ThemesSection() {
-  const { lighting, setLighting } = useStore();
+  const { lighting, setLighting } = useLive();
   const { apply, feedback, error, busy } = useApplyTheme();
   const [editing, setEditing] = useState<LightingTheme | null>(null);
   const [deleting, setDeleting] = useState<LightingTheme | null>(null);
@@ -438,7 +441,7 @@ export function ThemesSection() {
 }
 
 export function ThemesStrip() {
-  const { lighting } = useStore();
+  const { lighting } = useLive();
   const { apply, feedback, error, busy } = useApplyTheme();
   const templates = useThemeTemplates(lighting?.themes ?? []);
   if (!lighting || lighting.themes.length === 0) return null;

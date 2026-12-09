@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { FavouriteMenu } from './components/FavouriteMenu.tsx';
-import { AppShell, Badge, type IconName } from './components/ui/index.ts';
+import { AppShell, Badge, Banner, Button, type IconName } from './components/ui/index.ts';
 import { useStore } from './store.tsx';
 
 const named = (load: () => Promise<Record<string, ComponentType>>, name: string) => lazy(() => load().then((module) => ({ default: module[name]! })));
@@ -28,7 +28,7 @@ function Mark() {
 }
 
 export function App() {
-  const { app } = useStore();
+  const { app, saveError, dismissSaveError } = useStore();
   const [page, setPage] = useState(currentPage);
 
   useEffect(() => {
@@ -52,8 +52,25 @@ export function App() {
       items={pages.map((item) => ({ active: item.id === page.id, href: `#/${item.id}`, icon: item.icon, id: item.id, label: item.label }))}
     >
       <div className="mx-auto w-full max-w-default">
+        {saveError && (
+          <div className="mb-4">
+            <Banner
+              action={
+                <Button onClick={dismissSaveError} size="small" variant="text">
+                  Dismiss
+                </Button>
+              }
+              tone="danger"
+              title="That change was not saved"
+            >
+              {saveError}
+            </Banner>
+          </div>
+        )}
         <Suspense fallback={null}>
-          <page.Page />
+          <div className="animate-fade [animation-duration:var(--duration-fast)]" key={page.id}>
+            <page.Page />
+          </div>
         </Suspense>
       </div>
       <FavouriteMenu />

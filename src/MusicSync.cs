@@ -278,30 +278,39 @@ namespace Stagehand
         public void Check()
         {
             if (window.Player.IsPlaying) playedAt = DateTime.UtcNow;
-            if (lights != null && (lights.Failed || withFans != settings.MusicSyncFans)) Stop();
+            if (lights != null && (lights.Failed || withFans != settings.MusicSyncFans)) _ = Stop();
             Wanted = settings.MusicSync && !switches().LightsOff && !lighting.Overriding && (DateTime.UtcNow - playedAt).TotalSeconds < 4;
             if (Wanted && lights == null && !starting)
             {
-                glitch.Stop();
-                Start();
+                Start(glitch.Stop());
             }
-            else if (!Wanted && lights != null) Stop();
+            else if (!Wanted && lights != null) _ = Stop();
         }
 
-        public void Stop()
+        public async Task Stop()
         {
             if (lights == null) return;
-            lights.Stop();
+            var stopped = lights.Stop();
             lights = null;
+            starting = true;
+            try
+            {
+                await stopped;
+            }
+            finally
+            {
+                starting = false;
+            }
             lighting.Syncing = false;
-            lighting.Reapply();
+            _ = lighting.Reapply();
         }
 
-        async void Start()
+        async void Start(Task glitchStopped)
         {
             starting = true;
             try
             {
+                await glitchStopped;
                 await lighting.Refresh();
                 if (!await LConnect.Available()) return;
                 var client = await Task.Run(() => new OpenRgbClient());

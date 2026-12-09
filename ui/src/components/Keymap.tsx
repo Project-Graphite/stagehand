@@ -1,5 +1,5 @@
-import { Banner, Button, Checkbox, Note, Section, SegmentedControl, Select, Tabs, TextField, Toggle } from './ui/index.ts';
-import { useEffect, useState } from 'react';
+import { Banner, Button, Checkbox, Note, Section, SegmentedControl, Select, TabPanel, Tabs, TextField, Toggle } from './ui/index.ts';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { host, type KeyboardState } from '../bridge.ts';
 import { keycodeGroups, keycodeLabel, keycodeTitle, modifierBits, rightHand } from '../keycodes.ts';
 import { keyOptions } from '../macros.ts';
@@ -36,7 +36,7 @@ type Target = { kind: 'key'; row: number; column: number } | { kind: 'knob'; clo
 
 const sameTarget = (a: Target | null, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 
-function Board({ codes, target, pressed, seen, onSelect }: { codes: number[]; target: Target | null; pressed: boolean[] | null; seen: Set<number>; onSelect: (target: Target) => void }) {
+const Board = memo(function Board({ codes, target, pressed, seen, onSelect }: { codes: number[]; target: Target | null; pressed: boolean[] | null; seen: Set<number>; onSelect: (target: Target) => void }) {
   return (
     <div className="relative w-full" style={{ aspectRatio: `${boardWidth} / ${boardHeight}` }}>
       {boardKeys.map(({ row, column, x, y, width }) => {
@@ -61,7 +61,7 @@ function Board({ codes, target, pressed, seen, onSelect }: { codes: number[]; ta
       })}
     </div>
   );
-}
+});
 
 const buildKinds = [
   { value: 'combo', label: 'Combo' },
@@ -128,25 +128,27 @@ function Picker({ layers, macroCount, current, onAssign }: { layers: number; mac
 
   return (
     <div className="panel-row grid gap-3">
-      <Tabs label="Keycodes" onChange={setTab} tabs={[...groups.map(({ id, label }) => ({ value: id, label })), { value: 'build', label: 'Build' }]} value={tab} />
-      {group ? (
-        <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(5.5rem, 1fr))' }}>
-          {group.codes.map((code) => (
-            <button
-              aria-pressed={code === current}
-              className="min-h-9 rounded-md border border-line bg-raised px-1.5 py-1 text-[12px] leading-tight text-ink hover:bg-hover aria-pressed:border-accent aria-pressed:bg-accent/15"
-              key={code}
-              onClick={() => onAssign(code)}
-              title={keycodeTitle(code)}
-              type="button"
-            >
-              {code === 0 ? 'None' : code === 1 ? '▽ Pass-through' : keycodeLabel(code)}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <Builder layers={layers} onAssign={onAssign} />
-      )}
+      <Tabs id="keycodes" label="Keycodes" onChange={setTab} tabs={[...groups.map(({ id, label }) => ({ value: id, label })), { value: 'build', label: 'Build' }]} value={tab} />
+      <TabPanel id="keycodes" value={tab}>
+        {group ? (
+          <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(5.5rem, 1fr))' }}>
+            {group.codes.map((code) => (
+              <button
+                aria-pressed={code === current}
+                className="min-h-9 rounded-md border border-line bg-raised px-1.5 py-1 text-[12px] leading-tight text-ink hover:bg-hover aria-pressed:border-accent aria-pressed:bg-accent/15"
+                key={code}
+                onClick={() => onAssign(code)}
+                title={keycodeTitle(code)}
+                type="button"
+              >
+                {code === 0 ? 'None' : code === 1 ? '▽ Pass-through' : keycodeLabel(code)}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <Builder layers={layers} onAssign={onAssign} />
+        )}
+      </TabPanel>
     </div>
   );
 }
@@ -164,16 +166,18 @@ function useKeyTester(on: boolean) {
     }
     let live = true;
     const poll = async () => {
+      let delay = 80;
       try {
         const next = await host.call('keyboard.pressed');
         if (!live) return;
-        setPressed(next);
-        setSeen((before) => new Set([...before, ...next.flatMap((down, index) => (down ? [index] : []))]));
+        setPressed((before) => (before && before.length === next.length && before.every((down, index) => down === next[index]) ? before : next));
+        setSeen((before) => (next.some((down, index) => down && !before.has(index)) ? new Set([...before, ...next.flatMap((down, index) => (down ? [index] : []))]) : before));
         setError('');
       } catch (failure) {
+        delay = 500;
         if (live) setError((failure as Error).message);
       }
-      if (live) setTimeout(poll, 80);
+      if (live) setTimeout(poll, delay);
     };
     poll();
     return () => void (live = false);
@@ -191,7 +195,7 @@ export function Keymap({ state, onRestored }: { state: KeyboardState; onRestored
   const [error, setError] = useState('');
   const tester = useKeyTester(testing);
   const layerSize = keymap.length / state.layers;
-  const codes = keymap.slice(layer * layerSize, (layer + 1) * layerSize);
+  const codes = useMemo(() => keymap.slice(layer * layerSize, (layer + 1) * layerSize), [keymap, layer, layerSize]);
   const knobAt = (clockwise: boolean) => layer * 2 + (clockwise ? 1 : 0);
   const current = !target ? 0 : target.kind === 'key' ? (codes[target.row * columns + target.column] ?? 0) : (encoders?.[knobAt(target.clockwise)] ?? 0);
 

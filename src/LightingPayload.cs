@@ -92,6 +92,9 @@ namespace Stagehand
         public int Red = 100;
         public int Green = 100;
         public int Blue = 100;
+        WhiteBalance balance;
+
+        [ScriptIgnore] public WhiteBalance Balance => balance ?? (balance = new WhiteBalance(new DeviceLighting { Red = Red, Green = Green, Blue = Blue }, Warmth));
     }
 
     static class WhiteCorrection
@@ -117,7 +120,7 @@ namespace Stagehand
             settings.CaseWhite.Count > 0 ? settings.CaseWhite.FirstOrDefault(white => white.Id == id) : settings.CalibrateWhite ? Calibration(id, openRgb) : null;
 
         public static Color Correct(DeviceWhite white, Color colour) =>
-            white == null ? colour : LightLoop.CorrectWhite(new DeviceLighting { Red = white.Red, Green = white.Green, Blue = white.Blue }, colour, white.Warmth);
+            white == null ? colour : white.Balance.Apply(colour);
 
         public static int Warmth(DeviceWhite white, int warmth)
         {

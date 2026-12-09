@@ -1,9 +1,9 @@
 import { activeLighting } from '../lighting.ts';
-import { useStore } from '../store.tsx';
+import { useLive, useStore } from '../store.tsx';
 import { Badge, Button, Row } from './ui/index.ts';
 
 export function useActiveLighting() {
-  const { lighting, caseState } = useStore();
+  const { lighting, caseState } = useLive();
   return activeLighting(lighting, caseState.lightsOff);
 }
 

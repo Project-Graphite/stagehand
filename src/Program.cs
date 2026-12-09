@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -20,6 +21,12 @@ namespace Stagehand
         static void Main(string[] args)
         {
             WebRuntime.ResolveAssemblies();
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write("unhandled: " + e.ExceptionObject);
+            TaskScheduler.UnobservedTaskException += (s, e) =>
+            {
+                Log.Write("unobserved task: " + e.Exception);
+                e.SetObserved();
+            };
             if (args.Contains("--install")) Installer.Install(args.Contains("--startup") || StartupShortcut.Exists);
             else if (args.Contains("--uninstall")) RunUninstall(args.Contains("--quiet"));
             else if (args.Contains("--agent")) RunAgent();
@@ -46,7 +53,18 @@ namespace Stagehand
 
         public static void StartAgent()
         {
-            if (!AgentRunning) Process.Start(new ProcessStartInfo(ExePath, "--agent") { UseShellExecute = false });
+            var self = Process.GetCurrentProcess().Id;
+            var agent = AgentRunning
+                ? Process.GetProcessesByName("Stagehand").FirstOrDefault(process => process.Id != self)
+                : Process.Start(new ProcessStartInfo(ExePath, "--agent") { UseShellExecute = false });
+            if (agent == null) return;
+            agent.EnableRaisingEvents = true;
+            agent.Exited += (s, e) =>
+            {
+                if (agent.ExitCode == 0 || agent.ExitTime - agent.StartTime < TimeSpan.FromSeconds(10)) return;
+                Log.Write("agent exited with code " + agent.ExitCode + ", starting it again");
+                StartAgent();
+            };
         }
 
         public static void StopAgent()
@@ -141,12 +159,12 @@ namespace Stagehand
                 var profileColour = LightingProfiles.PrimaryColour(LightingProfiles.Load().Active);
                 window.FollowLighting(() => switches.LightsOff ? null : music.Lights?.Shade ?? profileColour, () => glitch.Moment, () => music.Lights);
                 var follower = new CaseFollower(() => switches.LightsOff, () => glitch.Moment, () => music.Lights);
-                new MicLights(settings, follower);
+                var micLights = new MicLights(settings, follower);
                 var keyboardLights = new KeyboardLights(settings, follower);
                 Settings.WatchDataFile(LightingProfiles.FileName, app.Dispatcher, () =>
                 {
                     lighting.Reapply();
-                    music.Stop();
+                    _ = music.Stop();
                     glitch.Reload();
                     follower.Reload();
                     profileColour = LightingProfiles.PrimaryColour(LightingProfiles.Load().Active);
@@ -170,9 +188,10 @@ namespace Stagehand
                 {
                     automations.Stop();
                     keyboardLights.Stop();
+                    micLights.Stop();
                     wallpaper.Sync(null, "");
-                    music.Stop();
-                    glitch.Stop();
+                    await music.Stop();
+                    await glitch.Stop();
                     await lighting.StopAsync();
                     window.FadeOutAndExit(app);
                 };

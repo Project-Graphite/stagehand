@@ -57,13 +57,9 @@ namespace Stagehand
         public const string FileName = "automation-state.json";
         static readonly string FilePath = Path.Combine(Log.DataDir, FileName);
 
-        public static AutomationState Load() => File.Exists(FilePath) ? new JavaScriptSerializer().Deserialize<AutomationState>(File.ReadAllText(FilePath, Encoding.UTF8)) : new AutomationState();
+        public static AutomationState Load() => File.Exists(FilePath) ? DataFile.Read(FilePath, text => new JavaScriptSerializer().Deserialize<AutomationState>(text)) : new AutomationState();
 
-        public void Save()
-        {
-            Directory.CreateDirectory(Log.DataDir);
-            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this), Encoding.UTF8);
-        }
+        public void Save() => DataFile.Write(FilePath, new JavaScriptSerializer().Serialize(this));
     }
 
     sealed class AutomationRules
@@ -75,17 +71,13 @@ namespace Stagehand
 
         public static AutomationRules Load()
         {
-            if (File.Exists(FilePath)) return new JavaScriptSerializer().Deserialize<AutomationRules>(File.ReadAllText(FilePath, Encoding.UTF8));
-            var rules = Migrate(File.Exists(Settings.FilePath) ? new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(Settings.FilePath, Encoding.UTF8)) : new Dictionary<string, object>());
+            if (File.Exists(FilePath)) return DataFile.Read(FilePath, text => new JavaScriptSerializer().Deserialize<AutomationRules>(text));
+            var rules = Migrate(File.Exists(Settings.FilePath) ? DataFile.Read(Settings.FilePath, text => new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text)) : new Dictionary<string, object>());
             rules.Save();
             return rules;
         }
 
-        public void Save()
-        {
-            Directory.CreateDirectory(Log.DataDir);
-            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this), Encoding.UTF8);
-        }
+        public void Save() => DataFile.Write(FilePath, new JavaScriptSerializer().Serialize(this));
 
         AutomationRule Find(string id) => Rules.FirstOrDefault(rule => rule.Id == id) ?? throw new InvalidOperationException("That rule no longer exists.");
 

@@ -22,13 +22,9 @@ namespace Stagehand
         public const string FileName = "sleep-timer.json";
         static readonly string FilePath = Path.Combine(Log.DataDir, FileName);
 
-        public static SleepTimer Load() => File.Exists(FilePath) ? new JavaScriptSerializer().Deserialize<SleepTimer>(File.ReadAllText(FilePath, Encoding.UTF8)) : null;
+        public static SleepTimer Load() => File.Exists(FilePath) ? DataFile.Read(FilePath, text => new JavaScriptSerializer().Deserialize<SleepTimer>(text)) : null;
 
-        public void Save()
-        {
-            Directory.CreateDirectory(Log.DataDir);
-            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this), Encoding.UTF8);
-        }
+        public void Save() => DataFile.Write(FilePath, new JavaScriptSerializer().Serialize(this));
 
         public static void Cancel() => File.Delete(FilePath);
     }
@@ -95,7 +91,10 @@ namespace Stagehand
             {
                 Log.Write("routines: " + error.Message);
             }
-            ticking = false;
+            finally
+            {
+                ticking = false;
+            }
         }
 
         async Task SleepTick()
@@ -161,7 +160,10 @@ namespace Stagehand
             {
                 Log.Write("shortcut: " + error.Message);
             }
-            switching = false;
+            finally
+            {
+                switching = false;
+            }
         }
     }
 }

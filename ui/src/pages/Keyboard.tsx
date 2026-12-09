@@ -109,7 +109,11 @@ function KeyboardLighting({ highestEffect }: { highestEffect: number }) {
   const { settings, update } = useStore();
   const light = settings.KeyboardLight;
   const set = (patch: Partial<KeyboardLight>) => update({ KeyboardLight: { ...light, ...patch } });
-  const colour = hueAndSaturation(light.Colour);
+  const [colour, setColour] = useState(() => hueAndSaturation(light.Colour));
+
+  useEffect(() => {
+    if (colourOf(colour.hue, colour.saturation).toLowerCase() !== light.Colour.toLowerCase()) setColour(hueAndSaturation(light.Colour));
+  }, [light.Colour]);
 
   return (
     <Section
@@ -126,10 +130,16 @@ function KeyboardLighting({ highestEffect }: { highestEffect: number }) {
             <ColorSwatches colors={ledColours} label="Keyboard colour" onChange={(Colour) => set({ Colour })} value={light.Colour} />
           </Row>
           <Row label="Hue">
-            <Range format={(value) => `${value}°`} label="Keyboard hue" max={359} min={0} onChange={(hue) => set({ Colour: colourOf(hue, colour.saturation) })} step={1} value={colour.hue} />
+            <Range format={(value) => `${value}°`} label="Keyboard hue" max={359} min={0} onChange={(hue) => {
+              setColour({ ...colour, hue });
+              set({ Colour: colourOf(hue, colour.saturation) });
+            }} step={1} value={colour.hue} />
           </Row>
           <Row label="Saturation">
-            <Range format={(value) => `${value}%`} label="Keyboard saturation" max={100} min={0} onChange={(saturation) => set({ Colour: colourOf(colour.hue, saturation) })} step={1} value={colour.saturation} />
+            <Range format={(value) => `${value}%`} label="Keyboard saturation" max={100} min={0} onChange={(saturation) => {
+              setColour({ ...colour, saturation });
+              set({ Colour: colourOf(colour.hue, saturation) });
+            }} step={1} value={colour.saturation} />
           </Row>
           <Row label="Speed">
             <Range format={(value) => `${value}%`} label="Keyboard effect speed" max={100} min={0} onChange={(Speed) => set({ Speed })} step={5} value={light.Speed} />
@@ -276,12 +286,35 @@ export function KeyboardSettings() {
   const [state, setState] = useState<KeyboardState | null>(null);
   const [restores, setRestores] = useState(0);
   const [error, setError] = useState('');
-
-  useEffect(() => {
+  const { refreshDevices } = useStore();
+  const load = () => {
+    setError('');
     host.call('keyboard.get').then(setState, (failure: Error) => setError(failure.message));
-  }, []);
+  };
 
-  if (error) return <Banner tone="danger">{error}</Banner>;
+  useEffect(load, []);
+
+  if (error) {
+    return (
+      <Banner
+        action={
+          <Button
+            onClick={() => {
+              void refreshDevices();
+              load();
+            }}
+            size="small"
+            variant="secondary"
+          >
+            Try again
+          </Button>
+        }
+        tone="danger"
+      >
+        {error}
+      </Banner>
+    );
+  }
   if (!state) return null;
   return (
     <>

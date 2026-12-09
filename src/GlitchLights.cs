@@ -348,26 +348,35 @@ namespace Stagehand
 
         public void Reload()
         {
-            Stop();
+            _ = Stop();
             Load();
             notBefore = DateTime.UtcNow.AddSeconds(SettleSeconds);
         }
 
         public void Check()
         {
-            if (lights != null && lights.Failed) Stop();
+            if (lights != null && lights.Failed) _ = Stop();
             var wanted = ids.Count > 0 && !switches().LightsOff && !lighting.Overriding && !musicWanted() && DateTime.UtcNow >= notBefore;
             if (wanted && lights == null && !starting) Start();
-            else if (!wanted && lights != null) Stop();
+            else if (!wanted && lights != null) _ = Stop();
         }
 
-        public void Stop()
+        public async Task Stop()
         {
             if (lights == null) return;
-            lights.Stop();
+            var stopped = lights.Stop();
             lights = null;
+            starting = true;
+            try
+            {
+                await stopped;
+            }
+            finally
+            {
+                starting = false;
+            }
             lighting.Syncing = false;
-            lighting.Reapply();
+            _ = lighting.Reapply();
         }
 
         async void Start()

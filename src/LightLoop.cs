@@ -23,6 +23,24 @@ namespace Stagehand
         public DeviceWhite White;
         public Color[] Palette;
         public byte[] Packet;
+        byte[] sent;
+        double sentAt;
+
+        public bool Due(double now)
+        {
+            if (sent != null && now - sentAt < 1 && Same()) return false;
+            sent = sent ?? new byte[Packet.Length];
+            Buffer.BlockCopy(Packet, 0, sent, 0, Packet.Length);
+            sentAt = now;
+            return true;
+        }
+
+        bool Same()
+        {
+            for (var index = 0; index < Packet.Length; index++)
+                if (Packet[index] != sent[index]) return false;
+            return true;
+        }
     }
 
     sealed class OpenRgbClient : IDisposable
@@ -133,10 +151,36 @@ namespace Stagehand
         }
     }
 
+    sealed class WhiteBalance
+    {
+        readonly byte red, green, blue;
+
+        public WhiteBalance(DeviceLighting setting, int warmth)
+        {
+            var white = LightLoop.Correct(setting, Colors.White, warmth);
+            red = white.R;
+            green = white.G;
+            blue = white.B;
+        }
+
+        public Color Apply(Color colour)
+        {
+            var peak = Math.Max(colour.R, Math.Max(colour.G, colour.B));
+            if (peak == 0) return colour;
+            double scaledRed = colour.R * red, scaledGreen = colour.G * green, scaledBlue = colour.B * blue;
+            var balanced = Math.Max(scaledRed, Math.Max(scaledGreen, scaledBlue));
+            if (balanced == 0) return Colors.Black;
+            byte Scale(double value) => (byte)Math.Round(value * peak / balanced);
+            return Color.FromRgb(Scale(scaledRed), Scale(scaledGreen), Scale(scaledBlue));
+        }
+    }
+
     abstract class LightLoop
     {
-        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint milliseconds);
-        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeEndPeriod(uint milliseconds);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr CreateWaitableTimerEx(IntPtr attributes, string name, uint flags, uint access);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetWaitableTimer(IntPtr timer, ref long dueTime, int period, IntPtr completion, IntPtr argument, bool resume);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
 
         const double FrameSeconds = 1.0 / 60;
         readonly OpenRgbClient client;
@@ -146,6 +190,7 @@ namespace Stagehand
         readonly List<Glow> glows = new List<Glow>();
         readonly List<KeyValuePair<Glow, FanLook>> due = new List<KeyValuePair<Glow, FanLook>>();
         readonly Thread thread;
+        readonly TaskCompletionSource<bool> finished = new TaskCompletionSource<bool>();
         volatile bool stopping;
         Task posting = Task.CompletedTask;
 
@@ -200,10 +245,10 @@ namespace Stagehand
 
         public bool Failed { get; private set; }
 
-        public void Stop()
+        public Task Stop()
         {
             stopping = true;
-            thread.Join(12000);
+            return Task.WhenAny(finished.Task, Task.Delay(12000));
         }
 
         protected void Begin() => thread.Start();
@@ -239,7 +284,7 @@ namespace Stagehand
             var clock = Stopwatch.StartNew();
             double last = 0, next = 0;
             var frame = 0;
-            timeBeginPeriod(1);
+            var timer = CreateWaitableTimerEx(IntPtr.Zero, null, 0x2, 0x1F0003);
             try
             {
                 LConnect.Post(LConnect.SetLighting, LConnect.Hold(lighting, held)).GetAwaiter().GetResult();
@@ -253,13 +298,18 @@ namespace Stagehand
                     {
                         if (device.Slow && (frame & 1) == 1) continue;
                         Paint(device);
-                        client.Show(device);
+                        if (device.Due(now)) client.Show(device);
                     }
                     frame++;
                     Ambient(now);
                     next = Math.Max(next + FrameSeconds, clock.Elapsed.TotalSeconds - FrameSeconds);
                     var wait = next - clock.Elapsed.TotalSeconds;
-                    if (wait > 0) Thread.Sleep((int)(wait * 1000));
+                    if (wait > 0)
+                    {
+                        var due = -(long)(wait * 10000000);
+                        SetWaitableTimer(timer, ref due, 0, IntPtr.Zero, IntPtr.Zero, false);
+                        WaitForSingleObject(timer, uint.MaxValue);
+                    }
                 }
                 foreach (var device in client.Devices)
                 {
@@ -269,16 +319,17 @@ namespace Stagehand
                 posting.GetAwaiter().GetResult();
                 LConnect.Post(LConnect.SetLighting, LConnect.Solid(lighting, Colors.Black, new HashSet<string>(LConnect.DeviceIds(lighting).Except(held)))).GetAwaiter().GetResult();
             }
-            catch (Exception error) when (error is IOException || error is HttpRequestException || error is TaskCanceledException)
+            catch (Exception error)
             {
-                Log.Write(label + " sync: " + error.Message);
+                Log.Write(label + " sync: " + error);
                 Failed = true;
             }
             finally
             {
-                timeEndPeriod(1);
+                CloseHandle(timer);
                 Close();
                 client.Dispose();
+                finished.SetResult(true);
             }
         }
 
@@ -326,17 +377,7 @@ namespace Stagehand
             return Color.FromRgb(Down(corrected.R), Down(corrected.G), Down(corrected.B));
         }
 
-        public static Color CorrectWhite(DeviceLighting setting, Color colour, int warmth)
-        {
-            var peak = Math.Max(colour.R, Math.Max(colour.G, colour.B));
-            if (peak == 0) return colour;
-            var white = Correct(setting, Colors.White, warmth);
-            double red = colour.R * white.R, green = colour.G * white.G, blue = colour.B * white.B;
-            var balanced = Math.Max(red, Math.Max(green, blue));
-            if (balanced == 0) return Colors.Black;
-            byte Scale(double value) => (byte)Math.Round(value * peak / balanced);
-            return Color.FromRgb(Scale(red), Scale(green), Scale(blue));
-        }
+        public static Color CorrectWhite(DeviceLighting setting, Color colour, int warmth) => new WhiteBalance(setting, warmth).Apply(colour);
 
         static Color Warm(Color colour, int warmth)
         {
