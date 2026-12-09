@@ -74,6 +74,6 @@ $out = Join-Path $PSScriptRoot "bin"
 New-Item -ItemType Directory -Force $out | Out-Null
 & $csc -nologo -noconfig -nostdlib -langversion:latest -optimize+ -platform:x64 -target:winexe -warnaserror `
     "-win32icon:$(Join-Path $PSScriptRoot 'assets\app.ico')" "-resource:$(Join-Path $PSScriptRoot 'assets\kanji-readings.gz'),kanji-readings.gz" "-out:$(Join-Path $out 'Stagehand.exe')" `
-    @references @resources (Get-ChildItem (Join-Path $PSScriptRoot "src") -Filter *.cs | ForEach-Object FullName) $stamp
+    @references @resources (Get-ChildItem (Join-Path $PSScriptRoot "src") -Filter *.cs -Recurse | ForEach-Object FullName) $stamp
 if ($LASTEXITCODE) { throw "Build failed." }
 Write-Output "Built $(Join-Path $out 'Stagehand.exe') $Version"
