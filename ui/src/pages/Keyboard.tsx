@@ -2,10 +2,13 @@ import { Badge, Banner, Button, Checkbox, ColorSwatches, IconButton, Kbd, Note, 
 import { Fragment, useEffect, useState } from 'react';
 import { host, type KeyboardLight, type KeyboardState } from '../bridge.ts';
 import { Range } from '../components/Controls.tsx';
+import { DeviceMissing } from '../components/DeviceMissing.tsx';
 import { ShowcaseControls, useShowcase } from '../components/EffectShowcase.tsx';
-import { EffectStrip } from '../components/EffectStrip.tsx';
+import { EffectLook, effectName } from '../components/KeyboardEffectLook.tsx';
 import { Keymap } from '../components/Keymap.tsx';
-import { channels, toHex, type PreviewKind } from '../lighting.ts';
+import { Keymaps } from '../components/Keymaps.tsx';
+import { channels, toHex } from '../lighting.ts';
+import { preview, previewColour } from '../livePreview.ts';
 import { chunkMacro, keyOptions, modifiers, parseMacros, pressSteps, serializeMacros, typeable, type Macro, type MacroStep } from '../macros.ts';
 import { ledColours } from '../palettes.ts';
 import { useStore } from '../store.tsx';
@@ -21,40 +24,6 @@ const modeNotes: Record<KeyboardLight['Mode'], string> = {
   Own: 'Saved into the keyboard two seconds after your last change, so it stays without Stagehand.',
   Case: 'A live colour that is never saved. Switching away or quitting Stagehand puts the keyboard back how it was.',
 };
-
-const dark = '#0b0c0f';
-
-const al80Effects: { name: string; look: PreviewKind; colours: (colour: string) => string[] }[] = [
-  { name: 'Solid colour', look: 'solid', colours: (colour) => [colour] },
-  { name: 'Breathing', look: 'pulse', colours: (colour) => [colour, dark] },
-  { name: 'Brightness band', look: 'flow', colours: (colour) => [colour] },
-  { name: 'Cycle all', look: 'morph', colours: () => [] },
-  { name: 'Cycle left/right', look: 'rainbow', colours: () => [] },
-  { name: 'Cycle up/down', look: 'rainbow', colours: () => [] },
-  { name: 'Rainbow chevron', look: 'rainbow', colours: () => [] },
-  { name: 'Cycle out/in', look: 'rainbow', colours: () => [] },
-  { name: 'Cycle out/in dual', look: 'rainbow', colours: () => [] },
-  { name: 'Cycle pinwheel', look: 'rainbow', colours: () => [] },
-  { name: 'Cycle spiral', look: 'rainbow', colours: () => [] },
-  { name: 'Dual beacon', look: 'meteor', colours: (colour) => [colour] },
-  { name: 'Rainbow beacon', look: 'meteor', colours: () => [] },
-  { name: 'Typing heatmap', look: 'sparkle', colours: () => ['#0A84FF', '#30D158', '#FFD60A', '#FF3B30'] },
-  { name: 'Digital rain', look: 'meteor', colours: () => ['#30D158'] },
-  { name: 'Reactive', look: 'ripple', colours: (colour) => [dark, colour] },
-  { name: 'Reactive nexus', look: 'ripple', colours: (colour) => [dark, colour] },
-  { name: 'Splash', look: 'ripple', colours: () => [dark, '#BF5AF2'] },
-  { name: 'Solid splash', look: 'ripple', colours: (colour) => [dark, colour] },
-];
-
-function EffectLook({ effect, colour, live }: { effect: number; colour: string; live: boolean }) {
-  const known = al80Effects[effect - 1];
-  if (known) return <EffectStrip colours={known.colours(colour)} live={live} look={known.look} />;
-  return (
-    <span className="grid h-6 place-items-center rounded-md font-mono text-small text-muted" style={{ background: dark }}>
-      {effect === 0 ? 'off' : effect}
-    </span>
-  );
-}
 
 function hueAndSaturation(hex: string) {
   const [red = 0, green = 0, blue = 0] = channels(hex);
@@ -72,7 +41,6 @@ function colourOf(hue: number, saturation: number) {
   return toHex([channel(5), channel(3), channel(1)]);
 }
 
-const effectName = (effect: number) => (effect === 0 ? 'Off' : (al80Effects[effect - 1]?.name ?? `Effect ${effect}`));
 const previewSeconds = 4;
 
 function KeyboardEffects({ highestEffect, light, onChoose }: { highestEffect: number; light: KeyboardLight; onChoose: (effect: number) => void }) {
@@ -109,6 +77,7 @@ function KeyboardLighting({ highestEffect }: { highestEffect: number }) {
   const { settings, update } = useStore();
   const light = settings.KeyboardLight;
   const set = (patch: Partial<KeyboardLight>) => update({ KeyboardLight: { ...light, ...patch } });
+  const show = (patch: Partial<KeyboardLight>) => preview({ KeyboardLight: { ...light, ...patch } });
   const [colour, setColour] = useState(() => hueAndSaturation(light.Colour));
 
   useEffect(() => {
@@ -127,22 +96,22 @@ function KeyboardLighting({ highestEffect }: { highestEffect: number }) {
         <>
           <KeyboardEffects highestEffect={highestEffect} light={light} onChoose={(Effect) => set({ Effect })} />
           <Row hint="For the effects that take a colour." label="Colour">
-            <ColorSwatches colors={ledColours} label="Keyboard colour" onChange={(Colour) => set({ Colour })} value={light.Colour} />
+            <ColorSwatches colors={ledColours} label="Keyboard colour" onChange={(Colour) => set({ Colour })} onPreview={previewColour((Colour) => ({ KeyboardLight: { ...light, Colour } }))} value={light.Colour} />
           </Row>
           <Row label="Hue">
             <Range format={(value) => `${value}°`} label="Keyboard hue" max={359} min={0} onChange={(hue) => {
               setColour({ ...colour, hue });
               set({ Colour: colourOf(hue, colour.saturation) });
-            }} step={1} value={colour.hue} />
+            }} onPreview={(hue) => show({ Colour: colourOf(hue, colour.saturation) })} step={1} value={colour.hue} />
           </Row>
           <Row label="Saturation">
             <Range format={(value) => `${value}%`} label="Keyboard saturation" max={100} min={0} onChange={(saturation) => {
               setColour({ ...colour, saturation });
               set({ Colour: colourOf(colour.hue, saturation) });
-            }} step={1} value={colour.saturation} />
+            }} onPreview={(saturation) => show({ Colour: colourOf(colour.hue, saturation) })} step={1} value={colour.saturation} />
           </Row>
           <Row label="Speed">
-            <Range format={(value) => `${value}%`} label="Keyboard effect speed" max={100} min={0} onChange={(Speed) => set({ Speed })} step={5} value={light.Speed} />
+            <Range format={(value) => `${value}%`} label="Keyboard effect speed" max={100} min={0} onChange={(Speed) => set({ Speed })} onPreview={(Speed) => show({ Speed })} step={5} value={light.Speed} />
           </Row>
         </>
       )}
@@ -156,7 +125,7 @@ function KeyboardLighting({ highestEffect }: { highestEffect: number }) {
       {light.Mode !== 'Off' && (
         <>
           <Row label="Brightness">
-            <Range format={(value) => `${value}%`} label="Keyboard brightness" max={100} min={0} onChange={(Brightness) => set({ Brightness })} step={5} value={light.Brightness} />
+            <Range format={(value) => `${value}%`} label="Keyboard brightness" max={100} min={0} onChange={(Brightness) => set({ Brightness })} onPreview={(Brightness) => show({ Brightness })} step={5} value={light.Brightness} />
           </Row>
         </>
       )}
@@ -296,23 +265,17 @@ export function KeyboardSettings() {
 
   if (error) {
     return (
-      <Banner
-        action={
-          <Button
-            onClick={() => {
-              void refreshDevices();
-              load();
-            }}
-            size="small"
-            variant="secondary"
-          >
-            Try again
-          </Button>
-        }
-        tone="danger"
+      <DeviceMissing
+        icon="keyboard"
+        onRetry={async () => {
+          await refreshDevices();
+          setState(await host.call('keyboard.get'));
+          setError('');
+        }}
+        title="Keyboard not found"
       >
         {error}
-      </Banner>
+      </DeviceMissing>
     );
   }
   if (!state) return null;
@@ -327,6 +290,10 @@ export function KeyboardSettings() {
           }}
           state={state}
         />
+        <Keymaps onApplied={(applied) => {
+          setState(applied);
+          setRestores(restores + 1);
+        }} state={state} />
         <Macros state={state} />
       </Fragment>
     </>

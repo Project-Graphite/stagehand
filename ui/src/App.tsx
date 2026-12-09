@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { FavouriteMenu } from './components/FavouriteMenu.tsx';
+import { HistoryMenu, UndoToast } from './components/History.tsx';
+import { UpdateBanner } from './components/Update.tsx';
 import { AppShell, Badge, Banner, Button, type IconName } from './components/ui/index.ts';
 import { useStore } from './store.tsx';
 
@@ -42,7 +44,12 @@ export function App() {
 
   return (
     <AppShell
-      actions={app.lyricsScreen ? <Badge tone="live">Showing on {app.lyricsScreen.name}</Badge> : <Badge tone="wip">No lyrics screen</Badge>}
+      actions={
+        <div className="flex items-center gap-2">
+          <HistoryMenu />
+          {app.lyricsScreen ? <Badge tone="live">Showing on {app.lyricsScreen.name}</Badge> : <Badge tone="wip">No lyrics screen</Badge>}
+        </div>
+      }
       brand={
         <>
           <Mark />
@@ -52,6 +59,7 @@ export function App() {
       items={pages.map((item) => ({ active: item.id === page.id, href: `#/${item.id}`, icon: item.icon, id: item.id, label: item.label }))}
     >
       <div className="mx-auto w-full max-w-default">
+        <UpdateBanner />
         {saveError && (
           <div className="mb-4">
             <Banner
@@ -74,6 +82,7 @@ export function App() {
         </Suspense>
       </div>
       <FavouriteMenu />
+      <UndoToast />
     </AppShell>
   );
 }

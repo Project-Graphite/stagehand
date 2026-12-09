@@ -348,6 +348,21 @@ namespace Stagehand
         static readonly string PreviousPath = Path.Combine(DataDir, "log.previous.txt");
         static readonly object Gate = new object();
 
+        public static string[] Tail(int bytes)
+        {
+            lock (Gate)
+            {
+                if (!File.Exists(FilePath)) return new string[0];
+                using (var stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    var start = Math.Max(0, stream.Length - bytes);
+                    stream.Seek(start, SeekOrigin.Begin);
+                    var lines = new StreamReader(stream, Encoding.UTF8).ReadToEnd().Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+                    return start > 0 ? lines.Skip(1).ToArray() : lines;
+                }
+            }
+        }
+
         public static void Write(string message)
         {
             lock (Gate)

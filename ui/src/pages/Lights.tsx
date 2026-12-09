@@ -1,15 +1,17 @@
-import { Disclosure, EmptyState, PageHeader, SectionHeading, TabPanel, Tabs, Toggle } from '../components/ui/index.ts';
+import { Disclosure, PageHeader, SectionHeading, TabPanel, Tabs, Toggle } from '../components/ui/index.ts';
 import { useState } from 'react';
 import { host, type CaseDevice, type Settings } from '../bridge.ts';
+import { DeviceMissing } from '../components/DeviceMissing.tsx';
 import { fav } from '../favourites.ts';
 import { ThemesSection } from '../components/Themes.tsx';
+import { AmbientPanel } from '../components/AmbientPanel.tsx';
 import { MusicSyncPanel } from '../components/MusicSyncPanel.tsx';
 import { ProfileCards } from '../components/ProfileCards.tsx';
 import { ProfileEditor } from '../components/ProfileEditor.tsx';
 import { ids } from '../format.ts';
 import { useLive, useStore } from '../store.tsx';
 
-type Tab = 'profiles' | 'themes' | 'music';
+type Tab = 'profiles' | 'themes' | 'music' | 'ambient';
 
 function PowerScope({ title, devices, field }: { title: string; devices: CaseDevice[]; field: 'LightsExcluded' | 'ScreensExcluded' }) {
   const { settings, update } = useStore();
@@ -52,9 +54,9 @@ export function Lights() {
     return (
       <div className="grid gap-8">
         <PageHeader title="Lights" />
-        <EmptyState icon="sparkles" title="L-Connect 3 isn't running">
-          Stagehand switches the case lights and screens through Lian Li L-Connect 3. Start it, then reopen this page.
-        </EmptyState>
+        <DeviceMissing icon="sparkles" onRetry={async () => setCaseState(await host.call('case.get'))} title="L-Connect 3 isn't running">
+          Stagehand switches the case lights and screens through Lian Li L-Connect 3. Start it, then try again.
+        </DeviceMissing>
       </div>
     );
   }
@@ -82,6 +84,7 @@ export function Lights() {
           { value: 'profiles', label: 'Profiles' },
           { value: 'themes', label: 'Themes' },
           { value: 'music', label: 'Music sync' },
+          { value: 'ambient', label: 'Ambient' },
         ]}
         value={tab}
       />
@@ -89,6 +92,7 @@ export function Lights() {
         {tab === 'profiles' && <Profiles />}
         {tab === 'themes' && <ThemesSection />}
         {tab === 'music' && <MusicSyncPanel />}
+        {tab === 'ambient' && <AmbientPanel />}
       </TabPanel>
     </div>
   );

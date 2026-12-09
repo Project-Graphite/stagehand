@@ -16,11 +16,11 @@ namespace Stagehand
 
     static class ActionTypes
     {
-        public const string Scene = "scene", Profile = "profile", Theme = "theme", LightsOff = "lightsOff", ScreensOff = "screensOff", Colour = "colour", PulseRed = "pulseRed", Volume = "volume";
+        public const string Scene = "scene", Profile = "profile", Theme = "theme", LightsOff = "lightsOff", ScreensOff = "screensOff", Colour = "colour", PulseRed = "pulseRed", Volume = "volume", KeyboardEffect = "keyboardEffect", MicMode = "micMode";
 
         public static readonly Dictionary<string, string> Channels = new Dictionary<string, string>
         {
-            [Scene] = "scene", [Profile] = "look", [Theme] = "look", [LightsOff] = "light", [Colour] = "light", [PulseRed] = "light", [ScreensOff] = "screens", [Volume] = "volume"
+            [Scene] = "scene", [Profile] = "look", [Theme] = "look", [LightsOff] = "light", [Colour] = "light", [PulseRed] = "light", [ScreensOff] = "screens", [Volume] = "volume", [KeyboardEffect] = "keyboard", [MicMode] = "mic"
         };
     }
 
@@ -121,7 +121,7 @@ namespace Stagehand
             if (rule.Actions.Count == 0) throw new InvalidOperationException("A rule needs at least one action.");
             foreach (var trigger in rule.Triggers) ValidateTrigger(trigger);
             var channels = rule.Actions.Select(action => ActionTypes.Channels.TryGetValue(action.Type, out var channel) ? channel : throw new InvalidOperationException("Unknown action " + action.Type)).ToList();
-            if (channels.Distinct().Count() != channels.Count) throw new InvalidOperationException("A rule can change each of scene, lighting, lights and screens only once.");
+            if (channels.Distinct().Count() != channels.Count) throw new InvalidOperationException("A rule can change each of scene, lighting, lights, screens, volume, keyboard and mic only once.");
             var library = LightingProfiles.Load();
             foreach (var action in rule.Actions) ValidateAction(action, settings, library);
         }
@@ -158,6 +158,20 @@ namespace Stagehand
                     }
                     break;
                 case ActionTypes.Volume when !int.TryParse(action.Value, out var percent) || percent < 0 || percent > 100: throw new InvalidOperationException("Volume is 0 to 100%.");
+                case ActionTypes.KeyboardEffect: ParseLook(() => ThemeKeyboard.Parse(action.Value)); break;
+                case ActionTypes.MicMode: ParseLook(() => ThemeMic.Parse(action.Value)); break;
+            }
+        }
+
+        static void ParseLook(Action parse)
+        {
+            try
+            {
+                parse();
+            }
+            catch (ArgumentException)
+            {
+                throw new InvalidOperationException("That keyboard or mic setting isn't valid.");
             }
         }
 
@@ -220,6 +234,8 @@ namespace Stagehand
         public LightOverride Light = LightOverride.None;
         public bool ScreensOff;
         public int? Volume;
+        public ThemeKeyboard Keyboard;
+        public ThemeMic Mic;
     }
 
     sealed class RuleEvaluator
@@ -291,6 +307,14 @@ namespace Stagehand
                         break;
                     case ActionTypes.Volume when decision.Volume == null:
                         decision.Volume = int.Parse(action.Value);
+                        won = true;
+                        break;
+                    case ActionTypes.KeyboardEffect when decision.Keyboard == null:
+                        decision.Keyboard = ThemeKeyboard.Parse(action.Value);
+                        won = true;
+                        break;
+                    case ActionTypes.MicMode when decision.Mic == null:
+                        decision.Mic = ThemeMic.Parse(action.Value);
                         won = true;
                         break;
                 }

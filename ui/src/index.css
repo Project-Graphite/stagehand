@@ -123,9 +123,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    *:not(.fx, .fx *),
+    *:not(.fx, .fx *)::before,
+    *:not(.fx, .fx *)::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
@@ -620,6 +620,50 @@
 
   .badge[data-tone='accent'] {
     --tone: var(--color-accent);
+  }
+
+  .status-chip {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background: var(--color-raised);
+    padding: 0.625rem 0.875rem;
+  }
+
+  .status-chip[data-ok='true'] {
+    --tone: var(--color-live);
+  }
+
+  .status-chip[data-ok='false'] {
+    --tone: var(--color-danger);
+  }
+
+  .status-dot {
+    position: relative;
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--tone);
+  }
+
+  .status-chip[data-ok='true'] .status-dot::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--tone);
+    content: '';
+    animation: status-ping 2.4s ease-out infinite;
+  }
+
+  @keyframes status-ping {
+    to {
+      opacity: 0;
+      transform: scale(3);
+    }
   }
 
   .banner {

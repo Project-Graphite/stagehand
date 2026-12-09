@@ -2,10 +2,11 @@ import { Button, ColorSwatches, Kbd, Row, Slider } from './ui/index.ts';
 import { useState } from 'react';
 import { host, type LightCorrection, type Settings } from '../bridge.ts';
 import { hotkeyLabel } from '../format.ts';
+import { endPreview } from '../livePreview.ts';
 import { ledColours } from '../palettes.ts';
 import { useStore } from '../store.tsx';
 
-export function Range({ label, value, min, max, step, format, onChange, className = 'w-72' }: { className?: string; label: string; value: number; min: number; max: number; step: number; format: (value: number) => string; onChange: (value: number) => void }) {
+export function Range({ label, value, min, max, step, format, onChange, onPreview, className = 'w-72' }: { className?: string; label: string; value: number; min: number; max: number; step: number; format: (value: number) => string; onChange: (value: number) => void; onPreview?: (value: number) => void }) {
   const [shown, setShown] = useState<number | null>(null);
   return (
     <div className={`flex items-center gap-4 ${className}`}>
@@ -13,7 +14,17 @@ export function Range({ label, value, min, max, step, format, onChange, classNam
         label={label}
         max={max}
         min={min}
-        onChange={setShown}
+        onCancel={
+          onPreview &&
+          (() => {
+            setShown(null);
+            endPreview(true);
+          })
+        }
+        onChange={(next) => {
+          setShown(next);
+          onPreview?.(next);
+        }}
         onCommit={(next) => {
           setShown(null);
           onChange(next);
@@ -32,7 +43,7 @@ export const gainChannels = [
   { key: 'Blue', letter: 'B' },
 ] as const;
 
-export function Warmth({ value, onChange }: { value: number; onChange: (warmth: number) => void }) {
+export function Warmth({ value, onChange, onPreview }: { value: number; onChange: (warmth: number) => void; onPreview?: (warmth: number) => void }) {
   const [shown, setShown] = useState<number | null>(null);
   return (
     <div className="flex w-72 items-center gap-3">
@@ -41,7 +52,17 @@ export function Warmth({ value, onChange }: { value: number; onChange: (warmth: 
         label="Colour correction"
         max={100}
         min={-100}
-        onChange={setShown}
+        onCancel={
+          onPreview &&
+          (() => {
+            setShown(null);
+            endPreview(true);
+          })
+        }
+        onChange={(next) => {
+          setShown(next);
+          onPreview?.(next);
+        }}
         onCommit={(next) => {
           setShown(null);
           onChange(next);
@@ -58,15 +79,15 @@ export const noCorrection: LightCorrection = { Warmth: 0, Red: 100, Green: 100, 
 
 export const isCorrected = (light: LightCorrection) => light.Warmth !== 0 || gainChannels.some(({ key }) => light[key] !== 100);
 
-export function CorrectionRows({ light, device, onChange }: { light: LightCorrection; device: string; onChange: (patch: Partial<LightCorrection>) => void }) {
+export function CorrectionRows({ light, device, onChange, onPreview }: { light: LightCorrection; device: string; onChange: (patch: Partial<LightCorrection>) => void; onPreview?: (patch: Partial<LightCorrection>) => void }) {
   return (
     <>
       <Row hint={light.Warmth === 0 ? 'No correction' : `${light.Warmth > 0 ? 'Warmer' : 'Cooler'} by ${Math.abs(light.Warmth)}`} label="Warm or cool">
-        <Warmth onChange={(Warmth) => onChange({ Warmth })} value={light.Warmth} />
+        <Warmth onChange={(Warmth) => onChange({ Warmth })} onPreview={onPreview && ((Warmth) => onPreview({ Warmth }))} value={light.Warmth} />
       </Row>
       {gainChannels.map(({ key }) => (
         <Row hint={key === 'Red' ? `Strength of each colour on the ${device.toLowerCase()}, to make its white match the case.` : undefined} key={key} label={key}>
-          <Range format={(value) => `${value}%`} label={`${device} ${key.toLowerCase()} strength`} max={200} min={0} onChange={(value) => onChange({ [key]: value })} step={5} value={light[key]} />
+          <Range format={(value) => `${value}%`} label={`${device} ${key.toLowerCase()} strength`} max={200} min={0} onChange={(value) => onChange({ [key]: value })} onPreview={onPreview && ((value) => onPreview({ [key]: value }))} step={5} value={light[key]} />
         </Row>
       ))}
     </>

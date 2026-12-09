@@ -1,4 +1,4 @@
-import type { AutomationRule, CaseState, LayoutInfo, SlotInfo, CoolerScreen, EffectInfo, EffectSetting, Host, HostEvents, HostMethods, KeyboardState, LightingLibrary, Scene, ScreensState, ScreenTemplate, Settings, SleepState, TemplateKind } from './bridge.ts';
+import type { AutomationRule, CaseState, LayoutInfo, SlotInfo, CoolerScreen, EffectInfo, EffectSetting, Host, HostEvents, HostMethods, KeyboardState, LightingLibrary, SavedKeymap, Scene, ScreensState, ScreenTemplate, Settings, SleepState, TemplateKind } from './bridge.ts';
 import { blankScene } from './scenes.ts';
 
 const scene = (Id: string, Name: string, Layout: string, Widgets: string[], patch: Partial<Scene> = {}): Scene => blankScene({ Id, Name, Layout, Widgets, ...patch });
@@ -65,6 +65,13 @@ const settings: Settings = {
   MusicSyncFanIntensity: 1,
   MusicSyncFanStyle: 'Animated',
   MusicSyncFanEffect: 0,
+  Ambient: false,
+  AmbientDisplay: '',
+  AmbientFps: 30,
+  AmbientSmoothing: 0.25,
+  AmbientSaturation: 1.3,
+  AmbientBrightness: 1,
+  AmbientBlackBars: true,
   CoverMotion: 1,
   HoverControls: true,
   KeepWindowsOff: true,
@@ -125,7 +132,8 @@ const effects: EffectInfo[] = [
 
 const baseLayer = [0x29, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x4c, 0xa8, 0x35, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2d, 0x2e, 0x2a, 0x4b, 0x2b, 0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30, 0x31, 0x4e, 0x39, 0x04, 0x16, 0x07, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x33, 0x34, 0, 0x28, 0, 0xe1, 0, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0xe5, 0x52, 0, 0xe0, 0xe3, 0xe2, 0, 0, 0, 0x2c, 0, 0, 0, 0x5221, 0xe4, 0x50, 0x51, 0x4f];
 
-const keyboardState: KeyboardState = {
+let keymaps: SavedKeymap[] = [];
+let keyboardState: KeyboardState = {
   highestEffect: 24,
   macroCount: 16,
   macros: [...[104, 105, 0, 1, 2, 224, 1, 1, 6, 1, 3, 224, 0, 1, 4, 53, 48, 48, 124, 0], ...Array(14).fill(0)],
@@ -178,8 +186,8 @@ let library: LightingLibrary = {
     },
   ],
   themes: [
-    { Id: 't1', Name: 'Lyrics night', Profile: 'p1', ChangesCaseScreen: true, Screen: 'Stagehand', Template: '', Scene: 'music', Cooler: { Look: 'theme', Template: 'Dynamic3' }, Fans: [{ Hub: 'fan-group-1', Pos: 1, Template: 'robot15', Scope: 0, All: true }] },
-    { Id: 't2', Name: 'L-Connect clock', Profile: 'p2', ChangesCaseScreen: true, Screen: 'L-Connect', Template: 'clock-landscape', Scene: null, Cooler: null, Fans: [] },
+    { Id: 't1', Name: 'Lyrics night', Profile: 'p1', ChangesCaseScreen: true, Screen: 'Stagehand', Template: '', Scene: 'music', Cooler: { Look: 'theme', Template: 'Dynamic3' }, Fans: [{ Hub: 'fan-group-1', Pos: 1, Template: 'robot15', Scope: 0, All: true }], Keyboard: { Mode: 'Own', Effect: 4, Speed: 40, Colour: '#9B3DFF', Brightness: 70, FollowGlitch: true, FollowMusic: true }, Mic: { Mode: 'Case', Colour: '#FFFFFF', Brightness: 60, FollowGlitch: true, FollowMusic: true } },
+    { Id: 't2', Name: 'L-Connect clock', Profile: 'p2', ChangesCaseScreen: true, Screen: 'L-Connect', Template: 'clock-landscape', Scene: null, Cooler: null, Fans: [], Keyboard: null, Mic: null },
   ],
   activeProfile: 'p1',
   activeTheme: 't1',
@@ -326,6 +334,22 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'settings.set': (patch) => Object.assign(settings, patch) && { ...settings },
   'startup.set': ({ enabled }) => enabled,
   'pc.watch': () => undefined,
+  'ambient.preview': () => {
+    const phase = Date.now() / 1500;
+    const strip = (count: number, offset: number) => Array.from({ length: count }, (_, index) => `hsl(${Math.round((phase * 40 + index * 18 + offset) % 360)} 70% 50%)`);
+    return {
+      monitors: [
+        { id: '\\\\.\\DISPLAY1', label: 'DISPLAY1 · 2560 × 1440 · main', primary: true },
+        { id: '\\\\.\\DISPLAY2', label: 'DISPLAY2 · 1920 × 1080', primary: false },
+      ],
+      available: true,
+      top: strip(12, 0),
+      bottom: strip(12, 120),
+      left: strip(8, 240),
+      right: strip(8, 60),
+      bars: { x: 0, y: 0.1, width: 1, height: 0.8 },
+    };
+  },
   'case.get': () => caseState,
   'case.setLights': ({ on }) => (caseState = { ...caseState, lightsOff: !on }),
   'case.setScreens': ({ on }) => (caseState = { ...caseState, screensOff: !on }),
@@ -371,6 +395,8 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
     Scene: settings.SceneOverride,
     Cooler: { Look: screens.cooler!.look, Template: screens.cooler!.look === '2d' ? screens.cooler!.template2d : screens.cooler!.look === '3d' ? screens.cooler!.template3d : screens.cooler!.themeInfoId },
     Fans: [],
+    Keyboard: settings.KeyboardLight.Mode === 'Off' ? null : { Mode: settings.KeyboardLight.Mode, Effect: settings.KeyboardLight.Effect, Speed: settings.KeyboardLight.Speed, Colour: settings.KeyboardLight.Colour, Brightness: settings.KeyboardLight.Brightness, FollowGlitch: settings.KeyboardLight.FollowGlitch, FollowMusic: settings.KeyboardLight.FollowMusic },
+    Mic: settings.MicLight.Mode === 'Off' ? null : { Mode: settings.MicLight.Mode, Colour: settings.MicLight.Colour, Brightness: settings.MicLight.Brightness, FollowGlitch: settings.MicLight.FollowGlitch, FollowMusic: settings.MicLight.FollowMusic },
   }),
   'lighting.theme.delete': ({ id }) => (library = { ...library, themes: library.themes.filter((theme) => theme.Id !== id), activeTheme: library.activeTheme === id ? '' : library.activeTheme }),
   'screens.get': () => screens,
@@ -444,14 +470,52 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'preview.place': () => undefined,
   'app.stop': () => undefined,
   'app.open': ({ url }) => void window.open(url),
+  'diagnostics.get': () => ({
+    version: '1.4.0',
+    checks: [
+      { id: 'openrgb', label: 'OpenRGB', ok: true, detail: '6 devices' },
+      { id: 'lconnect', label: 'L-Connect 3', ok: true, detail: 'Running' },
+      { id: 'keyboard', label: 'Keyboard', ok: true, detail: 'Connected by cable' },
+      { id: 'mic', label: 'Microphone', ok: false, detail: 'Not found' },
+    ],
+    agent: { running: true, uptimeSeconds: 7385, version: '1.4.0' },
+    errors: ['2026-12-09 08:41:12 case lighting: The operation was canceled.'],
+    log: ['2026-12-09 08:40:02 case lighting: restored', '2026-12-09 08:41:12 case lighting: The operation was canceled.'],
+  }),
+  'diagnostics.openLogFolder': () => undefined,
+  'update.check': () => ({ current: '1.4.0', latest: '1.5.0', available: true, releaseUrl: 'https://github.com/Project-Graphite/stagehand/releases/tag/v1.5.0', downloadUrl: 'https://github.com/Project-Graphite/stagehand/releases/download/v1.5.0/Stagehand-Setup.exe', checkedAt: new Date().toISOString(), offline: false }),
   'keyboard.get': () => keyboardState,
   'keyboard.macros.save': ({ macros }) => macros,
+  'lighting.preview': () => true,
   'keyboard.preview': () => undefined,
   'keyboard.key.set': ({ layer, row, column, keycode }) => (keyboardState.keymap[layer * 90 + row * 15 + column] = keycode),
   'keyboard.encoder.set': ({ layer, encoder, clockwise, keycode }) => (keyboardState.encoders![(layer + encoder) * 2 + (clockwise ? 1 : 0)] = keycode),
   'keyboard.pressed': () => keyboardState.keymap.slice(0, 90).map((_, index) => index === 33 || index === 34),
   'keyboard.backup.save': () => true,
   'keyboard.backup.load': () => keyboardState,
+  'keymaps.get': () => keymaps,
+  'keymaps.save': ({ name }) => (keymaps = [...keymaps, { Id: `k${nextId++}`, Name: name, Saved: new Date().toISOString(), Keymap: [...keyboardState.keymap], Encoders: keyboardState.encoders && [...keyboardState.encoders] }]),
+  'keymaps.add': ({ name, keymap, encoders }) => (keymaps = [...keymaps, { Id: `k${nextId++}`, Name: name, Saved: new Date().toISOString(), Keymap: keymap, Encoders: encoders }]),
+  'keymaps.rename': ({ id, name }) => (keymaps = keymaps.map((saved) => (saved.Id === id ? { ...saved, Name: name } : saved))),
+  'keymaps.delete': ({ id }) => (keymaps = keymaps.filter((saved) => saved.Id !== id)),
+  'keymaps.apply': ({ id }) => {
+    const saved = keymaps.find((candidate) => candidate.Id === id)!;
+    for (let step = 1; step <= 10; step++) setTimeout(() => emit('keymapProgress', step / 10), step * 120);
+    return (keyboardState = { ...keyboardState, keymap: [...saved.Keymap], encoders: saved.Encoders && [...saved.Encoders] });
+  },
+  'dialog.openText': () => null,
+  'dialog.saveText': () => true,
+  'backup.export': () => true,
+  'backup.open': () => ({
+    name: 'Stagehand backup 2026-12-01.zip',
+    created: '2026-12-01T09:30:00Z',
+    parts: [
+      { id: 'settings', label: 'Settings and scenes', changes: [{ area: 'Values', added: [], removed: [], changed: ['LyricFont', 'Display'] }, { area: 'Scenes', added: ['Focus'], removed: [], changed: ['Music'] }] },
+      { id: 'lighting', label: 'Lighting profiles and themes', changes: [{ area: 'Themes', added: [], removed: ['Old theme'], changed: [] }] },
+      { id: 'rules', label: 'Automation rules', changes: [] },
+    ],
+  }),
+  'backup.restore': () => undefined,
   'mic.lightMode.get': () => 12,
   'mic.lightMode.set': ({ mode }) => mode,
   'white.calibration': () => [

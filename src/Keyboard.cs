@@ -94,7 +94,7 @@ namespace Stagehand
             return Enumerable.Range(0, bytes.Length / 2).Select(index => (ushort)((bytes[index * 2] << 8) | bytes[index * 2 + 1])).ToArray();
         }
 
-        public void WriteKeymap(ushort[] keymap)
+        public void WriteKeymap(ushort[] keymap, Action<double> progress = null)
         {
             if (keymap.Length != LayerCount * Rows * Columns) throw new InvalidOperationException("The backup's keymap doesn't fit this keyboard.");
             var bytes = keymap.SelectMany(keycode => new[] { (byte)(keycode >> 8), (byte)keycode }).ToArray();
@@ -102,6 +102,7 @@ namespace Stagehand
             {
                 var length = Math.Min(MacroChunk, bytes.Length - offset);
                 Ask(new byte[] { 0x13, (byte)(offset >> 8), (byte)offset, (byte)length }.Concat(bytes.Skip(offset).Take(length)).ToArray());
+                progress?.Invoke((offset + length) / (double)bytes.Length);
             }
         }
 
@@ -136,10 +137,14 @@ namespace Stagehand
             return ReadEncoder(layer, encoder, clockwise);
         }
 
-        public void WriteEncoders(ushort[] encoders)
+        public void WriteEncoders(ushort[] encoders, Action<double> progress = null)
         {
             if (encoders.Length != LayerCount * Encoders * 2) throw new InvalidOperationException("The backup's knob keys don't fit this keyboard.");
-            for (var index = 0; index < encoders.Length; index++) SetEncoder((byte)(index / (Encoders * 2)), (byte)(index / 2 % Encoders), index % 2 == 1, encoders[index]);
+            for (var index = 0; index < encoders.Length; index++)
+            {
+                SetEncoder((byte)(index / (Encoders * 2)), (byte)(index / 2 % Encoders), index % 2 == 1, encoders[index]);
+                progress?.Invoke((index + 1) / (double)encoders.Length);
+            }
         }
 
         public bool[] PressedKeys()
@@ -256,11 +261,22 @@ namespace Stagehand
         double changedAt = -1;
         bool stopped;
 
+        public volatile KeyboardLight Override;
+
         public KeyboardLights(Settings settings, CaseFollower follower)
         {
             this.settings = settings;
             this.follower = follower;
             new Thread(Run) { IsBackground = true, Name = "keyboard lights" }.Start();
+        }
+
+        public void Reconnect()
+        {
+            lock (gate)
+            {
+                Forget();
+                searchAt = DateTime.MinValue;
+            }
         }
 
         public void Stop()
@@ -288,9 +304,10 @@ namespace Stagehand
             {
                 try
                 {
-                    var light = settings.KeyboardLight;
+                    var temporary = Override;
+                    var light = temporary ?? settings.KeyboardLight;
                     var showWhite = settings.WhitePreview == "Keyboard";
-                    Thread.Sleep(light.Mode == "Case" ? 60 : 250);
+                    Thread.Sleep(light.Mode == "Case" || LivePreview.Active ? 60 : 250);
                     lock (gate)
                     {
                         if (stopped) return;
@@ -300,7 +317,7 @@ namespace Stagehand
                             continue;
                         }
                         if (!Connect()) continue;
-                        Step(light, clock.Elapsed.TotalSeconds, showWhite);
+                        Step(light, clock.Elapsed.TotalSeconds, showWhite, temporary != null);
                     }
                 }
                 catch (Exception error)
@@ -320,9 +337,9 @@ namespace Stagehand
             return Math.Min(hue, 256 - hue) <= 2 && Math.Abs(last.Saturation - next.Saturation) <= 2 && (dim ? last.Brightness == next.Brightness : Math.Abs(last.Brightness - next.Brightness) <= 2);
         }
 
-        void Step(KeyboardLight light, double now, bool showWhite)
+        void Step(KeyboardLight light, double now, bool showWhite, bool temporary)
         {
-            if (light.Mode == "Case" || showWhite)
+            if (light.Mode == "Case" || showWhite || temporary)
             {
                 before = before ?? shown;
                 var frame = Target(light, now, showWhite);
@@ -341,12 +358,14 @@ namespace Stagehand
                 Show(target);
                 changedAt = now;
             }
-            else if (changedAt >= 0 && now - changedAt >= SaveAfterSeconds)
+            else if (changedAt >= 0 && now - changedAt >= SaveAfterSeconds && !LivePreview.Active)
             {
                 device.SaveLighting();
                 changedAt = -1;
             }
         }
+
+        internal static byte BrightnessCurve(double level) => (byte)Math.Round(3 + 252 * Math.Pow(level, 2.2));
 
         void Show(KeyboardLighting lighting)
         {
@@ -370,7 +389,7 @@ namespace Stagehand
             {
                 Effect = (byte)(following || showWhite ? 1 : light.Effect),
                 Speed = (byte)Math.Round(light.Speed * 2.55),
-                Brightness = dark || level <= 0 ? (byte)0 : (byte)Math.Round(3 + 252 * Math.Pow(level, 2.2)),
+                Brightness = dark || level <= 0 ? (byte)0 : BrightnessCurve(level),
                 Hue = (byte)Math.Round((hue / 6 + 1) % 1 * 255),
                 Saturation = (byte)(top == 0 ? 0 : Math.Round(span / top * 255))
             };

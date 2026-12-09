@@ -2,6 +2,7 @@ import { Button, Note, Section, Toggle } from '../components/ui/index.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { host, type DeviceWhite, type LightCorrection, type Settings } from '../bridge.ts';
 import { CorrectionRows, isCorrected, noCorrection } from '../components/Controls.tsx';
+import { preview } from '../livePreview.ts';
 import { useLive, useStore } from '../store.tsx';
 
 function ShowWhite({ device, description = 'Lights it in plain white so you can compare it with the case while you adjust. Turns off when you leave this tab.' }: { device: Settings['WhitePreview']; description?: string }) {
@@ -9,7 +10,7 @@ function ShowWhite({ device, description = 'Lights it in plain white so you can 
   return <Toggle checked={settings.WhitePreview === device} description={description} label="Show white" onChange={(on) => update({ WhitePreview: on ? device : '' })} />;
 }
 
-function WhiteSection({ title, description, light, onChange, children }: { title: string; description?: string; light: LightCorrection; onChange: (patch: Partial<LightCorrection>) => void; children?: ReactNode }) {
+function WhiteSection({ title, description, light, onChange, onPreview, children }: { title: string; description?: string; light: LightCorrection; onChange: (patch: Partial<LightCorrection>) => void; onPreview?: (patch: Partial<LightCorrection>) => void; children?: ReactNode }) {
   return (
     <Section
       title={title}
@@ -21,7 +22,7 @@ function WhiteSection({ title, description, light, onChange, children }: { title
       }
     >
       {children}
-      <CorrectionRows device={title} light={light} onChange={onChange} />
+      <CorrectionRows device={title} light={light} onChange={onChange} onPreview={onPreview} />
     </Section>
   );
 }
@@ -73,6 +74,7 @@ export function WhiteCorrection() {
           description="Red switches tint the keyboard's white warm. Make it cooler or lower the red to match the case."
           light={settings.KeyboardLight}
           onChange={(patch) => update({ KeyboardLight: { ...settings.KeyboardLight, ...patch } })}
+          onPreview={(patch) => preview({ KeyboardLight: { ...settings.KeyboardLight, ...patch } })}
           title="Keyboard"
         >
           <ShowWhite device="Keyboard" />
@@ -83,6 +85,7 @@ export function WhiteCorrection() {
           description="For a ring whose factory white is off. Applies to whites Stagehand draws on the mic."
           light={settings.MicLight}
           onChange={(patch) => update({ MicLight: { ...settings.MicLight, ...patch } })}
+          onPreview={(patch) => preview({ MicLight: { ...settings.MicLight, ...patch } })}
           title="Mic"
         >
           <ShowWhite device="Mic" />

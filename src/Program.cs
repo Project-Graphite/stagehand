@@ -53,9 +53,8 @@ namespace Stagehand
 
         public static void StartAgent()
         {
-            var self = Process.GetCurrentProcess().Id;
             var agent = AgentRunning
-                ? Process.GetProcessesByName("Stagehand").FirstOrDefault(process => process.Id != self)
+                ? AgentProcess()
                 : Process.Start(new ProcessStartInfo(ExePath, "--agent") { UseShellExecute = false });
             if (agent == null) return;
             agent.EnableRaisingEvents = true;
@@ -65,6 +64,12 @@ namespace Stagehand
                 Log.Write("agent exited with code " + agent.ExitCode + ", starting it again");
                 StartAgent();
             };
+        }
+
+        public static Process AgentProcess()
+        {
+            var self = Process.GetCurrentProcess().Id;
+            return AgentRunning ? Process.GetProcessesByName("Stagehand").FirstOrDefault(process => process.Id != self) : null;
         }
 
         public static void StopAgent()
@@ -99,10 +104,12 @@ namespace Stagehand
             using (var single = new Mutex(true, AgentMutexName, out var first))
             {
                 if (!first) return;
+                AgentRestart.Register();
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.DispatcherUnhandledException += (s, e) => { Log.Write("agent unhandled: " + e.Exception); e.Handled = true; };
                 var settings = Settings.Load();
                 settings.WatchFile(app.Dispatcher);
+                LivePreview.Attach(settings, app.Dispatcher);
                 var window = new LyricsWindow(settings);
                 var wallpaper = new CaseWallpaper();
 
@@ -139,12 +146,14 @@ namespace Stagehand
                 window.SetBlackout(switches.BlacksOutCaseScreen);
                 MusicSync music = null;
                 GlitchSync glitch = null;
+                AmbientSync ambient = null;
                 Settings.WatchDataFile(CaseSwitches.FileName, app.Dispatcher, () =>
                 {
                     switches = CaseSwitches.Load();
                     window.SetBlackout(switches.BlacksOutCaseScreen);
                     lighting.Refresh();
                     music?.Check();
+                    ambient?.Check();
                     glitch?.Check();
                 });
                 lighting.Refresh();
@@ -153,21 +162,31 @@ namespace Stagehand
                 new MicControl(settings, app.Dispatcher);
                 new VolumeGuard(settings);
                 SpotifyLyrics.Listen(lyrics => window.Dispatcher.BeginInvoke(new Action(() => window.SetSpotifyLyrics(lyrics))));
-                var automations = new Automations(settings, window, new Gaming(window), lighting);
-                glitch = new GlitchSync(lighting, () => switches, () => music.Wanted);
-                music = new MusicSync(settings, window, lighting, () => switches, glitch);
+                glitch =new GlitchSync(lighting, () => switches, () => music.Wanted || ambient.Wanted);
+                ambient = new AmbientSync(settings, lighting, () => switches, () => music.Wanted, glitch);
+                music = new MusicSync(settings, window, lighting, () => switches, glitch, () => ambient.Stop());
                 var profileColour = LightingProfiles.PrimaryColour(LightingProfiles.Load().Active);
                 window.FollowLighting(() => switches.LightsOff ? null : music.Lights?.Shade ?? profileColour, () => glitch.Moment, () => music.Lights);
-                var follower = new CaseFollower(() => switches.LightsOff, () => glitch.Moment, () => music.Lights);
+                var follower = new CaseFollower(() => switches.LightsOff, () => glitch.Moment, () => music.Lights, () => ambient.Lights);
                 var micLights = new MicLights(settings, follower);
                 var keyboardLights = new KeyboardLights(settings, follower);
-                Settings.WatchDataFile(LightingProfiles.FileName, app.Dispatcher, () =>
+                var automations = new Automations(settings, window, new Gaming(window), lighting, keyboardLights, micLights);
+                Action reloadProfile = () =>
                 {
                     lighting.Reapply();
                     _ = music.Stop();
+                    _ = ambient.Stop();
                     glitch.Reload();
                     follower.Reload();
                     profileColour = LightingProfiles.PrimaryColour(LightingProfiles.Load().Active);
+                };
+                Settings.WatchDataFile(LightingProfiles.FileName, app.Dispatcher, reloadProfile);
+                new Recovery(app.Dispatcher, () =>
+                {
+                    keyboardLights.Reconnect();
+                    micLights.Reconnect();
+                    reloadProfile();
+                    return lighting.RestoreAfterStartupAsync(true);
                 });
                 var keepScreensOff = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
                 keepScreensOff.Tick += async (s, e) =>
@@ -191,6 +210,7 @@ namespace Stagehand
                     micLights.Stop();
                     wallpaper.Sync(null, "");
                     await music.Stop();
+                    await ambient.Stop();
                     await glitch.Stop();
                     await lighting.StopAsync();
                     window.FadeOutAndExit(app);

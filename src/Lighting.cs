@@ -25,6 +25,101 @@ namespace Stagehand
         public bool All = false;
     }
 
+    static class DeviceLook
+    {
+        public static void Check(string device, string mode, string[] modes, string colour, int brightness)
+        {
+            if (!modes.Contains(mode)) throw new InvalidOperationException("Unknown " + device + " lighting mode " + mode);
+            if (!System.Text.RegularExpressions.Regex.IsMatch(colour ?? "", "^#[0-9A-Fa-f]{6}$")) throw new InvalidOperationException("Pick a " + device + " colour.");
+            if (brightness < 0 || brightness > 100) throw new InvalidOperationException("The " + device + " brightness is 0 to 100%.");
+        }
+    }
+
+    sealed class ThemeKeyboard
+    {
+        public string Mode = "Own";
+        public int Effect = 1;
+        public int Speed = 50;
+        public string Colour = "#FFFFFF";
+        public int Brightness = 100;
+        public bool FollowGlitch = true;
+        public bool FollowMusic = true;
+
+        public static ThemeKeyboard From(KeyboardLight light) => new ThemeKeyboard
+        {
+            Mode = light.Mode == "Case" ? "Case" : "Own", Effect = light.Effect, Speed = light.Speed, Colour = light.Colour,
+            Brightness = light.Brightness, FollowGlitch = light.FollowGlitch, FollowMusic = light.FollowMusic
+        };
+
+        public static ThemeKeyboard Parse(string value)
+        {
+            var look = new JavaScriptSerializer().Deserialize<ThemeKeyboard>(value);
+            look.Validate();
+            return look;
+        }
+
+        public void Validate()
+        {
+            DeviceLook.Check("keyboard", Mode, new[] { "Own", "Case" }, Colour, Brightness);
+            if (Effect < 0 || Effect > 255) throw new InvalidOperationException("Unknown keyboard effect " + Effect);
+            if (Speed < 0 || Speed > 100) throw new InvalidOperationException("The keyboard effect speed is 0 to 100%.");
+        }
+
+        public void ApplyTo(KeyboardLight light)
+        {
+            light.Mode = Mode;
+            light.Effect = Effect;
+            light.Speed = Speed;
+            light.Colour = Colour;
+            light.Brightness = Brightness;
+            light.FollowGlitch = FollowGlitch;
+            light.FollowMusic = FollowMusic;
+        }
+
+        public KeyboardLight Over(KeyboardLight light)
+        {
+            var shown = new KeyboardLight { OffWithCase = light.OffWithCase, Warmth = light.Warmth, Red = light.Red, Green = light.Green, Blue = light.Blue };
+            ApplyTo(shown);
+            return shown;
+        }
+    }
+
+    sealed class ThemeMic
+    {
+        public string Mode = "Colour";
+        public string Colour = "#FFFFFF";
+        public int Brightness = 100;
+        public bool FollowGlitch = true;
+        public bool FollowMusic = true;
+
+        public static ThemeMic From(MicLight light) => new ThemeMic { Mode = light.Mode, Colour = light.Colour, Brightness = light.Brightness, FollowGlitch = light.FollowGlitch, FollowMusic = light.FollowMusic };
+
+        public static ThemeMic Parse(string value)
+        {
+            var look = new JavaScriptSerializer().Deserialize<ThemeMic>(value);
+            look.Validate();
+            return look;
+        }
+
+        public void Validate() => DeviceLook.Check("mic", Mode, new[] { "Off", "Colour", "Case" }, Colour, Brightness);
+
+        public void ApplyTo(MicLight light)
+        {
+            light.Mode = Mode;
+            light.Colour = Colour;
+            light.Brightness = Brightness;
+            light.FollowGlitch = FollowGlitch;
+            light.FollowMusic = FollowMusic;
+        }
+
+        public MicLight Over(MicLight light)
+        {
+            var shown = new MicLight { OffWithCase = light.OffWithCase, Warmth = light.Warmth, Red = light.Red, Green = light.Green, Blue = light.Blue };
+            ApplyTo(shown);
+            return shown;
+        }
+    }
+
     sealed class LightingTheme
     {
         public string Id = "";
@@ -36,6 +131,8 @@ namespace Stagehand
         public string Scene = null;
         public ThemeCooler Cooler = null;
         public List<ThemeFan> Fans = new List<ThemeFan>();
+        public ThemeKeyboard Keyboard = null;
+        public ThemeMic Mic = null;
     }
 
     sealed class LightingProfiles
@@ -186,6 +283,8 @@ namespace Stagehand
             if (string.IsNullOrWhiteSpace(theme.Name)) throw new InvalidOperationException("A theme needs a name.");
             if (theme.Screen != "Stagehand" && theme.Screen != "L-Connect") throw new InvalidOperationException("A theme's screen is Stagehand or L-Connect.");
             if (theme.Cooler != null && !new[] { "2d", "3d", "theme" }.Contains(theme.Cooler.Look)) throw new InvalidOperationException("Unknown cooler look " + theme.Cooler.Look);
+            theme.Keyboard?.Validate();
+            theme.Mic?.Validate();
             if (theme.Profile.Length > 0) data.Find(theme.Profile);
             if (theme.Id.Length == 0)
             {
@@ -228,6 +327,14 @@ namespace Stagehand
             {
                 step("Changing the fan screens…");
                 await CaseScreens.ApplyFanTemplateAsync(fan.Hub, fan.Pos, fan.Template, fan.Scope, fan.All);
+            }
+            if (theme.Keyboard != null || theme.Mic != null)
+            {
+                step("Setting the keyboard and mic lighting…");
+                var settings = Settings.Load();
+                theme.Keyboard?.ApplyTo(settings.KeyboardLight);
+                theme.Mic?.ApplyTo(settings.MicLight);
+                settings.Save();
             }
             var data = Load();
             data.ActiveTheme = id;

@@ -20,7 +20,7 @@ export function EffectStrip({ effect, look, colours, live, size = 'small' }: { e
       {kind === 'meteor' && <div className="fx-head" style={{ background: gradient(['transparent', ...palette]) }} />}
       {kind === 'sparkle' &&
         dots.map((index) => (
-          <span className="fx-dot" key={index} style={{ left: `${index * 7.2 + 1}%`, background: colours.length > 0 ? palette[index % palette.length] : rainbowStops[index % 6], animationDelay: `${((index * 7) % 14) * 0.12}s` }} />
+          <span className="fx-dot" key={index} style={{ left: `${index * 7.2 + 1}%`, background: colours.length > 0 ? palette[index % palette.length] : rainbowStops[index % 6], ['--delay' as string]: `${((index * 7) % 14) * 0.12}s` }} />
         ))}
       {kind === 'glitch' && (
         <>

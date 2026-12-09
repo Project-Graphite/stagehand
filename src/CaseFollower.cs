@@ -9,13 +9,15 @@ namespace Stagehand
         readonly Func<bool> lightsOff;
         readonly Func<GlitchMoment> glitch;
         readonly Func<MusicLights> music;
+        readonly Func<AmbientLights> ambient;
         volatile LightingProfile profile;
 
-        public CaseFollower(Func<bool> lightsOff, Func<GlitchMoment> glitch, Func<MusicLights> music)
+        public CaseFollower(Func<bool> lightsOff, Func<GlitchMoment> glitch, Func<MusicLights> music, Func<AmbientLights> ambient)
         {
             this.lightsOff = lightsOff;
             this.glitch = glitch;
             this.music = music;
+            this.ambient = ambient;
             Reload();
         }
 
@@ -34,6 +36,7 @@ namespace Stagehand
             if (moment != null) return Glitch(moment, palette, setting, leds, glitchBase);
             var beat = followMusic ? music() : null;
             if (beat != null) return Solid(Scale(beat.Shade ?? LightingProfiles.PrimaryColour(active) ?? Colors.White, 0.15 + 0.85 * Math.Min(1, beat.BeatLevel)), leds);
+            if (ambient()?.Tone is Color screen) return Solid(screen, leds);
             return Effect(setting, palette, now, leds);
         }
 
@@ -74,17 +77,17 @@ namespace Stagehand
         public static Color Scale(Color colour, double amount) =>
             Color.FromRgb((byte)Math.Round(colour.R * amount), (byte)Math.Round(colour.G * amount), (byte)Math.Round(colour.B * amount));
 
-        static Color Mix(Color from, Color to, double amount) =>
+        internal static Color Mix(Color from, Color to, double amount) =>
             Color.FromRgb((byte)Math.Round(from.R + (to.R - from.R) * amount), (byte)Math.Round(from.G + (to.G - from.G) * amount), (byte)Math.Round(from.B + (to.B - from.B) * amount));
 
-        static Color Blend(Color[] palette, double position)
+        internal static Color Blend(Color[] palette, double position)
         {
             var at = (position - Math.Floor(position)) * palette.Length;
             var from = (int)at;
             return Mix(palette[from], palette[(from + 1) % palette.Length], at - from);
         }
 
-        static Color Hue(double turn)
+        internal static Color Hue(double turn)
         {
             var hue = (turn - Math.Floor(turn)) * 6;
             byte Channel(double offset)

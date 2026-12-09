@@ -93,12 +93,12 @@ namespace Stagehand
             return Refresh();
         }
 
-        public async Task RestoreAfterStartupAsync()
+        public async Task RestoreAfterStartupAsync(bool evenIfReady = false)
         {
             var lighting = LastGoodLighting(LightingProfiles.Load().Active);
             if (lighting == null) return;
             var devices = LConnect.OpenRgbIds(lighting);
-            if (devices.Count == 0 || await DevicesReady(devices)) return;
+            if (devices.Count == 0 || !evenIfReady && await DevicesReady(devices)) return;
             var ready = false;
             for (var attempt = 0; attempt < 120 && !(ready = await DevicesReady(devices)); attempt++) await Task.Delay(5000);
             if (!ready) return;
@@ -108,7 +108,7 @@ namespace Stagehand
             try
             {
                 await LightingProfiles.RestoreAsync(lighting);
-                Log.Write("case lighting: restored after startup");
+                Log.Write("case lighting: restored");
             }
             catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException)
             {

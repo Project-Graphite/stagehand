@@ -253,13 +253,15 @@ namespace Stagehand
         readonly CaseLighting lighting;
         readonly Func<CaseSwitches> switches;
         readonly GlitchSync glitch;
+        readonly Func<Task> stopAmbient;
         MusicLights lights;
         bool starting, withFans;
         string lastFailure;
         DateTime playedAt = DateTime.MinValue;
 
-        public MusicSync(Settings settings, LyricsWindow window, CaseLighting lighting, Func<CaseSwitches> switches, GlitchSync glitch)
+        public MusicSync(Settings settings, LyricsWindow window, CaseLighting lighting, Func<CaseSwitches> switches, GlitchSync glitch, Func<Task> stopAmbient)
         {
+            this.stopAmbient = stopAmbient;
             this.settings = settings;
             this.window = window;
             this.lighting = lighting;
@@ -282,7 +284,7 @@ namespace Stagehand
             Wanted = settings.MusicSync && !switches().LightsOff && !lighting.Overriding && (DateTime.UtcNow - playedAt).TotalSeconds < 4;
             if (Wanted && lights == null && !starting)
             {
-                Start(glitch.Stop());
+                Start(Task.WhenAll(glitch.Stop(), stopAmbient()));
             }
             else if (!Wanted && lights != null) _ = Stop();
         }

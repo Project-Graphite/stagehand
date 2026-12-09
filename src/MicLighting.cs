@@ -29,7 +29,9 @@ namespace Stagehand
         readonly CaseFollower follower;
         FifineMic device;
         DateTime searchAt = DateTime.MinValue;
-        volatile bool stopped;
+        volatile bool stopped, reconnect;
+
+        public volatile MicLight Override;
 
         public MicLights(Settings settings, CaseFollower follower)
         {
@@ -47,11 +49,17 @@ namespace Stagehand
             {
                 try
                 {
-                    var light = settings.MicLight;
+                    var light = Override ?? settings.MicLight;
                     var showWhite = settings.WhitePreview == "Mic";
                     var active = light.Mode != "Off" || showWhite;
                     Thread.Sleep(active ? 33 : 500);
                     if (stopped) break;
+                    if (reconnect)
+                    {
+                        reconnect = false;
+                        Forget();
+                        searchAt = DateTime.MinValue;
+                    }
                     if (!active || !Connect())
                     {
                         if (!active) Forget();
@@ -77,6 +85,8 @@ namespace Stagehand
         }
 
         public void Stop() => stopped = true;
+
+        public void Reconnect() => reconnect = true;
 
         bool Connect()
         {

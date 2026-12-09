@@ -73,6 +73,11 @@ namespace Stagehand
                     Reply(context.Response, SpotifyRemote.Accept(Body(request)));
                 }
                 else if (request.HttpMethod == "GET" && fromStagehand && path == "/spotify-remote") Reply(context.Response, SpotifyRemote.Current());
+                else if (request.HttpMethod == "POST" && fromStagehand && path == "/preview")
+                {
+                    LivePreview.Apply(Body(request));
+                    context.Response.StatusCode = 204;
+                }
                 else if (request.HttpMethod == "POST" && fromStagehand && path == "/spotify-command")
                 {
                     SpotifyRemote.Command(Body(request));

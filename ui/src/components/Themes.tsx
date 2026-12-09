@@ -4,6 +4,7 @@ import { host, type FanGroup, type LightingTheme, type ScreenTemplate, type Temp
 import { fav } from '../favourites.ts';
 import { templateLabel } from '../format.ts';
 import { useLive, useStore } from '../store.tsx';
+import { KeyboardLookFields, KeyboardLookTile, keyboardSummary, MicLookFields, MicLookTile, micSummary, newKeyboardLook, newMicLook } from './DeviceLooks.tsx';
 import { ProfilePreview } from './ProfileCards.tsx';
 import { SceneThumb } from './SceneCanvas.tsx';
 import { ScreenPicker, type Choice } from './ScreenPicker.tsx';
@@ -14,7 +15,7 @@ type Templates = Partial<Record<TemplateKind, ScreenTemplate[]>>;
 const hatch = 'repeating-linear-gradient(135deg, var(--color-line) 0 6px, var(--color-line-soft) 6px 12px)';
 const coolerLists: Record<ThemeCooler['Look'], TemplateKind> = { '2d': 'cooler2d', '3d': 'cooler3d', theme: 'theme' };
 const coolerNames: Record<ThemeCooler['Look'], string> = { '2d': '2D template', '3d': '3D scene', theme: 'Layout' };
-const blankTheme: LightingTheme = { Id: '', Name: '', Profile: '', ChangesCaseScreen: true, Screen: 'Stagehand', Template: '', Scene: null, Cooler: null, Fans: [] };
+const blankTheme: LightingTheme = { Id: '', Name: '', Profile: '', ChangesCaseScreen: true, Screen: 'Stagehand', Template: '', Scene: null, Cooler: null, Fans: [], Keyboard: null, Mic: null };
 
 export function useThemeTemplates(themes: LightingTheme[]) {
   const [lists, setLists] = useState<Templates>({});
@@ -134,6 +135,12 @@ export function ThemePreview({ theme, templates }: { theme: LightingTheme; templ
           )}
         </div>
       )}
+      {(theme.Keyboard || theme.Mic) && (
+        <div className="grid grid-cols-2 gap-1.5">
+          {theme.Keyboard && <KeyboardLookTile look={theme.Keyboard} />}
+          {theme.Mic && <MicLookTile look={theme.Mic} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -146,6 +153,8 @@ function useSummary() {
       lighting?.profiles.find((profile) => profile.Id === theme.Profile)?.Name ?? 'Lighting as it is',
       theme.ChangesCaseScreen && (theme.Screen === 'L-Connect' ? 'L-Connect screen' : theme.Scene === '' ? 'Automatic scene' : (settings.Scenes.find((scene) => scene.Id === theme.Scene)?.Name ?? 'Stagehand')),
       theme.Cooler && 'Cooler',
+      theme.Keyboard && keyboardSummary(theme.Keyboard),
+      theme.Mic && micSummary(theme.Mic),
       theme.Fans.length > 0 && `${theme.Fans.some((fan) => fan.All || fan.Scope > 0) ? 'All' : theme.Fans.length} fan${theme.Fans.length === 1 && !theme.Fans[0]!.All && theme.Fans[0]!.Scope === 0 ? '' : 's'}`,
     ]
       .filter(Boolean)
@@ -168,7 +177,7 @@ function Part({ title, description, included, onInclude, children }: { title: st
 }
 
 function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => void }) {
-  const { settings } = useStore();
+  const { settings, app } = useStore();
   const { lighting, setLighting, caseState } = useLive();
   const [draft, setDraft] = useState(theme);
   const [error, setError] = useState('');
@@ -359,6 +368,18 @@ function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => 
             ))
           )}
         </Part>
+
+        {(app.keyboard || draft.Keyboard) && (
+          <Part description="Own lighting or follow the case." included={draft.Keyboard !== null} onInclude={(included) => set({ Keyboard: included ? newKeyboardLook() : null })} title="Keyboard lighting">
+            {draft.Keyboard && <KeyboardLookFields look={draft.Keyboard} onChange={(Keyboard) => set({ Keyboard })} />}
+          </Part>
+        )}
+
+        {(app.micLights || draft.Mic) && (
+          <Part description="The ring on the microphone." included={draft.Mic !== null} onInclude={(included) => set({ Mic: included ? newMicLook() : null })} title="Mic lighting">
+            {draft.Mic && <MicLookFields look={draft.Mic} onChange={(Mic) => set({ Mic })} />}
+          </Part>
+        )}
       </div>
       {picking && (
         <ScreenPicker
@@ -389,7 +410,7 @@ export function ThemesSection() {
   if (!lighting) return null;
   return (
     <div className="grid gap-4">
-      <SectionHeading description="A theme sets the whole rig at once: lighting, the 9.2″ screen, the cooler and the fans. Each part is optional." title="Themes" />
+      <SectionHeading description="A theme sets the whole rig at once: lighting, the 9.2″ screen, the cooler, the fans, the keyboard and the mic. Each part is optional." title="Themes" />
       {error && <Banner title={error} tone="danger" />}
       {feedback}
       <OptionGrid min="17rem">
@@ -453,7 +474,7 @@ export function ThemesStrip() {
             Manage
           </Button>
         }
-        description="Lighting, the 9.2″ screen, the cooler and the fans in one go."
+        description="Lighting, the 9.2″ screen, the cooler, the fans, the keyboard and the mic in one go."
         title="Themes"
       />
       {error && <Banner title={error} tone="danger" />}

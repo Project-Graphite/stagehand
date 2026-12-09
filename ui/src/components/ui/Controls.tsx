@@ -45,14 +45,21 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
   );
 }
 
-export function Slider({ value, min, max, step, onChange, onCommit, label, disabled }: { value: number; min: number; max: number; step: number; onChange?: (value: number) => void; onCommit?: (value: number) => void; label: string; disabled?: boolean }) {
+export function Slider({ value, min, max, step, onChange, onCommit, onCancel, label, disabled }: { value: number; min: number; max: number; step: number; onChange?: (value: number) => void; onCommit?: (value: number) => void; onCancel?: () => void; label: string; disabled?: boolean }) {
   const latest = useRef(value);
   const dirty = useRef(false);
+  const cancelled = useRef(false);
   const fill = max === min ? 0 : ((value - min) / (max - min)) * 100;
   const commit = () => {
     if (!dirty.current) return;
     dirty.current = false;
     onCommit?.(latest.current);
+  };
+  const cancel = () => {
+    if (!dirty.current || !onCancel) return;
+    dirty.current = false;
+    cancelled.current = true;
+    onCancel();
   };
   return (
     <input
@@ -63,12 +70,19 @@ export function Slider({ value, min, max, step, onChange, onCommit, label, disab
       min={min}
       onBlur={commit}
       onChange={(event) => {
+        if (cancelled.current) return;
         latest.current = Number(event.target.value);
         dirty.current = true;
         onChange?.(latest.current);
       }}
+      onKeyDown={(event) => event.key === 'Escape' && cancel()}
       onKeyUp={commit}
-      onPointerUp={commit}
+      onPointerCancel={cancel}
+      onPointerDown={() => (cancelled.current = false)}
+      onPointerUp={() => {
+        cancelled.current = false;
+        commit();
+      }}
       step={step}
       style={{ ['--fill' as string]: `${fill}%` }}
       type="range"
