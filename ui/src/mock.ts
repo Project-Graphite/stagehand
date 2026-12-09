@@ -141,9 +141,9 @@ const lightingDevices = [
   { id: '3', name: 'ARGB header 1' },
   { id: '4', name: 'ARGB header 2' },
   { id: '5', name: 'ARGB header 3' },
-  { id: '3a:5d:13:50:6c:e1', name: 'Wireless fans 1' },
-  { id: '6b:35:07:f5:17:e1', name: 'Wireless fans 2' },
-  { id: '19:18:e3:e5:66:e1', name: 'Wireless fans 3' },
+  { id: '00:00:5e:00:53:01', name: 'Wireless fans 1' },
+  { id: '00:00:5e:00:53:02', name: 'Wireless fans 2' },
+  { id: '00:00:5e:00:53:03', name: 'Wireless fans 3' },
   { id: 'HS2', name: 'HydroShift II cooler' },
 ];
 
