@@ -1,0 +1,17 @@
+# Local HTTP interface
+
+The agent listens on `http://localhost:47820/` for the Spicetify extension and the settings app.
+
+The listener is local only and has no authentication. Requests are accepted by origin: requests from `https://xpui.app.spotify.com` (the Spotify web client) are accepted on the Spotify endpoints, and requests without an `Origin` header (the settings app) on the others. Anything else returns `404`. Request bodies larger than 4 MiB return `400`. If the port cannot be bound, the agent logs the failure and runs without the listener.
+
+## Endpoints
+
+| Method | Path | Caller | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/spotify-lyrics` | Spicetify extension | Sends the synced lyrics (`Title`, `Artist`, `Lrc`) of the current Spotify track. Returns `204` |
+| `POST` | `/spotify-state` | Spicetify extension | Sends Spotify's playback state. Returns `{"commands": [...]}` with the pending command, if any |
+| `GET` | `/spotify-remote` | Settings app | Returns the latest Spotify state as JSON, or `null` when it is stale |
+| `POST` | `/spotify-command` | Settings app | Queues a command for the extension; the body is `like` or `unlike`. Returns `204`; any other command returns `400` |
+| `POST` | `/preview` | Settings app | Applies a live preview to the hardware before a change is saved. Returns `204` |
+
+Lyrics sent to `/spotify-lyrics` are used only when the playing track's source is Spotify and its title and artist match.
