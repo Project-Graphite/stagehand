@@ -29,6 +29,7 @@ namespace Stagehand
         {
             void Activate(ref Guid iid, int context, IntPtr parameters, [MarshalAs(UnmanagedType.IUnknown)] out object instance);
             void OpenPropertyStore(int access, out IPropertyStore store);
+            void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
         }
 
         [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -52,6 +53,13 @@ namespace Stagehand
             var iid = typeof(T).GUID;
             device.Activate(ref iid, 23, IntPtr.Zero, out var instance);
             return (T)instance;
+        }
+
+        public static string SpeakersId()
+        {
+            ((IMMDeviceEnumerator)new MMDeviceEnumerator()).GetDefaultAudioEndpoint(0, 1, out var device);
+            device.GetId(out var id);
+            return id;
         }
 
         static IEnumerable<KeyValuePair<string, IMMDevice>> Devices(int dataFlow)

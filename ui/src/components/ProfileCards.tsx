@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { host, type LightingProfile } from '../bridge.ts';
 import { fav } from '../favourites.ts';
 import { profileColours, stripColours } from '../lighting.ts';
-import { useStore } from '../store.tsx';
+import { useLive } from '../store.tsx';
 import { EffectStrip } from './EffectStrip.tsx';
 
 function NameDialog({ title, initial, onClose, onSubmit }: { title: string; initial: string; onClose: () => void; onSubmit: (name: string) => Promise<void> }) {
@@ -34,7 +34,7 @@ function NameDialog({ title, initial, onClose, onSubmit }: { title: string; init
 }
 
 export function ProfilePreview({ profile, size }: { profile: LightingProfile; size?: 'thin' }) {
-  const { lighting } = useStore();
+  const { lighting } = useLive();
   const effects = lighting!.effects;
   if (profile.Together) return <EffectStrip colours={stripColours(profile.All)} effect={profile.All.Effect} size={size} />;
   const colours = profileColours(profile, effects);
@@ -49,7 +49,7 @@ export function ProfilePreview({ profile, size }: { profile: LightingProfile; si
 type Dialogs = { kind: 'new' } | { kind: 'copy' | 'rename' | 'delete'; profile: LightingProfile } | null;
 
 export function ProfileCards() {
-  const { lighting, setLighting } = useStore();
+  const { lighting, setLighting } = useLive();
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [error, setError] = useState('');
   if (!lighting) return null;

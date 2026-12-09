@@ -3,7 +3,7 @@ import './lighting.css';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { host, type DeviceLighting, type EffectInfo, type LightingProfile } from '../bridge.ts';
 import { colourless, correctedColour, deviceEffect, hasGains, stripColours } from '../lighting.ts';
-import { useStore } from '../store.tsx';
+import { useLive } from '../store.tsx';
 import { gainChannels, Range, Warmth } from './Controls.tsx';
 import { EffectEditor } from './EffectEditor.tsx';
 import { EffectStrip } from './EffectStrip.tsx';
@@ -119,7 +119,7 @@ function DeviceCard({ device, name, index, grip, profile, effects, onChange, onC
 }
 
 export function ProfileEditor() {
-  const { lighting, setLighting, caseState, setCaseState } = useStore();
+  const { lighting, setLighting, caseState, setCaseState } = useLive();
   const active = lighting?.profiles.find((profile) => profile.Id === lighting.activeProfile);
   const [draft, setDraft] = useState<LightingProfile | undefined>(active);
   const [error, setError] = useState('');

@@ -2,7 +2,7 @@ import { Banner, Button, Dialog, Icon, IconButton, OptionGrid, SegmentedControl,
 import { useEffect, useState, type ReactNode } from 'react';
 import { host, type ActionType, type AutomationRule, type RuleAction, type RuleTrigger, type TriggerType } from '../bridge.ts';
 import { actionChoices, channelOf, newAction, newTrigger, triggerChoices, type Context } from '../rules.ts';
-import { useStore } from '../store.tsx';
+import { useLive, useStore } from '../store.tsx';
 import { Range, Swatches } from './Controls.tsx';
 
 const minuteChoices = [1, 5, 10, 15, 30, 60];
@@ -117,7 +117,8 @@ function Adder({ label, children }: { label: string; children: (done: () => void
 }
 
 export function RuleEditor({ rule, onClose, onSaved }: { rule: AutomationRule; onClose: () => void; onSaved: (rules: AutomationRule[]) => void }) {
-  const { settings, lighting } = useStore();
+  const { settings } = useStore();
+  const { lighting } = useLive();
   const [draft, setDraft] = useState(rule);
   const [apps, setApps] = useState<string[]>([]);
   const [error, setError] = useState('');

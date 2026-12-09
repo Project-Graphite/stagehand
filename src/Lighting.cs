@@ -51,15 +51,11 @@ namespace Stagehand
         public static LightingProfiles Load()
         {
             return File.Exists(FilePath)
-                ? new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<LightingProfiles>(File.ReadAllText(FilePath, Encoding.UTF8))
+                ? DataFile.Read(FilePath, text => new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<LightingProfiles>(text))
                 : new LightingProfiles();
         }
 
-        public void Save()
-        {
-            Directory.CreateDirectory(Log.DataDir);
-            File.WriteAllText(FilePath, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(this), Encoding.UTF8);
-        }
+        public void Save() => DataFile.Write(FilePath, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(this));
 
         [ScriptIgnore] public LightingProfile Active => Profiles.FirstOrDefault(profile => profile.Id == ActiveProfile && profile.Devices.Count > 0);
 

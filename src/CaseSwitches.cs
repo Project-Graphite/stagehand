@@ -31,15 +31,11 @@ namespace Stagehand
         public static CaseSwitches Load()
         {
             return File.Exists(FilePath)
-                ? new JavaScriptSerializer().Deserialize<CaseSwitches>(File.ReadAllText(FilePath, Encoding.UTF8))
+                ? DataFile.Read(FilePath, text => new JavaScriptSerializer().Deserialize<CaseSwitches>(text))
                 : new CaseSwitches();
         }
 
-        public void Save()
-        {
-            Directory.CreateDirectory(Log.DataDir);
-            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this), Encoding.UTF8);
-        }
+        public void Save() => DataFile.Write(FilePath, new JavaScriptSerializer().Serialize(this));
 
         public const string CoolerScreen = "cooler", FanScreens = "fans", CaseScreen = "case";
 

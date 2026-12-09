@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 
@@ -42,16 +43,21 @@ namespace Stagehand
         const double Range = 40;
         readonly double[] levels, decibels;
         double ceiling = -50, loudest;
-        float[] packet = new float[0];
-        int write, channels, sampleRate;
-        IAudioClient client;
-        IAudioCaptureClient capture;
-        DateTime retryAt = DateTime.MinValue, heardAt = DateTime.MinValue;
+        static readonly object Gate = new object();
+        static readonly List<AudioSpectrum> Listeners = new List<AudioSpectrum>();
+        static float[] packet = new float[0];
+        static int channels, sampleRate;
+        static string deviceId;
+        static IAudioClient client;
+        static IAudioCaptureClient capture;
+        static DateTime retryAt = DateTime.MinValue, heardAt = DateTime.MinValue, checkedAt = DateTime.MinValue;
+        int write;
 
         public AudioSpectrum(int bands)
         {
             levels = new double[bands];
             decibels = new double[bands];
+            lock (Gate) Listeners.Add(this);
         }
 
         public double[] Decibels => decibels;
@@ -71,20 +77,26 @@ namespace Stagehand
 
         public void Stop()
         {
-            try
+            lock (Gate)
             {
-                client?.Stop();
+                Listeners.Remove(this);
+                if (Listeners.Count > 0) return;
+                try
+                {
+                    client?.Stop();
+                }
+                catch (COMException error)
+                {
+                    Log.Write("visualizer stop: " + error.Message);
+                }
+                client = null;
+                capture = null;
             }
-            catch (COMException error)
-            {
-                Log.Write("visualizer stop: " + error.Message);
-            }
-            client = null;
-            capture = null;
         }
 
-        void Open()
+        static void Open()
         {
+            deviceId = CoreAudio.SpeakersId();
             client = CoreAudio.ActivateOnSpeakers<IAudioClient>();
             client.GetMixFormat(out var format);
             try
@@ -105,9 +117,34 @@ namespace Stagehand
 
         void Read()
         {
+            lock (Gate)
+            {
+                Drain();
+                if ((DateTime.UtcNow - heardAt).TotalSeconds > 0.2) Array.Clear(ring, 0, Size);
+            }
+        }
+
+        void Push(float sample)
+        {
+            ring[write] = sample;
+            write = (write + 1) % Size;
+        }
+
+        static void Drain()
+        {
             if (DateTime.UtcNow < retryAt) return;
             try
             {
+                if (client != null && (DateTime.UtcNow - checkedAt).TotalSeconds >= 1)
+                {
+                    checkedAt = DateTime.UtcNow;
+                    if (CoreAudio.SpeakersId() != deviceId)
+                    {
+                        client.Stop();
+                        client = null;
+                        capture = null;
+                    }
+                }
                 if (client == null) Open();
                 capture.GetNextPacketSize(out var frames);
                 while (frames > 0)
@@ -122,8 +159,7 @@ namespace Stagehand
                     {
                         float mono = 0;
                         for (var c = 0; c < channels; c++) mono += packet[i * channels + c];
-                        ring[write] = mono / channels;
-                        write = (write + 1) % Size;
+                        foreach (var listener in Listeners) listener.Push(mono / channels);
                     }
                     heardAt = DateTime.UtcNow;
                     capture.GetNextPacketSize(out frames);
@@ -136,7 +172,6 @@ namespace Stagehand
                 capture = null;
                 retryAt = DateTime.UtcNow.AddSeconds(3);
             }
-            if ((DateTime.UtcNow - heardAt).TotalSeconds > 0.2) Array.Clear(ring, 0, Size);
         }
 
         void Analyse()

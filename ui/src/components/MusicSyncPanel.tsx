@@ -7,7 +7,7 @@ import { MirrorStatus } from './LightingLink.tsx';
 import type { Settings } from '../bridge.ts';
 import { deviceEffect, rainbowStops } from '../lighting.ts';
 import { ledColours } from '../palettes.ts';
-import { useStore } from '../store.tsx';
+import { useLive, useStore } from '../store.tsx';
 
 type Mode = Settings['MusicSyncMode'];
 type Source = 'Default' | 'Cover' | 'Profile' | 'Custom';
@@ -53,7 +53,8 @@ function paletteOf(profileColours: string[]) {
 }
 
 export function MusicSyncPanel() {
-  const { settings, update, lighting } = useStore();
+  const { settings, update } = useStore();
+  const { lighting } = useLive();
   const source = sourceOf(settings.MusicSyncColor);
   const custom = /^#[0-9a-f]{6}$/i.test(settings.MusicSyncColor) ? settings.MusicSyncColor : null;
   const previewColour = source === 'Custom' && custom ? custom : source === 'Profile' || source === 'Cover' ? '#E8B84B' : null;

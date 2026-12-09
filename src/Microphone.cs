@@ -151,6 +151,11 @@ namespace Stagehand
             {
                 lock (gate)
                 {
+                    if (!gain.HasValue)
+                    {
+                        Forget();
+                        return;
+                    }
                     try
                     {
                         if (device == null)
@@ -162,11 +167,11 @@ namespace Stagehand
                         }
                         var current = device.GainDb;
                         if (current == null) Forget();
-                        else if (gain.HasValue && Math.Abs(current.Value - gain.Value) > 0.005) device.SetGain(gain.Value);
+                        else if (Math.Abs(current.Value - gain.Value) > 0.005) device.SetGain(gain.Value);
                     }
-                    catch (IOException error)
+                    catch (Exception error)
                     {
-                        Log.Write("microphone: " + error.Message);
+                        Log.Write("microphone: " + error);
                         Forget();
                     }
                 }

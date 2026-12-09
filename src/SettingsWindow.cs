@@ -50,6 +50,10 @@ namespace Stagehand
         readonly NowPlayingWatcher nowPlaying = new NowPlayingWatcher();
         readonly HardwareMonitor hardware = new HardwareMonitor();
         readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        readonly DispatcherTimer pressedIdle = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        readonly Dictionary<string, string> sent = new Dictionary<string, string>();
+        ViaKeyboard pressedKeyboard;
+        bool watchingPc;
         TrackInfo track;
         SpotifyRemote spotifyRemote;
         bool askingSpotify;
@@ -81,11 +85,13 @@ namespace Stagehand
             Closed += (s, e) =>
             {
                 tick.Stop();
+                ClosePressed();
                 if (settings.WhitePreview != "") Apply(new Dictionary<string, object> { ["WhitePreview"] = "" });
                 if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail);
             };
             nowPlaying.TrackChanged += next => { track = next; artworkVersion++; };
             tick.Tick += (s, e) => Push();
+            pressedIdle.Tick += (s, e) => ClosePressed();
             Settings.WatchDataFile(CaseSwitches.FileName, Dispatcher, () => Emit("case", CaseState()));
             Settings.WatchDataFile(LightingProfiles.FileName, Dispatcher, () => Emit("lighting", LightingProfiles.Load().Library()));
         }
@@ -103,6 +109,11 @@ namespace Stagehand
             core.SetVirtualHostNameToFolderMapping("app.stagehand", WebRuntime.UiFolder, CoreWebView2HostResourceAccessKind.Deny);
             core.AddWebResourceRequestedFilter(MediaOrigin + "*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += ServeMedia;
+            core.ContentLoading += (s, e) =>
+            {
+                sent.Clear();
+                watchingPc = false;
+            };
             core.WebMessageReceived += async (s, e) => await HandleAsync(e.WebMessageAsJson);
             core.NewWindowRequested += (s, e) => e.Handled = true;
             core.NavigationStarting += (s, e) => e.Cancel = !e.Uri.StartsWith(AppOrigin, StringComparison.Ordinal);
@@ -120,9 +131,9 @@ namespace Stagehand
                 var result = await InvokeAsync((string)request["method"], request["params"] as Dictionary<string, object>);
                 Post(new Dictionary<string, object> { ["id"] = id, ["ok"] = true, ["result"] = result });
             }
-            catch (Exception error) when (error is InvalidOperationException || error is HttpRequestException || error is TaskCanceledException || error is IOException)
+            catch (Exception error)
             {
-                Log.Write("settings " + request["method"] + ": " + error.Message);
+                Log.Write("settings " + request["method"] + ": " + (error is InvalidOperationException || error is HttpRequestException || error is TaskCanceledException || error is IOException ? error.Message : error.ToString()));
                 Post(new Dictionary<string, object> { ["id"] = id, ["ok"] = false, ["error"] = error.Message });
             }
         }
@@ -184,6 +195,11 @@ namespace Stagehand
                 case "screens.cooler.screensaver":
                     await CaseScreens.SetCoolerScreensaverAsync((string)args["mode"], Convert.ToInt32(args["interval"]), Convert.ToInt32(args["seconds"]));
                     return await CaseScreens.StateAsync();
+                case "pc.watch":
+                    watchingPc = (bool)args["on"];
+                    sent.Remove("pc");
+                    if (watchingPc) EmitChanged("pc", hardware.Read());
+                    return null;
                 case "sleep.start":
                     new SleepTimer { Until = DateTime.UtcNow.AddMinutes(Convert.ToDouble(args["minutes"])), Lights = caseAvailable && settings.SleepLights, Screens = caseAvailable && settings.SleepScreens }.Save();
                     return SleepState();
@@ -228,7 +244,18 @@ namespace Stagehand
                     using (var keyboard = FindKeyboard())
                         return keyboard.SetEncoder((byte)Convert.ToInt32(args["layer"]), (byte)Convert.ToInt32(args["encoder"]), (bool)args["clockwise"], Keycode(args["keycode"]));
                 case "keyboard.pressed":
-                    using (var keyboard = FindKeyboard()) return keyboard.PressedKeys();
+                    try
+                    {
+                        pressedKeyboard = pressedKeyboard ?? FindKeyboard();
+                        pressedIdle.Stop();
+                        pressedIdle.Start();
+                        return pressedKeyboard.PressedKeys();
+                    }
+                    catch
+                    {
+                        ClosePressed();
+                        throw;
+                    }
                 case "keyboard.backup.save":
                     using (var keyboard = FindKeyboard())
                     {
@@ -361,11 +388,21 @@ namespace Stagehand
 
         Settings Apply(Dictionary<string, object> patch)
         {
-            var merged = json.Deserialize<Dictionary<string, object>>(json.Serialize(settings));
+            var current = json.Serialize(settings);
+            var merged = json.Deserialize<Dictionary<string, object>>(current);
             foreach (var change in patch) merged[change.Key] = change.Value;
-            settings.CopyFrom(json.ConvertToType<Settings>(merged));
+            var next = json.ConvertToType<Settings>(merged);
+            if (json.Serialize(next) == current) return settings;
+            settings.CopyFrom(next);
             settings.Save();
             return settings;
+        }
+
+        void ClosePressed()
+        {
+            pressedIdle.Stop();
+            pressedKeyboard?.Dispose();
+            pressedKeyboard = null;
         }
 
         async Task<Dictionary<string, object>> LoadCaseAsync()
@@ -469,7 +506,7 @@ namespace Stagehand
             if (snapshot.Track == null) track = null;
             if (track?.Source == "Spotify") _ = RefreshSpotifyAsync();
             var spotify = track != null && spotifyRemote != null && SpotifyLyrics.SameTrack(spotifyRemote.Title, spotifyRemote.Artist, track) ? spotifyRemote : null;
-            Emit("nowPlaying", track == null ? null : new Dictionary<string, object>
+            EmitChanged("nowPlaying", track == null ? null : new Dictionary<string, object>
             {
                 ["title"] = track.Title,
                 ["artist"] = track.Artist,
@@ -489,10 +526,18 @@ namespace Stagehand
                 ["lyrics"] = LyricsStatus.Load() is var status && status["Key"] == track.Key ? status["Status"] : "",
                 ["nudgeSeconds"] = Nudge()
             });
-            Emit("pc", hardware.Read());
-            Emit("sleep", SleepState());
-            Emit("automations", Program.AgentRunning ? AutomationState.Load() : new AutomationState());
+            if (watchingPc) EmitChanged("pc", hardware.Read());
+            EmitChanged("sleep", SleepState());
+            EmitChanged("automations", Program.AgentRunning ? AutomationState.Load() : new AutomationState());
             ShowThumbnail();
+        }
+
+        void EmitChanged(string name, object data)
+        {
+            var payload = json.Serialize(data);
+            if (sent.TryGetValue(name, out var last) && last == payload) return;
+            sent[name] = payload;
+            Emit(name, data);
         }
 
         async Task RefreshSpotifyAsync()

@@ -1,16 +1,17 @@
-import { Banner, Button, ColorSwatches, IconButton, Note, OptionGrid, OptionTile, PageHeader, Row, Section, SegmentedControl, Select, Tabs, TextField, Toggle } from '../components/ui/index.ts';
-import { useEffect, useState } from 'react';
+import { Banner, Button, ColorSwatches, IconButton, Note, OptionGrid, OptionTile, PageHeader, Row, Section, SegmentedControl, Select, TabPanel, Tabs, TextField, Toggle } from '../components/ui/index.ts';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { host, type AudioDevices, type MicLight } from '../bridge.ts';
 import { EffectStrip } from '../components/EffectStrip.tsx';
 import type { PreviewKind } from '../lighting.ts';
 import { ShowcaseControls, useShowcase } from '../components/EffectShowcase.tsx';
 import { fav } from '../favourites.ts';
 import { HotkeyField, Range } from '../components/Controls.tsx';
-import { KeyboardSettings } from './Keyboard.tsx';
-import { WhiteCorrection } from './WhiteCorrection.tsx';
 import { signed } from '../format.ts';
 import { ledColours } from '../palettes.ts';
-import { useStore } from '../store.tsx';
+import { useLive, useStore } from '../store.tsx';
+
+const KeyboardSettings = lazy(() => import('./Keyboard.tsx').then((module) => ({ default: module.KeyboardSettings })));
+const WhiteCorrection = lazy(() => import('./WhiteCorrection.tsx').then((module) => ({ default: module.WhiteCorrection })));
 
 const howItWorks = [
   ['Now playing', 'Windows media controls report the song, cover and position from any player, from Spotify to a browser tab.'],
@@ -196,8 +197,9 @@ function Microphone() {
 }
 
 export function Preferences() {
-  const { settings, update, app, setApp, caseState } = useStore();
-  const [tab, setTab] = useState<TabId>('general');
+  const { settings, update, app, setApp } = useStore();
+  const { caseState } = useLive();
+  const [tab, setTab] = useState<TabId>(() => (new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab') ?? 'general') as TabId);
   const tabs: { value: TabId; label: string }[] = [
     { value: 'general', label: 'General' },
     ...(caseState.available ? [{ value: 'shortcuts' as const, label: 'Shortcuts' }] : []),
@@ -212,98 +214,117 @@ export function Preferences() {
   return (
     <div className="grid gap-6">
       <PageHeader title="Settings" />
-      <Tabs label="Settings" onChange={setTab} tabs={tabs} value={shown} />
+      <Tabs
+        id="settings"
+        label="Settings"
+        onChange={(next) => {
+          setTab(next);
+          history.replaceState(null, '', `#/settings?tab=${next}`);
+        }}
+        tabs={tabs}
+        value={shown}
+      />
+      <TabPanel id="settings" value={shown}>
 
-      {shown === 'general' && (
-        <>
-          <Section title="Startup">
-            <Toggle checked={app.startWithWindows} label="Start with Windows" onChange={async (enabled) => setApp({ startWithWindows: await host.call('startup.set', { enabled }) })} />
-            <Toggle checked={settings.ShowTrayIcon} favourite={fav.setting('ShowTrayIcon')} description="Without it, open Stagehand from the Start menu." label="Tray icon" onChange={(ShowTrayIcon) => update({ ShowTrayIcon })} />
-          </Section>
-          <Section title="Lyrics screen" description="How you can reach the screen that shows the lyrics.">
-            <Toggle
-              checked={settings.KeepMouseOff}
-              favourite={fav.setting('KeepMouseOff')}
-              description="Turn it off to hover the lyrics screen for playback controls and click a lyric to jump to it."
-              label="Keep the mouse off the lyrics screen"
-              onChange={(KeepMouseOff) => update({ KeepMouseOff })}
-            />
-            {!settings.KeepMouseOff && <Toggle checked={settings.HoverControls} favourite={fav.setting('HoverControls')} description="Previous, play and next appear when the pointer is over the screen." label="Playback controls on hover" onChange={(HoverControls) => update({ HoverControls })} />}
-          </Section>
-          <div className="panel flex items-center justify-between gap-4 p-4">
-            <div>
-              <p className="text-body">Stop Stagehand</p>
-              <p className="text-small text-muted">Closes the lyrics screen and the background agent until you open Stagehand again.</p>
-            </div>
-            <Button icon="power" variant="danger" onClick={() => host.call('app.stop')}>
-              Stop
-            </Button>
-          </div>
-        </>
-      )}
-
-      {shown === 'shortcuts' && (
-        <Section title="Shortcuts" description="Click one, then press the keys with Ctrl, Alt, Shift or Win. Backspace clears it.">
-          <Row label="RGB lighting on or off">
-            <HotkeyField name="Lights" />
-          </Row>
-          <Row label="Screens on or off">
-            <HotkeyField name="Screens" />
-          </Row>
-        </Section>
-      )}
-
-      {shown === 'microphone' && <Microphone />}
-
-      {shown === 'keyboard' && <KeyboardSettings />}
-
-      {shown === 'white' && <WhiteCorrection />}
-
-      {shown === 'advanced' && (
-        <>
-          <Section title="Lyrics screen">
-            <Row hint="Ultra-wide screens are found automatically." label="Screen">
-              <Select size="small"
-                aria-label="Lyrics screen"
-                onChange={(Display) => update({ Display })}
-                options={[{ value: '', label: 'Automatic' }, ...app.displays.map((display) => ({ value: display.id, label: display.label }))]}
-                value={settings.Display}
+        {shown === 'general' && (
+          <>
+            <Section title="Startup">
+              <Toggle checked={app.startWithWindows} label="Start with Windows" onChange={async (enabled) => setApp({ startWithWindows: await host.call('startup.set', { enabled }) })} />
+              <Toggle checked={settings.ShowTrayIcon} favourite={fav.setting('ShowTrayIcon')} description="Without it, open Stagehand from the Start menu." label="Tray icon" onChange={(ShowTrayIcon) => update({ ShowTrayIcon })} />
+            </Section>
+            <Section title="Lyrics screen" description="How you can reach the screen that shows the lyrics.">
+              <Toggle
+                checked={settings.KeepMouseOff}
+                favourite={fav.setting('KeepMouseOff')}
+                description="Turn it off to hover the lyrics screen for playback controls and click a lyric to jump to it."
+                label="Keep the mouse off the lyrics screen"
+                onChange={(KeepMouseOff) => update({ KeepMouseOff })}
               />
-            </Row>
-            <Toggle checked={settings.KeepWindowsOff} favourite={fav.setting('KeepWindowsOff')} description="Other programs' windows are moved to your main screen when they land on the lyrics screen." label="Keep windows off the lyrics screen" onChange={(KeepWindowsOff) => update({ KeepWindowsOff })} />
-            <Row favourite={fav.setting('LyricOffsetSeconds')} hint="Raise it if lines light up late, lower it if they run early." label="Lyrics timing">
-              <Range format={(value) => signed(value, 2, 's')} label="Lyrics timing" max={1.5} min={-1} onChange={(value) => update({ LyricOffsetSeconds: Math.round(value / 0.05) * 0.05 })} step={0.05} value={settings.LyricOffsetSeconds} />
-            </Row>
-          </Section>
-          <Section title="Sleep timer">
-            <Row favourite={fav.setting('SleepFadeSeconds')} hint="How long the music takes to fade out before it pauses." label="Fade out">
-              <Range format={(value) => `${value} s`} label="Sleep timer fade out" max={180} min={5} onChange={(SleepFadeSeconds) => update({ SleepFadeSeconds })} step={5} value={settings.SleepFadeSeconds} />
-            </Row>
-          </Section>
-        </>
-      )}
-
-      {shown === 'about' && (
-        <Section
-          title={`Stagehand ${app.version}`}
-          description="Synced lyrics, PC stats and case controls on a second screen."
-          action={
-            <div className="flex gap-2">
-              <Button icon="external" size="small" variant="text" onClick={() => host.call('app.open', { url: 'https://github.com/Project-Graphite/stagehand' })}>
-                GitHub
-              </Button>
-              <Button icon="external" size="small" variant="text" onClick={() => host.call('app.open', { url: 'https://github.com/Project-Graphite/stagehand/blob/main/LICENSE' })}>
-                Licence
+              {!settings.KeepMouseOff && <Toggle checked={settings.HoverControls} favourite={fav.setting('HoverControls')} description="Previous, play and next appear when the pointer is over the screen." label="Playback controls on hover" onChange={(HoverControls) => update({ HoverControls })} />}
+            </Section>
+            <div className="panel flex items-center justify-between gap-4 p-4">
+              <div>
+                <p className="text-body">Stop Stagehand</p>
+                <p className="text-small text-muted">Closes the lyrics screen and the background agent until you open Stagehand again.</p>
+              </div>
+              <Button icon="power" variant="danger" onClick={() => host.call('app.stop')}>
+                Stop
               </Button>
             </div>
-          }
-        >
-          {howItWorks.map(([title, detail]) => (
-            <Row hint={detail} key={title} label={title} />
-          ))}
-          <Note>MIT licence. Lyrics come from LRCLIB and belong to their rights holders. Kanji readings are derived from JMdict (EDRDG), CC BY-SA 4.0.</Note>
-        </Section>
-      )}
+          </>
+        )}
+
+        {shown === 'shortcuts' && (
+          <Section title="Shortcuts" description="Click one, then press the keys with Ctrl, Alt, Shift or Win. Backspace clears it.">
+            <Row label="RGB lighting on or off">
+              <HotkeyField name="Lights" />
+            </Row>
+            <Row label="Screens on or off">
+              <HotkeyField name="Screens" />
+            </Row>
+          </Section>
+        )}
+
+        {shown === 'microphone' && <Microphone />}
+
+        {shown === 'keyboard' && (
+          <Suspense fallback={null}>
+            <KeyboardSettings />
+          </Suspense>
+        )}
+
+        {shown === 'white' && (
+          <Suspense fallback={null}>
+            <WhiteCorrection />
+          </Suspense>
+        )}
+
+        {shown === 'advanced' && (
+          <>
+            <Section title="Lyrics screen">
+              <Row hint="Ultra-wide screens are found automatically." label="Screen">
+                <Select size="small"
+                  aria-label="Lyrics screen"
+                  onChange={(Display) => update({ Display })}
+                  options={[{ value: '', label: 'Automatic' }, ...app.displays.map((display) => ({ value: display.id, label: display.label }))]}
+                  value={settings.Display}
+                />
+              </Row>
+              <Toggle checked={settings.KeepWindowsOff} favourite={fav.setting('KeepWindowsOff')} description="Other programs' windows are moved to your main screen when they land on the lyrics screen." label="Keep windows off the lyrics screen" onChange={(KeepWindowsOff) => update({ KeepWindowsOff })} />
+              <Row favourite={fav.setting('LyricOffsetSeconds')} hint="Raise it if lines light up late, lower it if they run early." label="Lyrics timing">
+                <Range format={(value) => signed(value, 2, 's')} label="Lyrics timing" max={1.5} min={-1} onChange={(value) => update({ LyricOffsetSeconds: Math.round(value / 0.05) * 0.05 })} step={0.05} value={settings.LyricOffsetSeconds} />
+              </Row>
+            </Section>
+            <Section title="Sleep timer">
+              <Row favourite={fav.setting('SleepFadeSeconds')} hint="How long the music takes to fade out before it pauses." label="Fade out">
+                <Range format={(value) => `${value} s`} label="Sleep timer fade out" max={180} min={5} onChange={(SleepFadeSeconds) => update({ SleepFadeSeconds })} step={5} value={settings.SleepFadeSeconds} />
+              </Row>
+            </Section>
+          </>
+        )}
+
+        {shown === 'about' && (
+          <Section
+            title={`Stagehand ${app.version}`}
+            description="Synced lyrics, PC stats and case controls on a second screen."
+            action={
+              <div className="flex gap-2">
+                <Button icon="external" size="small" variant="text" onClick={() => host.call('app.open', { url: 'https://github.com/Project-Graphite/stagehand' })}>
+                  GitHub
+                </Button>
+                <Button icon="external" size="small" variant="text" onClick={() => host.call('app.open', { url: 'https://github.com/Project-Graphite/stagehand/blob/main/LICENSE' })}>
+                  Licence
+                </Button>
+              </div>
+            }
+          >
+            {howItWorks.map(([title, detail]) => (
+              <Row hint={detail} key={title} label={title} />
+            ))}
+            <Note>MIT licence. Lyrics come from LRCLIB and belong to their rights holders. Kanji readings are derived from JMdict (EDRDG), CC BY-SA 4.0.</Note>
+          </Section>
+        )}
+      </TabPanel>
     </div>
   );
 }

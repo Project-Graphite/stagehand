@@ -1,4 +1,4 @@
-import { Disclosure, EmptyState, PageHeader, SectionHeading, Tabs, Toggle } from '../components/ui/index.ts';
+import { Disclosure, EmptyState, PageHeader, SectionHeading, TabPanel, Tabs, Toggle } from '../components/ui/index.ts';
 import { useState } from 'react';
 import { host, type CaseDevice, type Settings } from '../bridge.ts';
 import { fav } from '../favourites.ts';
@@ -7,7 +7,7 @@ import { MusicSyncPanel } from '../components/MusicSyncPanel.tsx';
 import { ProfileCards } from '../components/ProfileCards.tsx';
 import { ProfileEditor } from '../components/ProfileEditor.tsx';
 import { ids } from '../format.ts';
-import { useStore } from '../store.tsx';
+import { useLive, useStore } from '../store.tsx';
 
 type Tab = 'profiles' | 'themes' | 'music';
 
@@ -31,7 +31,7 @@ function PowerScope({ title, devices, field }: { title: string; devices: CaseDev
 }
 
 function Profiles() {
-  const { lighting } = useStore();
+  const { lighting } = useLive();
   return (
     <div className="grid gap-8">
       <section className="grid gap-3">
@@ -45,7 +45,7 @@ function Profiles() {
 }
 
 export function Lights() {
-  const { caseState, setCaseState } = useStore();
+  const { caseState, setCaseState } = useLive();
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab') === 'themes' ? 'themes' : 'profiles'));
 
   if (!caseState.available) {
@@ -75,6 +75,7 @@ export function Lights() {
         )}
       </div>
       <Tabs
+        id="lights"
         label="Lights sections"
         onChange={setTab}
         tabs={[
@@ -84,9 +85,11 @@ export function Lights() {
         ]}
         value={tab}
       />
-      {tab === 'profiles' && <Profiles />}
-      {tab === 'themes' && <ThemesSection />}
-      {tab === 'music' && <MusicSyncPanel />}
+      <TabPanel id="lights" value={tab}>
+        {tab === 'profiles' && <Profiles />}
+        {tab === 'themes' && <ThemesSection />}
+        {tab === 'music' && <MusicSyncPanel />}
+      </TabPanel>
     </div>
   );
 }

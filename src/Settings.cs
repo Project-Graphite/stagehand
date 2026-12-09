@@ -66,6 +66,40 @@ namespace Stagehand
         }
     }
 
+    static class DataFile
+    {
+        public static void Write(string path, string text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, text, Encoding.UTF8);
+            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+            else File.Move(temp, path);
+        }
+
+        public static T Read<T>(string path, Func<string, T> parse)
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    return parse(File.ReadAllText(path, Encoding.UTF8));
+                }
+                catch (Exception error) when (error is ArgumentException || error is InvalidOperationException || error is IOException)
+                {
+                    if (attempt == 0)
+                    {
+                        System.Threading.Thread.Sleep(100);
+                        continue;
+                    }
+                    if (!File.Exists(path + ".bak")) throw;
+                    Log.Write(Path.GetFileName(path) + " is unreadable, using its backup: " + error.Message);
+                    return parse(File.ReadAllText(path + ".bak", Encoding.UTF8));
+                }
+            }
+        }
+    }
+
     static class SyncNudges
     {
         public const string FileName = "nudges.json";
@@ -74,15 +108,11 @@ namespace Stagehand
         public static Dictionary<string, double> Load()
         {
             return File.Exists(FilePath)
-                ? new JavaScriptSerializer().Deserialize<Dictionary<string, double>>(File.ReadAllText(FilePath, Encoding.UTF8))
+                ? DataFile.Read(FilePath, text => new JavaScriptSerializer().Deserialize<Dictionary<string, double>>(text))
                 : new Dictionary<string, double>();
         }
 
-        public static void Save(Dictionary<string, double> nudges)
-        {
-            Directory.CreateDirectory(Log.DataDir);
-            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(nudges), Encoding.UTF8);
-        }
+        public static void Save(Dictionary<string, double> nudges) => DataFile.Write(FilePath, new JavaScriptSerializer().Serialize(nudges));
 
         public static void Nudge(string trackKey, double step)
         {
@@ -99,16 +129,13 @@ namespace Stagehand
         public const string FileName = "lyrics-status.json";
         static readonly string FilePath = Path.Combine(Log.DataDir, FileName);
 
-        public static void Save(string trackKey, string status)
-        {
-            Directory.CreateDirectory(Log.DataDir);
-            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(new Dictionary<string, string> { { "Key", trackKey }, { "Status", status } }), Encoding.UTF8);
-        }
+        public static void Save(string trackKey, string status) =>
+            DataFile.Write(FilePath, new JavaScriptSerializer().Serialize(new Dictionary<string, string> { { "Key", trackKey }, { "Status", status } }));
 
         public static Dictionary<string, string> Load()
         {
             return File.Exists(FilePath)
-                ? new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(File.ReadAllText(FilePath, Encoding.UTF8))
+                ? DataFile.Read(FilePath, text => new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(text))
                 : new Dictionary<string, string> { { "Key", "" }, { "Status", "" } };
         }
     }
@@ -189,7 +216,7 @@ namespace Stagehand
 
         public static Settings Load()
         {
-            return Parse(File.Exists(FilePath) ? File.ReadAllText(FilePath, Encoding.UTF8) : "{}");
+            return File.Exists(FilePath) ? DataFile.Read(FilePath, Parse) : Parse("{}");
         }
 
         public static Settings Parse(string text)
@@ -206,8 +233,7 @@ namespace Stagehand
 
         public void Save()
         {
-            Directory.CreateDirectory(Log.DataDir);
-            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this), Encoding.UTF8);
+            DataFile.Write(FilePath, new JavaScriptSerializer().Serialize(this));
             Changed?.Invoke();
         }
 

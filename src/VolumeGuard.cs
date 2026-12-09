@@ -37,18 +37,19 @@ namespace Stagehand
                     var level = settings.MicHoldPercent / 100f;
                     var microphones = CoreAudio.Activate<IAudioEndpointVolume>(CoreAudio.Microphones, settings.MicHoldDevices);
                     var context = Guid.Empty;
-                    for (var elapsed = 0; elapsed < 3000; elapsed += 100)
+                    var step = microphones.Count == 0 ? 3000 : 100;
+                    for (var elapsed = 0; elapsed < 3000; elapsed += step)
                     {
                         foreach (var microphone in microphones)
                         {
                             microphone.GetMasterVolumeLevelScalar(out var current);
                             if (Math.Abs(current - level) >= 0.005f) microphone.SetMasterVolumeLevelScalar(level, ref context);
                         }
-                        Thread.Sleep(100);
+                        Thread.Sleep(step);
                     }
                     lastError = null;
                 }
-                catch (COMException error)
+                catch (Exception error)
                 {
                     if (error.Message != lastError) Log.Write("volume guard: " + error.Message);
                     lastError = error.Message;
