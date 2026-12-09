@@ -334,17 +334,18 @@ namespace Stagehand
             var chosen = showWhite ? Colors.White : Graphite.ParseColor(light.Colour, Colors.White);
             var following = !showWhite && light.Mode == "Case";
             var dark = following && light.OffWithCase && follower.LightsOff;
-            var colour = following ? follower.Frame(1, now, light.FollowGlitch, light.FollowMusic, chosen)[0] : chosen;
+            var colour = following ? follower.Frame(1, now, light.FollowGlitch, light.FollowMusic, chosen, 1)[0] : chosen;
             colour = LightLoop.CorrectWhite(new DeviceLighting { Red = light.Red, Green = light.Green, Blue = light.Blue }, colour, light.Warmth);
             var top = Math.Max(colour.R, Math.Max(colour.G, colour.B));
             var low = Math.Min(colour.R, Math.Min(colour.G, colour.B));
             var span = (double)(top - low);
             var hue = span == 0 ? 0 : top == colour.R ? (colour.G - colour.B) / span : top == colour.G ? 2 + (colour.B - colour.R) / span : 4 + (colour.R - colour.G) / span;
+            var level = light.Brightness / 100.0 * (following ? top / 255.0 : 1);
             return new KeyboardLighting
             {
                 Effect = (byte)(following || showWhite ? 1 : light.Effect),
                 Speed = (byte)Math.Round(light.Speed * 2.55),
-                Brightness = dark ? (byte)0 : (byte)Math.Round(light.Brightness * 2.55 * (following ? top / 255.0 : 1)),
+                Brightness = dark || level <= 0 ? (byte)0 : (byte)Math.Round(3 + 252 * Math.Pow(level, 2.2)),
                 Hue = (byte)Math.Round((hue / 6 + 1) % 1 * 255),
                 Saturation = (byte)(top == 0 ? 0 : Math.Round(span / top * 255))
             };

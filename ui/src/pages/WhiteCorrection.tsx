@@ -64,7 +64,7 @@ export function WhiteCorrection() {
 
   return (
     <>
-      <Note>Corrects only white and near-white, so every device shows the same white. Colours and effects keep their own look. The mic's own built-in effects run inside the mic and stay as they are.</Note>
+      <Note>Balances every colour against the device's corrected white, so white, cyan and pale colours look the same on every device. Pure red, green and blue stay as they are. Moving case effects use each device's closest warm/cool instead, so they stay in one strip and in step. The mic's own built-in effects run inside the mic and stay as they are.</Note>
       {caseState.available && calibration && <CaseWhite calibration={calibration} />}
       {app.keyboard && (
         <WhiteSection

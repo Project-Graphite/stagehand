@@ -119,18 +119,30 @@ namespace Stagehand
         public static Color Correct(DeviceWhite white, Color colour) =>
             white == null ? colour : LightLoop.CorrectWhite(new DeviceLighting { Red = white.Red, Green = white.Green, Blue = white.Blue }, colour, white.Warmth);
 
+        public static int Warmth(DeviceWhite white, int warmth)
+        {
+            double[] Ratios(Color colour)
+            {
+                double peak = Math.Max(colour.R, Math.Max(colour.G, colour.B));
+                return new[] { colour.R / peak, colour.G / peak, colour.B / peak };
+            }
+            var target = Ratios(LightLoop.Correct(null, Correct(white, Colors.White), warmth));
+            return Enumerable.Range(-100, 201).OrderBy(candidate => Ratios(LightLoop.Correct(null, Colors.White, candidate)).Select((ratio, channel) => Math.Pow(ratio - target[channel], 2)).Sum()).First();
+        }
+
         public static DeviceLighting Apply(DeviceLighting device, EffectSetting effect, DeviceWhite white)
         {
+            var still = effect.Effect == 3 || LightingPayload.IsSoftware(effect);
             return new DeviceLighting
             {
                 Id = device.Id,
                 Included = device.Included,
                 Reverse = device.Reverse,
-                Warmth = device.Warmth,
+                Warmth = white == null || still ? device.Warmth : Warmth(white, device.Warmth),
                 Red = device.Red,
                 Green = device.Green,
                 Blue = device.Blue,
-                Effect = white == null ? effect : new EffectSetting
+                Effect = white == null || !still ? effect : new EffectSetting
                 {
                     Effect = effect.Effect,
                     Speed = effect.Speed,

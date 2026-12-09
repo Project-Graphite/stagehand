@@ -330,11 +330,12 @@ namespace Stagehand
         {
             var peak = Math.Max(colour.R, Math.Max(colour.G, colour.B));
             if (peak == 0) return colour;
-            var whiteness = Math.Min(colour.R, Math.Min(colour.G, colour.B)) / (double)peak;
-            var weight = Math.Max(0, (whiteness - 0.8) / 0.2);
-            var corrected = Correct(setting, colour, warmth);
-            byte Blend(byte from, byte to) => (byte)Math.Round(from + (to - from) * weight);
-            return Color.FromRgb(Blend(colour.R, corrected.R), Blend(colour.G, corrected.G), Blend(colour.B, corrected.B));
+            var white = Correct(setting, Colors.White, warmth);
+            double red = colour.R * white.R, green = colour.G * white.G, blue = colour.B * white.B;
+            var balanced = Math.Max(red, Math.Max(green, blue));
+            if (balanced == 0) return Colors.Black;
+            byte Scale(double value) => (byte)Math.Round(value * peak / balanced);
+            return Color.FromRgb(Scale(red), Scale(green), Scale(blue));
         }
 
         static Color Warm(Color colour, int warmth)

@@ -23,7 +23,7 @@ namespace Stagehand
 
         public void Reload() => profile = LightingProfiles.Load().Active;
 
-        public Color[] Frame(int leds, double now, bool followGlitch, bool followMusic, Color fallback)
+        public Color[] Frame(int leds, double now, bool followGlitch, bool followMusic, Color fallback, double glitchBase = 0.6)
         {
             var active = profile;
             var source = active?.Devices.Where(candidate => candidate.Included).OrderByDescending(candidate => LightingPayload.IsSoftware(active.EffectOf(candidate))).FirstOrDefault();
@@ -31,19 +31,19 @@ namespace Stagehand
             var setting = active.EffectOf(source);
             var palette = setting.Colors.Select(colour => (Color)ColorConverter.ConvertFromString(colour)).ToArray();
             var moment = followGlitch ? glitch() : null;
-            if (moment != null) return Glitch(moment, palette, setting, leds);
+            if (moment != null) return Glitch(moment, palette, setting, leds, glitchBase);
             var beat = followMusic ? music() : null;
             if (beat != null) return Solid(Scale(beat.Shade ?? LightingProfiles.PrimaryColour(active) ?? Colors.White, 0.15 + 0.85 * Math.Min(1, beat.BeatLevel)), leds);
             return Effect(setting, palette, now, leds);
         }
 
-        static Color[] Glitch(GlitchMoment moment, Color[] palette, EffectSetting setting, int leds)
+        static Color[] Glitch(GlitchMoment moment, Color[] palette, EffectSetting setting, int leds, double glitchBase)
         {
             var colours = new Color[leds];
             for (var led = 0; led < leds; led++)
             {
                 var place = (led + 0.5) / leds;
-                var colour = Scale(palette[0], 0.6);
+                var colour = Scale(palette[0], glitchBase);
                 if (moment.Tear is Color tear && place >= moment.TearFrom && place <= moment.TearTo) colour = Mix(colour, tear, 0.6);
                 if (moment.Strobe is Color strobe && place >= moment.StrobeFrom && place <= moment.StrobeTo) colour = Mix(colour, strobe, 0.95);
                 if (moment.Flash is Color flash) colour = Mix(colour, flash, 0.9);
