@@ -26,7 +26,7 @@ export const actionChoices: { value: ActionType; label: string; channel: string;
 
 export const channelOf = (type: ActionType) => actionChoices.find((choice) => choice.value === type)!.channel;
 
-export const colourNames: Record<string, string> = {
+const colourNames: Record<string, string> = {
   '#FF2D2D': 'red',
   '#FF7A00': 'orange',
   '#FFD000': 'yellow',

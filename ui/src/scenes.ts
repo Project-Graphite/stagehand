@@ -1,7 +1,7 @@
 import type { IconName } from './components/ui/index.ts';
 import type { AppInfo, LayoutInfo, Scene, SceneOptions, Settings, SlotInfo, WidgetPlacement } from './bridge.ts';
 
-export const defaultSceneOptions: SceneOptions = {
+const defaultSceneOptions: SceneOptions = {
   ClockHour24: true,
   ClockSeconds: false,
   ClockDate: true,
@@ -83,7 +83,7 @@ type Box = Pick<WidgetPlacement, 'X' | 'Y' | 'Width' | 'Height'>;
 
 const placement = (Widget: string, box: Box, patch: Partial<WidgetPlacement> = {}): WidgetPlacement => ({ Widget, ...box, Scale: 1, AlignX: '', AlignY: '', Tile: false, ...patch });
 
-export function arrange(layout: LayoutInfo, widgets: string[], width: number, height: number): WidgetPlacement[] {
+function arrange(layout: LayoutInfo, widgets: string[], width: number, height: number): WidgetPlacement[] {
   const slots = layout.slots;
   const shown = slots.map((slot, index) => (widgets[index] && width >= slot.minWidth ? index : -1)).filter((index) => index >= 0);
   const hasLine = shown.some((index) => slots[index]!.line);

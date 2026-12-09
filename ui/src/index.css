@@ -16,7 +16,6 @@
   --color-danger: #f2837c;
   --color-live: #4cc38a;
   --color-wip: #d9a54a;
-  --color-highlight: #d7b24a;
 
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
@@ -758,27 +757,6 @@
 .swatch[aria-pressed='true'] {
   outline: 2px solid var(--color-ink);
   outline-offset: 1px;
-}
-
-.colour-input {
-  width: 1.75rem;
-  height: 1.75rem;
-  flex: none;
-  padding: 0;
-  border: 2px solid var(--color-surface);
-  border-radius: 999px;
-  outline: 1px solid var(--color-line);
-  background: none;
-  cursor: pointer;
-}
-
-.colour-input::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.colour-input::-webkit-color-swatch {
-  border: 0;
-  border-radius: 999px;
 }
 
 .wallpaper-card {

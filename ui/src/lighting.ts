@@ -8,12 +8,12 @@ export const channels = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.s
 
 export const toHex = (values: number[]) => `#${values.map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 
-export function adjustColour(hex: string, device: Pick<DeviceLighting, 'Red' | 'Green' | 'Blue'>) {
+function adjustColour(hex: string, device: Pick<DeviceLighting, 'Red' | 'Green' | 'Blue'>) {
   const [red, green, blue] = channels(hex) as [number, number, number];
   return toHex([(red * device.Red) / 100, (green * device.Green) / 100, (blue * device.Blue) / 100]);
 }
 
-export function warmColour(hex: string, warmth: number) {
+function warmColour(hex: string, warmth: number) {
   const values = channels(hex);
   if (warmth === 0 || values.every((value) => value === 0)) return hex;
   const strength = Math.abs(warmth) / 100;
@@ -26,7 +26,7 @@ export const lighten = (hex: string, amount: number) => toHex(channels(hex).map(
 
 export const followsLighting = 'Lighting';
 
-export function primaryColour(profile: LightingProfile | undefined) {
+function primaryColour(profile: LightingProfile | undefined) {
   const device = profile?.Devices.find((candidate) => candidate.Included);
   return profile && device ? (deviceEffect(profile, device).Colors.find((colour) => Math.max(...channels(colour)) >= 48) ?? null) : null;
 }

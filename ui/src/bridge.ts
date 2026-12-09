@@ -66,8 +66,8 @@ export interface WidgetPlacement {
 }
 
 export type WidgetAlign = '' | 'Start' | 'Center' | 'End';
-export type ClockWeight = 'Light' | 'Regular' | 'Bold';
-export type PcStyle = 'Auto' | 'Tiles' | 'Bars' | 'Compact';
+type ClockWeight = 'Light' | 'Regular' | 'Bold';
+type PcStyle = 'Auto' | 'Tiles' | 'Bars' | 'Compact';
 
 export interface SceneOptions {
   ClockHour24: boolean;
@@ -188,7 +188,7 @@ export interface Settings {
   Favourites: string[];
 }
 
-export interface DisplayInfo {
+interface DisplayInfo {
   id: string;
   label: string;
 }
@@ -212,7 +212,7 @@ export interface LayoutInfo {
   slots: SlotInfo[];
 }
 
-export interface WidgetInfo {
+interface WidgetInfo {
   id: string;
   label: string;
 }
@@ -257,7 +257,7 @@ export interface AudioDevices {
   apps: string[];
 }
 
-export interface QueuedTrack {
+interface QueuedTrack {
   title: string;
   artist: string;
   cover: string;
@@ -317,7 +317,7 @@ export interface ScreenPreview {
   video: boolean;
 }
 
-export interface FanScreen {
+interface FanScreen {
   pos: number;
   preview: ScreenPreview | null;
 }
@@ -346,7 +346,7 @@ export interface CoolerScreen {
   screensaver: CoolerScreensaver;
 }
 
-export type CoolerLook = '2d' | '3d' | 'theme';
+type CoolerLook = '2d' | '3d' | 'theme';
 
 export interface CoolerScreensaver {
   mode: 'black' | 'animation' | 'video' | 'off';
@@ -440,7 +440,7 @@ export interface LightingLibrary {
   activeTheme: string;
 }
 
-export interface ScreenInfo {
+interface ScreenInfo {
   mode: 'Stagehand' | 'L-Connect';
   templates: { id: string; landscape: boolean }[] | null;
   current: string | null;
@@ -482,7 +482,7 @@ export interface AutomationRule {
   Actions: RuleAction[];
 }
 
-export interface AutomationState {
+interface AutomationState {
   Active: string[];
   Covered: string[];
 }

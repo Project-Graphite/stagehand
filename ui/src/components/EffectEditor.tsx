@@ -9,7 +9,7 @@ const speedNames = ['Slowest', 'Slow', 'Medium', 'Fast', 'Fastest'];
 const amountNames = ['Subtle', 'Light', 'Medium', 'Heavy', 'Chaos'];
 const glitchColourNames = ['Base light', 'Accent', 'Flash'];
 
-export function withEffect(effects: EffectInfo[], current: EffectSetting, id: number): EffectSetting {
+function withEffect(effects: EffectInfo[], current: EffectSetting, id: number): EffectSetting {
   const info = effects.find((effect) => effect.Id === id)!;
   return { ...current, Effect: id, Colors: info.Colors.map((fallback, index) => current.Colors[index] ?? fallback) };
 }
