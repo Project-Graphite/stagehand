@@ -1,13 +1,19 @@
-import { Banner, Button, ColorSwatches, IconButton, Note, OptionGrid, OptionTile, PageHeader, Row, Section, SegmentedControl, Select, TabPanel, Tabs, TextField, Toggle } from '../components/ui/index.ts';
+import { Button, ColorSwatches, IconButton, Note, OptionGrid, OptionTile, PageHeader, Row, Section, SegmentedControl, Select, TabPanel, Tabs, TextField, Toggle } from '../components/ui/index.ts';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { host, type AudioDevices, type MicLight } from '../bridge.ts';
+import { BackupSection } from '../components/Backup.tsx';
+import { DeviceMissing } from '../components/DeviceMissing.tsx';
+import { DiagnosticsPanel } from '../components/DiagnosticsPanel.tsx';
+import { SettingsSearch } from '../components/SettingsSearch.tsx';
 import { EffectStrip } from '../components/EffectStrip.tsx';
 import type { PreviewKind } from '../lighting.ts';
+import { preview, previewColour } from '../livePreview.ts';
 import { ShowcaseControls, useShowcase } from '../components/EffectShowcase.tsx';
 import { fav } from '../favourites.ts';
 import { HotkeyField, Range } from '../components/Controls.tsx';
 import { signed } from '../format.ts';
 import { ledColours } from '../palettes.ts';
+import { UpdateRow } from '../components/Update.tsx';
 import { useLive, useStore } from '../store.tsx';
 
 const KeyboardSettings = lazy(() => import('./Keyboard.tsx').then((module) => ({ default: module.KeyboardSettings })));
@@ -21,7 +27,7 @@ const howItWorks = [
   ['Privacy', 'Only the song title, artist, album and length leave this PC, to look up lyrics on LRCLIB.'],
 ];
 
-type TabId = 'general' | 'shortcuts' | 'microphone' | 'keyboard' | 'white' | 'advanced' | 'about';
+type TabId = 'general' | 'shortcuts' | 'microphone' | 'keyboard' | 'white' | 'advanced' | 'diagnostics' | 'about';
 
 function NameToggles({ title, names, chosen, onChange }: { title: string; names: string[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
   return (
@@ -77,7 +83,11 @@ function MicEffects() {
 
   return (
     <>
-      {error && <Banner tone="danger">{error}</Banner>}
+      {error && (
+        <DeviceMissing icon="mic" onRetry={() => host.call('mic.lightMode.get').then((current) => { setMode(current); setError(''); })} title="Microphone not found">
+          {error}
+        </DeviceMissing>
+      )}
       <div className="panel-row grid gap-3">
         <p className="text-body">Effect</p>
         <OptionGrid min="8rem">
@@ -123,7 +133,7 @@ function MicLighting() {
       {light.Mode === 'Off' && <MicEffects />}
       {light.Mode === 'Colour' && (
         <Row label="Colour">
-          <ColorSwatches colors={ledColours} label="Mic colour" onChange={(Colour) => set({ Colour })} value={light.Colour} />
+          <ColorSwatches colors={ledColours} label="Mic colour" onChange={(Colour) => set({ Colour })} onPreview={previewColour((Colour) => ({ MicLight: { ...light, Colour } }))} value={light.Colour} />
         </Row>
       )}
       {light.Mode === 'Case' && (
@@ -136,7 +146,7 @@ function MicLighting() {
         <>
           <Toggle checked={light.OffWithCase} description="Goes dark with the lights shortcut and the sleep timer." label="Turn off with the case lights" onChange={(OffWithCase) => set({ OffWithCase })} />
           <Row label="Brightness">
-            <Range format={(value) => `${value}%`} label="Mic brightness" max={100} min={0} onChange={(Brightness) => set({ Brightness })} step={5} value={light.Brightness} />
+            <Range format={(value) => `${value}%`} label="Mic brightness" max={100} min={0} onChange={(Brightness) => set({ Brightness })} onPreview={(Brightness) => preview({ MicLight: { ...light, Brightness } })} step={5} value={light.Brightness} />
           </Row>
         </>
       )}
@@ -145,7 +155,7 @@ function MicLighting() {
 }
 
 function Microphone() {
-  const { settings, update, app } = useStore();
+  const { settings, update, app, refreshDevices } = useStore();
   const [audio, setAudio] = useState<AudioDevices>({ microphones: [], outputs: [], apps: [] });
   const [appName, setAppName] = useState('');
   useEffect(() => void host.call('audio.get').then(setAudio), []);
@@ -158,6 +168,11 @@ function Microphone() {
 
   return (
     <>
+      {!app.hasMic && (
+        <DeviceMissing icon="mic" onRetry={refreshDevices} title="Microphone not found">
+          Gain and lighting need the FIFINE microphone connected by USB.
+        </DeviceMissing>
+      )}
       {app.hasMic && (
         <Section title="Microphone" description="Saved inside the mic, so it applies in every app.">
           <Row favourite={fav.setting('MicGainDb')} label="Gain">
@@ -207,20 +222,22 @@ export function Preferences() {
     ...(app.keyboard ? [{ value: 'keyboard' as const, label: 'Keyboard' }] : []),
     ...(caseState.available || app.keyboard || app.micLights ? [{ value: 'white' as const, label: 'White correction' }] : []),
     { value: 'advanced', label: 'Advanced' },
+    { value: 'diagnostics', label: 'Diagnostics' },
     { value: 'about', label: 'About' },
   ];
   const shown = tabs.some((candidate) => candidate.value === tab) ? tab : 'general';
+  const choose = (next: TabId) => {
+    setTab(next);
+    history.replaceState(null, '', `#/settings?tab=${next}`);
+  };
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Settings" />
+      <PageHeader actions={<SettingsSearch onJump={choose} tabs={tabs} />} title="Settings" />
       <Tabs
         id="settings"
         label="Settings"
-        onChange={(next) => {
-          setTab(next);
-          history.replaceState(null, '', `#/settings?tab=${next}`);
-        }}
+        onChange={choose}
         tabs={tabs}
         value={shown}
       />
@@ -295,6 +312,7 @@ export function Preferences() {
                 <Range format={(value) => signed(value, 2, 's')} label="Lyrics timing" max={1.5} min={-1} onChange={(value) => update({ LyricOffsetSeconds: Math.round(value / 0.05) * 0.05 })} step={0.05} value={settings.LyricOffsetSeconds} />
               </Row>
             </Section>
+            <BackupSection />
             <Section title="Sleep timer">
               <Row favourite={fav.setting('SleepFadeSeconds')} hint="How long the music takes to fade out before it pauses." label="Fade out">
                 <Range format={(value) => `${value} s`} label="Sleep timer fade out" max={180} min={5} onChange={(SleepFadeSeconds) => update({ SleepFadeSeconds })} step={5} value={settings.SleepFadeSeconds} />
@@ -302,6 +320,8 @@ export function Preferences() {
             </Section>
           </>
         )}
+
+        {shown === 'diagnostics' && <DiagnosticsPanel />}
 
         {shown === 'about' && (
           <Section
@@ -321,6 +341,7 @@ export function Preferences() {
             {howItWorks.map(([title, detail]) => (
               <Row hint={detail} key={title} label={title} />
             ))}
+            <UpdateRow />
             <Note>MIT licence. Lyrics come from LRCLIB and belong to their rights holders. Kanji readings are derived from JMdict (EDRDG), CC BY-SA 4.0.</Note>
           </Section>
         )}

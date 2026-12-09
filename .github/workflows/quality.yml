@@ -19,3 +19,7 @@ jobs:
       - name: Build
         shell: powershell
         run: ./build.ps1
+
+      - name: Test
+        shell: powershell
+        run: ./tests/run.ps1

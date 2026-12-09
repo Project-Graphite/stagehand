@@ -1,9 +1,10 @@
 import { Banner, Button, Dialog, Icon, IconButton, OptionGrid, SegmentedControl, Select, TextField, TimePicker, type IconName } from './ui/index.ts';
 import { useEffect, useState, type ReactNode } from 'react';
-import { host, type ActionType, type AutomationRule, type RuleAction, type RuleTrigger, type TriggerType } from '../bridge.ts';
+import { host, type ActionType, type AutomationRule, type RuleAction, type RuleTrigger, type ThemeKeyboard, type ThemeMic, type TriggerType } from '../bridge.ts';
 import { actionChoices, channelOf, newAction, newTrigger, triggerChoices, type Context } from '../rules.ts';
 import { useLive, useStore } from '../store.tsx';
 import { Range, Swatches } from './Controls.tsx';
+import { KeyboardLookFields, MicLookFields } from './DeviceLooks.tsx';
 
 const minuteChoices = [1, 5, 10, 15, 30, 60];
 const gpuChoices = [70, 75, 80, 85, 90];
@@ -65,6 +66,10 @@ function ActionParameters({ action, context, onChange }: { action: RuleAction; c
       return <Swatches onChange={onChange} value={action.Value} />;
     case 'volume':
       return <Range format={(value) => `${value}%`} label="Volume" max={100} min={0} onChange={(value) => onChange(String(value))} step={5} value={Number(action.Value)} />;
+    case 'keyboardEffect':
+      return <KeyboardLookFields look={JSON.parse(action.Value) as ThemeKeyboard} onChange={(look) => onChange(JSON.stringify(look))} />;
+    case 'micMode':
+      return <MicLookFields look={JSON.parse(action.Value) as ThemeMic} onChange={(look) => onChange(JSON.stringify(look))} />;
     default:
       return null;
   }
@@ -233,7 +238,7 @@ export function RuleEditor({ rule, onClose, onSaved }: { rule: AutomationRule; o
               )}
             </Adder>
           )}
-          <p className="text-small text-muted">While the rule is active these hold. When it ends, everything goes back to what would show without it. A rule higher in the list wins when two rules want different things. Each part of the case can only be set once, so some actions are greyed out.</p>
+          <p className="text-small text-muted">While the rule is active these hold. When it ends, everything goes back to what would show without it. A rule higher in the list wins when two rules want different things. Each part of the rig can only be set once, so some actions are greyed out. A keyboard or mic action overrides it while the rule runs and hands it back afterwards.</p>
         </section>
 
         {draft.Actions.some((action) => action.Type === 'theme') && (

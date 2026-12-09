@@ -196,6 +196,13 @@ namespace Stagehand
         public double MusicSyncFanIntensity = 1;
         public string MusicSyncFanStyle = "Animated";
         public int MusicSyncFanEffect = 0;
+        public bool Ambient = false;
+        public string AmbientDisplay = "";
+        public int AmbientFps = 30;
+        public double AmbientSmoothing = 0.25;
+        public double AmbientSaturation = 1.3;
+        public double AmbientBrightness = 1;
+        public bool AmbientBlackBars = true;
         public double CoverMotion = 1;
         public bool HoverControls = true;
         public bool KeepWindowsOff = true;

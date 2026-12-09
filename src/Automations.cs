@@ -22,6 +22,8 @@ namespace Stagehand
         readonly LyricsWindow window;
         readonly Gaming gaming;
         readonly CaseLighting lighting;
+        readonly KeyboardLights keyboard;
+        readonly MicLights mic;
         readonly RuleEvaluator evaluator = new RuleEvaluator();
         readonly TriggerState state = new TriggerState();
         AutomationRules rules = AutomationRules.Load();
@@ -32,12 +34,14 @@ namespace Stagehand
         string publishedKey = "", volumeApp;
         double volumeBefore, volumeSet;
 
-        public Automations(Settings settings, LyricsWindow window, Gaming gaming, CaseLighting lighting)
+        public Automations(Settings settings, LyricsWindow window, Gaming gaming, CaseLighting lighting, KeyboardLights keyboard, MicLights mic)
         {
             this.settings = settings;
             this.window = window;
             this.gaming = gaming;
             this.lighting = lighting;
+            this.keyboard = keyboard;
+            this.mic = mic;
             var switches = CaseSwitches.Load();
             lights.Owned = switches.LightsOffByRule;
             screens.Owned = switches.ScreensOffByRule;
@@ -71,7 +75,12 @@ namespace Stagehand
             return names.ToList();
         }
 
-        public void Stop() => new AutomationState().Save();
+        public void Stop()
+        {
+            keyboard.Override = null;
+            mic.Override = null;
+            new AutomationState().Save();
+        }
 
         bool Uses(string trigger) => rules.Rules.Any(rule => rule.Enabled && rule.Triggers.Any(candidate => candidate.Type == trigger));
 
@@ -110,6 +119,8 @@ namespace Stagehand
                 window.SetRuleScene(settings.Scenes.Any(candidate => candidate.Id == scene) ? scene : "");
                 lighting.SetOverride(decision.Light == LightOverride.Colour ? (Color)ColorConverter.ConvertFromString(decision.Colour) : (Color?)null, decision.Light == LightOverride.Pulse);
                 SyncVolume(decision.Volume);
+                keyboard.Override = decision.Keyboard?.Over(settings.KeyboardLight);
+                mic.Override = decision.Mic?.Over(settings.MicLight);
                 if (DateTime.UtcNow < retryAt) return;
                 await SyncSwitches(decision.Light == LightOverride.Off, decision.ScreensOff);
                 await SyncLook(decision.Look);

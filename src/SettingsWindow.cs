@@ -86,6 +86,7 @@ namespace Stagehand
             {
                 tick.Stop();
                 ClosePressed();
+                PreviewAsync("{}").Wait(500);
                 if (settings.WhitePreview != "") Apply(new Dictionary<string, object> { ["WhitePreview"] = "" });
                 if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail);
             };
@@ -94,6 +95,13 @@ namespace Stagehand
             pressedIdle.Tick += (s, e) => ClosePressed();
             Settings.WatchDataFile(CaseSwitches.FileName, Dispatcher, () => Emit("case", CaseState()));
             Settings.WatchDataFile(LightingProfiles.FileName, Dispatcher, () => Emit("lighting", LightingProfiles.Load().Library()));
+            Settings.WatchDataFile("settings.json", Dispatcher, () =>
+            {
+                var loaded = Settings.Load();
+                if (json.Serialize(loaded) == json.Serialize(settings)) return;
+                settings.CopyFrom(loaded);
+                Emit("settings", settings);
+            });
         }
 
         async Task StartAsync()
@@ -144,6 +152,7 @@ namespace Stagehand
             {
                 case "state.get": return new Dictionary<string, object> { ["settings"] = settings, ["app"] = AppInfo() };
                 case "settings.set": return Apply(args);
+                case "ambient.preview": return AmbientPreview.Read(settings);
                 case "white.calibration": return await LightingProfiles.WhiteCalibrationAsync();
                 case "startup.set":
                     if ((bool)args["enabled"]) StartupShortcut.Create(); else StartupShortcut.Remove();
@@ -159,6 +168,8 @@ namespace Stagehand
                 case "lighting.theme.snapshot":
                     var snapshot = await LightingProfiles.SnapshotAsync();
                     snapshot.Scene = settings.SceneOverride;
+                    snapshot.Keyboard = settings.KeyboardLight.Mode == "Off" ? null : ThemeKeyboard.From(settings.KeyboardLight);
+                    snapshot.Mic = settings.MicLight.Mode == "Off" ? null : ThemeMic.From(settings.MicLight);
                     return snapshot;
                 case "lighting.theme.delete": return LightingProfiles.DeleteTheme((string)args["id"]).Library();
                 case "case.setLights":
@@ -286,6 +297,25 @@ namespace Stagehand
                         keyboard.WriteMacros(json.ConvertToType<byte[]>(args["macros"]));
                         return keyboard.ReadMacros();
                     }
+                case "keymaps.get": return KeymapLibrary.Load().Keymaps;
+                case "keymaps.save":
+                    using (var keyboard = FindKeyboard())
+                    {
+                        var layers = keyboard.LayerCount;
+                        return KeymapLibrary.Add((string)args["name"], keyboard.ReadKeymap(layers), keyboard.ReadEncoders(layers)).Keymaps;
+                    }
+                case "keymaps.add": return KeymapLibrary.Add((string)args["name"], json.ConvertToType<ushort[]>(args["keymap"]), args["encoders"] == null ? null : json.ConvertToType<ushort[]>(args["encoders"])).Keymaps;
+                case "keymaps.rename": return KeymapLibrary.Rename((string)args["id"], (string)args["name"]).Keymaps;
+                case "keymaps.delete": return KeymapLibrary.Delete((string)args["id"]).Keymaps;
+                case "keymaps.apply": return await ApplyKeymapAsync(KeymapLibrary.Load().Find((string)args["id"]));
+                case "dialog.openText": return OpenText((string)args["title"], (string)args["filter"]);
+                case "dialog.saveText": return SaveText((string)args["title"], (string)args["filter"], (string)args["fileName"], (string)args["text"]);
+                case "backup.export": return Backup.Export(this, settings);
+                case "backup.open": return Backup.Open(this, settings);
+                case "backup.restore":
+                    Backup.Restore(settings, json.ConvertToType<List<string>>(args["parts"]));
+                    return null;
+                case "lighting.preview": return await PreviewAsync(json.Serialize(args));
                 case "keyboard.preview":
                     using (var keyboard = FindKeyboard()) keyboard.ShowEffect((byte)Convert.ToInt32(args["effect"]));
                     return null;
@@ -308,6 +338,11 @@ namespace Stagehand
                     previewRect = args;
                     ShowThumbnail();
                     return null;
+                case "diagnostics.get": return await Diagnostics.GetAsync();
+                case "diagnostics.openLogFolder":
+                    Diagnostics.OpenLogFolder();
+                    return null;
+                case "update.check": return await UpdateCheck.CheckAsync((bool)args["force"]);
                 case "app.stop":
                     Program.StopAgent();
                     Close();
@@ -361,6 +396,19 @@ namespace Stagehand
             };
         }
 
+        static async Task<bool> PreviewAsync(string body)
+        {
+            try
+            {
+                (await agent.PostAsync("/preview", new StringContent(body)).ConfigureAwait(false)).EnsureSuccessStatusCode();
+                return true;
+            }
+            catch (Exception failure) when (failure is HttpRequestException || failure is TaskCanceledException)
+            {
+                return false;
+            }
+        }
+
         static FifineMic FindMic() => FifineMic.Find() ?? throw new InvalidOperationException("The mic isn't connected.");
 
         static ViaKeyboard FindKeyboard() => ViaKeyboard.Find() ?? throw new InvalidOperationException("The keyboard isn't connected by cable.");
@@ -379,7 +427,7 @@ namespace Stagehand
             };
         }
 
-        static ushort Keycode(object value)
+        internal static ushort Keycode(object value)
         {
             var keycode = Convert.ToUInt16(value);
             if (keycode == 0x7C00 || keycode == 0x7C03) throw new InvalidOperationException("Stagehand doesn't put the bootloader or EEPROM reset on a key.");
@@ -457,6 +505,36 @@ namespace Stagehand
         }
 
         double Nudge() => track != null && SyncNudges.Load().TryGetValue(track.Key, out var value) ? value : 0;
+
+        Task<Dictionary<string, object>> ApplyKeymapAsync(SavedKeymap saved)
+        {
+            Action<double> report = fraction => Dispatcher.BeginInvoke(new Action(() => Emit("keymapProgress", fraction)));
+            return Task.Run(() =>
+            {
+                using (var keyboard = FindKeyboard())
+                {
+                    keyboard.WriteKeymap(saved.Keymap, fraction => report(fraction * 0.9));
+                    if (saved.Encoders != null) keyboard.WriteEncoders(saved.Encoders, fraction => report(0.9 + fraction * 0.1));
+                    return KeyboardState(keyboard);
+                }
+            });
+        }
+
+        Dictionary<string, string> OpenText(string title, string filter)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog { Title = title, Filter = filter };
+            if (dialog.ShowDialog(this) != true) return null;
+            if (new FileInfo(dialog.FileName).Length > 8 * 1024 * 1024) throw new InvalidOperationException("That file is too large.");
+            return new Dictionary<string, string> { ["name"] = Path.GetFileNameWithoutExtension(dialog.FileName), ["text"] = File.ReadAllText(dialog.FileName) };
+        }
+
+        bool SaveText(string title, string filter, string fileName, string text)
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog { Title = title, Filter = filter, FileName = fileName };
+            if (dialog.ShowDialog(this) != true) return false;
+            File.WriteAllText(dialog.FileName, text, new System.Text.UTF8Encoding(false));
+            return true;
+        }
 
         string ChooseBackground()
         {

@@ -6,6 +6,7 @@ import { Range } from './Controls.tsx';
 import { MirrorStatus } from './LightingLink.tsx';
 import type { Settings } from '../bridge.ts';
 import { deviceEffect, rainbowStops } from '../lighting.ts';
+import { preview } from '../livePreview.ts';
 import { ledColours } from '../palettes.ts';
 import { useLive, useStore } from '../store.tsx';
 
@@ -220,7 +221,7 @@ export function MusicSyncPanel() {
           <Range format={(value) => `${value.toFixed(2)} s`} label="Smoothing" max={0.5} min={0.04} onChange={(MusicSyncSmoothing) => update({ MusicSyncSmoothing })} step={0.01} value={settings.MusicSyncSmoothing} />
         </Row>
         <Row favourite={fav.setting('MusicSyncBrightness')} hint="The brightest the lights are allowed to get." label="Brightness cap">
-          <Range format={(value) => `${Math.round(value * 100)}%`} label="Brightness cap" max={1} min={0.1} onChange={(MusicSyncBrightness) => update({ MusicSyncBrightness })} step={0.05} value={settings.MusicSyncBrightness} />
+          <Range format={(value) => `${Math.round(value * 100)}%`} label="Brightness cap" max={1} min={0.1} onChange={(MusicSyncBrightness) => update({ MusicSyncBrightness })} onPreview={(MusicSyncBrightness) => preview({ MusicSyncBrightness })} step={0.05} value={settings.MusicSyncBrightness} />
         </Row>
       </Disclosure>
     </div>

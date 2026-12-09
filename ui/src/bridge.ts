@@ -181,6 +181,13 @@ export interface Settings {
   MusicSyncFanIntensity: number;
   MusicSyncFanStyle: 'Brightness' | 'Animated';
   MusicSyncFanEffect: number;
+  Ambient: boolean;
+  AmbientDisplay: string;
+  AmbientFps: number;
+  AmbientSmoothing: number;
+  AmbientSaturation: number;
+  AmbientBrightness: number;
+  AmbientBlackBars: boolean;
   CoverMotion: number;
   HoverControls: boolean;
   KeepWindowsOff: boolean;
@@ -249,6 +256,16 @@ export interface AppInfo {
   hasMic: boolean;
   micLights: boolean;
   keyboard: boolean;
+}
+
+export interface AmbientPreview {
+  monitors: (DisplayInfo & { primary: boolean })[];
+  available: boolean;
+  top?: string[];
+  bottom?: string[];
+  left?: string[];
+  right?: string[];
+  bars?: { x: number; y: number; width: number; height: number };
 }
 
 export interface AudioDevices {
@@ -421,6 +438,24 @@ export interface ThemeFan {
   All: boolean;
 }
 
+export interface ThemeKeyboard {
+  Mode: 'Own' | 'Case';
+  Effect: number;
+  Speed: number;
+  Colour: string;
+  Brightness: number;
+  FollowGlitch: boolean;
+  FollowMusic: boolean;
+}
+
+export interface ThemeMic {
+  Mode: MicLight['Mode'];
+  Colour: string;
+  Brightness: number;
+  FollowGlitch: boolean;
+  FollowMusic: boolean;
+}
+
 export interface LightingTheme {
   Id: string;
   Name: string;
@@ -431,6 +466,35 @@ export interface LightingTheme {
   Scene: string | null;
   Cooler: ThemeCooler | null;
   Fans: ThemeFan[];
+  Keyboard: ThemeKeyboard | null;
+  Mic: ThemeMic | null;
+}
+
+export interface SavedKeymap {
+  Id: string;
+  Name: string;
+  Saved: string;
+  Keymap: number[];
+  Encoders: number[] | null;
+}
+
+export interface BackupChange {
+  area: string;
+  added: string[];
+  removed: string[];
+  changed: string[];
+}
+
+export interface BackupPart {
+  id: string;
+  label: string;
+  changes: BackupChange[];
+}
+
+export interface BackupPreview {
+  name: string;
+  created: string;
+  parts: BackupPart[];
 }
 
 export interface LightingLibrary {
@@ -458,7 +522,7 @@ export interface SleepState {
 }
 
 export type TriggerType = 'time' | 'game' | 'appRunning' | 'appFocused' | 'musicPlaying' | 'musicStopped' | 'idle' | 'gpuHot' | 'locked';
-export type ActionType = 'scene' | 'profile' | 'theme' | 'lightsOff' | 'screensOff' | 'colour' | 'pulseRed' | 'volume';
+export type ActionType = 'scene' | 'profile' | 'theme' | 'lightsOff' | 'screensOff' | 'colour' | 'pulseRed' | 'volume' | 'keyboardEffect' | 'micMode';
 
 export interface RuleTrigger {
   Type: TriggerType;
@@ -487,6 +551,31 @@ interface AutomationState {
   Covered: string[];
 }
 
+export interface DiagnosticCheck {
+  id: 'openrgb' | 'lconnect' | 'keyboard' | 'mic';
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface DiagnosticsReport {
+  version: string;
+  checks: DiagnosticCheck[];
+  agent: { running: boolean; uptimeSeconds: number | null; version: string | null };
+  errors: string[];
+  log: string[];
+}
+
+export interface UpdateInfo {
+  current: string;
+  latest: string | null;
+  available: boolean;
+  releaseUrl: string | null;
+  downloadUrl: string | null;
+  checkedAt: string | null;
+  offline: boolean;
+}
+
 export interface HostEvents {
   nowPlaying: NowPlaying | null;
   pc: PcReading;
@@ -495,6 +584,8 @@ export interface HostEvents {
   sleep: SleepState;
   automations: AutomationState;
   themeStep: string;
+  settings: Settings;
+  keymapProgress: number;
 }
 
 export interface Rect {
@@ -550,14 +641,27 @@ export interface HostMethods {
   'audio.get': [void, AudioDevices];
   'keyboard.get': [void, KeyboardState];
   'keyboard.macros.save': [{ macros: number[] }, number[]];
+  'lighting.preview': [Partial<Pick<Settings, 'KeyboardLight' | 'MicLight' | 'MusicSyncBrightness'>>, boolean];
   'keyboard.preview': [{ effect: number }, void];
   'keyboard.key.set': [{ layer: number; row: number; column: number; keycode: number }, number];
   'keyboard.encoder.set': [{ layer: number; encoder: number; clockwise: boolean; keycode: number }, number];
   'keyboard.pressed': [void, boolean[]];
   'keyboard.backup.save': [void, boolean];
   'keyboard.backup.load': [void, KeyboardState | null];
+  'keymaps.get': [void, SavedKeymap[]];
+  'keymaps.save': [{ name: string }, SavedKeymap[]];
+  'keymaps.add': [{ name: string; keymap: number[]; encoders: number[] | null }, SavedKeymap[]];
+  'keymaps.rename': [{ id: string; name: string }, SavedKeymap[]];
+  'keymaps.delete': [{ id: string }, SavedKeymap[]];
+  'keymaps.apply': [{ id: string }, KeyboardState];
+  'dialog.openText': [{ title: string; filter: string }, { name: string; text: string } | null];
+  'dialog.saveText': [{ title: string; filter: string; fileName: string; text: string }, boolean];
+  'backup.export': [void, boolean];
+  'backup.open': [void, BackupPreview | null];
+  'backup.restore': [{ parts: string[] }, void];
   'mic.lightMode.get': [void, number | null];
   'mic.lightMode.set': [{ mode: number }, number | null];
+  'ambient.preview': [void, AmbientPreview];
   'white.calibration': [void, DeviceWhite[]];
   'wallpaper.list': [void, WallpaperList];
   'weather.search': [{ query: string }, CityResult[]];
@@ -566,6 +670,9 @@ export interface HostMethods {
   'preview.place': [Rect | null, void];
   'app.stop': [void, void];
   'app.open': [{ url: string }, void];
+  'diagnostics.get': [void, DiagnosticsReport];
+  'diagnostics.openLogFolder': [void, void];
+  'update.check': [{ force: boolean }, UpdateInfo];
 }
 
 type Method = keyof HostMethods;

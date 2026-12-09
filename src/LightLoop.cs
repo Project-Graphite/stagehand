@@ -15,6 +15,7 @@ namespace Stagehand
     sealed class OpenRgbDevice
     {
         public uint Index;
+        public int Type;
         public bool Slow;
         public List<int> Zones = new List<int>();
         public List<int> Warmth = new List<int>();
@@ -81,7 +82,7 @@ namespace Stagehand
             stream.Write(packet, 0, packet.Length);
         }
 
-        static byte[] Header(uint device, uint id, int size)
+        internal static byte[] Header(uint device, uint id, int size)
         {
             var packet = new byte[16 + size];
             Encoding.ASCII.GetBytes("ORGB").CopyTo(packet, 0);
@@ -113,7 +114,7 @@ namespace Stagehand
             return bytes;
         }
 
-        static OpenRgbDevice Parse(uint index, byte[] data)
+        internal static OpenRgbDevice Parse(uint index, byte[] data)
         {
             var at = 4;
             int Int() { at += 4; return BitConverter.ToInt32(data, at - 4); }
@@ -134,7 +135,7 @@ namespace Stagehand
                 at += 36;
                 Skip(4);
             }
-            var device = new OpenRgbDevice { Index = index, Slow = type == Dram || type == Gpu };
+            var device = new OpenRgbDevice { Index = index, Type = type, Slow = type == Dram || type == Gpu };
             var zones = Short();
             for (var zone = 0; zone < zones; zone++)
             {

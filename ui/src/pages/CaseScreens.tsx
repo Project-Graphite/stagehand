@@ -2,6 +2,7 @@ import { Badge, Banner, Button, EmptyState, Icon, Note, OptionGrid, OptionTile, 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { host, type CoolerScreen, type CoolerScreensaver, type FanGroup, type HostMethods, type ScreensState } from '../bridge.ts';
 import { Range } from '../components/Controls.tsx';
+import { DeviceMissing } from '../components/DeviceMissing.tsx';
 import { ScreenPicker, type Choice } from '../components/ScreenPicker.tsx';
 import { ScreenPreview } from '../components/ScreenPreview.tsx';
 import { templateLabel } from '../format.ts';
@@ -241,7 +242,7 @@ export function CaseScreens() {
 
   const load = useCallback(() => {
     if (busy.current) return;
-    host.call('screens.get').then(
+    return host.call('screens.get').then(
       (next) => {
         setState(next);
         setProblem('');
@@ -275,9 +276,9 @@ export function CaseScreens() {
       <div className="grid gap-6">
         <PageHeader title="Fans and cooler" />
         {problem ? (
-          <EmptyState icon="panel" title="L-Connect 3 isn't running">
-            Stagehand changes the fan and cooler screens through Lian Li L-Connect 3. Start it, then reopen this page.
-          </EmptyState>
+          <DeviceMissing icon="panel" onRetry={load} title="L-Connect 3 isn't running">
+            Stagehand changes the fan and cooler screens through Lian Li L-Connect 3. Start it, then try again.
+          </DeviceMissing>
         ) : (
           <p className="text-small text-muted">Asking L-Connect…</p>
         )}

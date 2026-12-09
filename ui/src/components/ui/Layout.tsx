@@ -221,7 +221,7 @@ export function SortableList<T>({ items, getKey, onReorder, renderItem, label, c
   );
 }
 
-export function ColorSwatches({ colors, value, onChange, label, custom = true }: { colors: string[]; value: string; onChange: (color: string) => void; label: string; custom?: boolean }) {
+export function ColorSwatches({ colors, value, onChange, onPreview, label, custom = true }: { colors: string[]; value: string; onChange: (color: string) => void; onPreview?: (color: string | null) => void; label: string; custom?: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef(0);
@@ -257,10 +257,14 @@ export function ColorSwatches({ colors, value, onChange, label, custom = true }:
           <input
             aria-label="Custom colour"
             className="absolute inset-0 size-full cursor-pointer opacity-0"
-            onBlur={() => setDraft(null)}
+            onBlur={() => {
+              setDraft(null);
+              onPreview?.(null);
+            }}
             onChange={(event) => {
               latest.current.draft = event.target.value.toUpperCase();
               setDraft(latest.current.draft);
+              if (onPreview) return onPreview(latest.current.draft);
               timer.current ||= window.setTimeout(() => {
                 timer.current = 0;
                 latest.current.onChange(latest.current.draft);

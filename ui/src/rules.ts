@@ -1,5 +1,6 @@
 import type { IconName } from './components/ui/index.ts';
-import type { ActionType, AutomationRule, LightingLibrary, RuleAction, RuleTrigger, Scene, TriggerType } from './bridge.ts';
+import type { ActionType, AutomationRule, LightingLibrary, RuleAction, RuleTrigger, Scene, ThemeKeyboard, ThemeMic, TriggerType } from './bridge.ts';
+import { keyboardSummary, micSummary, newKeyboardLook, newMicLook } from './components/DeviceLooks.tsx';
 
 export const triggerChoices: { value: TriggerType; label: string; icon: IconName }[] = [
   { value: 'time', label: 'Between two times', icon: 'clock' },
@@ -22,6 +23,8 @@ export const actionChoices: { value: ActionType; label: string; channel: string;
   { value: 'pulseRed', label: 'Pulse the lights red', channel: 'light', icon: 'warn' },
   { value: 'screensOff', label: 'Turn the screens off', channel: 'screens', icon: 'panel' },
   { value: 'volume', label: "Set the playing app's volume", channel: 'volume', icon: 'music' },
+  { value: 'keyboardEffect', label: 'Set the keyboard lighting', channel: 'keyboard', icon: 'keyboard' },
+  { value: 'micMode', label: 'Set the mic lighting', channel: 'mic', icon: 'mic' },
 ];
 
 export const channelOf = (type: ActionType) => actionChoices.find((choice) => choice.value === type)!.channel;
@@ -48,7 +51,7 @@ export interface Context {
 }
 
 export function newAction(type: ActionType, context: Context): RuleAction {
-  const values: Partial<Record<ActionType, string | undefined>> = { scene: context.scenes[0]?.Id, profile: context.library?.profiles[0]?.Id, theme: context.library?.themes[0]?.Id, colour: '#9B3DFF', volume: '30' };
+  const values: Partial<Record<ActionType, string | undefined>> = { scene: context.scenes[0]?.Id, profile: context.library?.profiles[0]?.Id, theme: context.library?.themes[0]?.Id, colour: '#9B3DFF', volume: '30', keyboardEffect: JSON.stringify(newKeyboardLook()), micMode: JSON.stringify(newMicLook()) };
   return { Type: type, Value: values[type] ?? '' };
 }
 
@@ -93,6 +96,10 @@ function describeAction(action: RuleAction, context: Context): string {
       return 'pulse red';
     case 'volume':
       return `volume ${action.Value}%`;
+    case 'keyboardEffect':
+      return keyboardSummary(JSON.parse(action.Value) as ThemeKeyboard).toLowerCase();
+    case 'micMode':
+      return micSummary(JSON.parse(action.Value) as ThemeMic).toLowerCase();
   }
 }
 
