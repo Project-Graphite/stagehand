@@ -16,6 +16,7 @@ namespace Stagehand
         public string Source = "";
         public Dictionary<string, object> Lyrics = null;
         public string Json;
+        static SpotifyLyrics held;
 
         public bool Matches(TrackInfo track) => SameTrack(Title, Artist, track);
 
@@ -73,13 +74,14 @@ namespace Stagehand
                     var body = Body(request);
                     var lyrics = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<SpotifyLyrics>(body);
                     lyrics.Json = body;
+                    held = lyrics;
                     received(lyrics);
                     context.Response.StatusCode = 204;
                 }
                 else if (request.HttpMethod == "POST" && fromSpotify && path == "/spotify-state")
                 {
                     context.Response.AddHeader("Access-Control-Allow-Origin", "https://xpui.app.spotify.com");
-                    Reply(context.Response, SpotifyRemote.Accept(Body(request)));
+                    Reply(context.Response, SpotifyRemote.Accept(Body(request), held));
                 }
                 else if (request.HttpMethod == "GET" && fromStagehand && path == "/spotify-remote") Reply(context.Response, SpotifyRemote.Current());
                 else if (request.HttpMethod == "POST" && fromStagehand && path == "/preview")

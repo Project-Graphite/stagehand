@@ -38,7 +38,7 @@ namespace Stagehand
             }
         }
 
-        public static string Accept(string body)
+        public static string Accept(string body, SpotifyLyrics held)
         {
             var state = Json.Deserialize<SpotifyRemote>(body);
             lock (Gate)
@@ -46,7 +46,7 @@ namespace Stagehand
                 latest = state;
                 receivedAt = DateTime.UtcNow;
                 if (Pending.Count > 0) state.Liked = Pending[Pending.Count - 1] == "like";
-                var reply = Json.Serialize(new Dictionary<string, object> { ["commands"] = Pending.ToArray() });
+                var reply = Json.Serialize(new Dictionary<string, object> { ["commands"] = Pending.ToArray(), ["lyrics"] = held != null && held.Title == state.Title && held.Artist == state.Artist });
                 Pending.Clear();
                 return reply;
             }

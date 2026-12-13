@@ -11,6 +11,7 @@
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
   let current = null;
+  let loading;
 
   const post = () => {
     if (current) fetch(`${agent}/spotify-lyrics`, { method: "POST", mode: "no-cors", body: JSON.stringify(current) });
@@ -50,6 +51,7 @@
   const load = async () => {
     current = null;
     const item = playingItem();
+    loading = item?.uri;
     if (!item) return;
     const stale = () => playingItem()?.uri !== item.uri;
     const send = (lyrics, source) => {
@@ -98,8 +100,9 @@
     }
     if (playing && at - movedAt > 500) onState = true;
     else if (freshRun >= 3) onState = false;
-    if ((onState || Spicetify.Platform.PlaybackAPI?._isLocal === false) && playing && state) held = { position: state.positionAsOfTimestamp, at: state.timestamp, uri, playing };
-    else if (!held || held.position !== value || held.uri !== uri || !playing || !held.playing) held = { position: value, at, uri, playing };
+    if (state && !playing) held = { position: state.positionAsOfTimestamp, at, uri, playing };
+    else if (state && (onState || Spicetify.Platform.PlaybackAPI?._isLocal === false)) held = { position: state.positionAsOfTimestamp, at: state.timestamp, uri, playing };
+    else if (!held || held.position !== value || held.uri !== uri || !held.playing) held = { position: value, at, uri, playing };
   };
 
   const syncRemote = async () => {
@@ -124,6 +127,8 @@
     } catch {
       return;
     }
+    if (!reply.lyrics && current) post();
+    else if (!reply.lyrics && loading !== item.uri) load();
     for (const command of reply.commands) {
       if (Spicetify.Player.getHeart() !== (command === "like")) Spicetify.Player.toggleHeart();
     }
@@ -143,7 +148,6 @@
   };
 
   Spicetify.Player.addEventListener("songchange", load);
-  setInterval(post, 10000);
   setInterval(syncRemote, 1000);
   load();
   follow();

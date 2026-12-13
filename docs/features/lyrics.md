@@ -27,6 +27,19 @@ The extension reads the lyrics Spicy Lyrics keeps in Spotify's cache storage (`S
 
 A silence of 3 seconds or more between lines, or before the first line, shows three dots.
 
+## Motion
+
+The lyrics move the way Spicy Lyrics moves them in Spotify.
+
+| Element | Behaviour |
+| :--- | :--- |
+| Word | Rests at 95% size, swells to 104% while it is sung and settles at full size on a spring, with a soft glow while sung |
+| Held note | A syllable held for a second or more lights up letter by letter, each letter swelling to 117.5% |
+| Line | The current line is sharp and full size. Other lines sit at 95%, dimmed, and blur more the further they are from the current line |
+| Interlude | The three dots appear only while the interlude plays, light up one after another, then swell and vanish before the next line |
+
+Letter-by-letter notes apply to left-to-right text with per-syllable timing.
+
 Podcast episodes, local files without lyrics, tracks with no lyrics and Spotify without the extension show the media card. Without the extension the card appears after 8 seconds.
 
 ## Timing
