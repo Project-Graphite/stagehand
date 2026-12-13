@@ -46,6 +46,7 @@ export const settingsIndex: SettingsEntry[] = [
   { tab: 'white', section: 'Case', label: 'Case', description: 'Each lighting device in the case, so white looks the same on all of them.', keywords: 'white balance calibrate warm cool fans strips correction' },
   { tab: 'white', section: 'Case', label: 'Show white', description: 'Lights it in plain white so you can compare it with the case while you adjust.', keywords: 'preview compare calibration' },
   { tab: 'white', section: 'Keyboard', label: 'Keyboard', description: "Red switches tint the keyboard's white warm. Make it cooler or lower the red to match the case.", keywords: 'white warm cool red green blue tint correction' },
+  { tab: 'white', section: 'Dim keyboard', label: 'Dim keyboard', description: "The keyboard's white shifts as it dims. Tune it again here at half brightness.", keywords: 'white warm cool red green blue tint correction dimmed low brightness' },
   { tab: 'white', section: 'Mic', label: 'Mic', description: "For a ring whose factory white is off. Applies to whites Stagehand draws on the mic.", keywords: 'white warm cool red green blue tint correction ring', needs: 'micLights' },
 
   { tab: 'advanced', section: 'Lyrics screen', label: 'Screen', description: 'Ultra-wide screens are found automatically.', keywords: 'display monitor second lyrics choose' },

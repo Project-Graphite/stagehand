@@ -47,7 +47,7 @@ const settings: Settings = {
   CalibrateWhite: false,
   CaseWhite: [],
   MicLight: { Mode: 'Off', Colour: '#FFFFFF', Brightness: 100, OffWithCase: true, FollowGlitch: true, FollowMusic: true, Warmth: 0, Red: 100, Green: 100, Blue: 100 },
-  KeyboardLight: { Mode: 'Off', Effect: 1, Speed: 50, Colour: '#FFFFFF', Brightness: 100, OffWithCase: true, FollowGlitch: true, FollowMusic: true, Warmth: 0, Red: 100, Green: 100, Blue: 100 },
+  KeyboardLight: { Mode: 'Off', Effect: 1, Speed: 50, Colour: '#FFFFFF', Brightness: 100, OffWithCase: true, FollowGlitch: true, FollowMusic: true, Warmth: 0, Red: 100, Green: 100, Blue: 100, DimWhite: null },
   WhitePreview: '',
   Backdrop: { Background: 'Plain', MediaPath: '', MediaZoom: 1, MediaFocusX: 0.5, MediaFocusY: 0.5, WallpaperFile: '', Blur: 0, Brightness: 1, Saturation: 1 },
   BackdropMigrated: true,

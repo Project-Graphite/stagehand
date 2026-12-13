@@ -46,6 +46,8 @@ Ambient lighting takes the case lights' colours from the edges of a monitor: the
 
 `CalibrateWhite` applies a per-device correction so white matches across the case. The **White correction** tab lists each case device, the keyboard and the microphone. The preview lights the whole case in plain white while it is open. A profile's own colour correction applies on top.
 
+The keyboard has a second correction, **Dim keyboard**, because its white shifts as it dims. It is tuned at half brightness, applies at half brightness and below, and blends into the main keyboard correction between half and full brightness.
+
 ## Limits
 
 - Lighting control needs L-Connect 3 x OpenRGB running. After a replug, sleep or L-Connect restart, Stagehand reconnects and reapplies the lighting.

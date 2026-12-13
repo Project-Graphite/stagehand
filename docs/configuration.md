@@ -114,7 +114,7 @@ Writes go to a temporary file and replace the original, which is kept as `<name>
 | `MicLight` | object | see below | Microphone lighting |
 | `KeyboardLight` | object | see below | Keyboard lighting |
 
-`MicLight` and `KeyboardLight` share these fields: `Mode`, `Colour` (default `#FFFFFF`), `Brightness` (`100`), `OffWithCase` (`true`), `FollowGlitch` (`true`), `FollowMusic` (`true`), `Warmth` (`0`), `Red`, `Green` and `Blue` (`100` each). `MicLight.Mode` is `Off`, `Colour` or `Case` and defaults to `Off`. `KeyboardLight` also holds `Effect` (`1`) and `Speed` (`50`), and its `Mode` defaults to `Off`.
+`MicLight` and `KeyboardLight` share these fields: `Mode`, `Colour` (default `#FFFFFF`), `Brightness` (`100`), `OffWithCase` (`true`), `FollowGlitch` (`true`), `FollowMusic` (`true`), `Warmth` (`0`), `Red`, `Green` and `Blue` (`100` each). `MicLight.Mode` is `Off`, `Colour` or `Case` and defaults to `Off`. `KeyboardLight` also holds `Effect` (`1`) and `Speed` (`50`), and its `Mode` defaults to `Off`. Its `DimWhite` (default `null`) is a second set of `Warmth`, `Red`, `Green` and `Blue` for half brightness and below; `null` keeps the one correction at every brightness.
 
 ### Scenes and backdrop
 

@@ -42,6 +42,7 @@ export interface KeyboardLight extends LightCorrection {
   OffWithCase: boolean;
   FollowGlitch: boolean;
   FollowMusic: boolean;
+  DimWhite: LightCorrection | null;
 }
 
 export interface KeyboardState {
@@ -164,7 +165,7 @@ export interface Settings {
   CaseWhite: DeviceWhite[];
   MicLight: MicLight;
   KeyboardLight: KeyboardLight;
-  WhitePreview: '' | 'Case' | 'Mic' | 'Keyboard';
+  WhitePreview: '' | 'Case' | 'Mic' | 'Keyboard' | 'KeyboardDim';
   Backdrop: Backdrop;
   BackdropMigrated: boolean;
   TransitionSeconds: number;

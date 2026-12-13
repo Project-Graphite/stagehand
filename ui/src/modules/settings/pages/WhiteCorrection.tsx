@@ -65,20 +65,35 @@ export function WhiteCorrection() {
   useEffect(() => () => void (previewing.current && update({ WhitePreview: '' })), []);
   useEffect(() => void (caseState.available && host.call('white.calibration').then(setCalibration, () => setCalibration([]))), [caseState.available]);
 
+  const keyboard = settings.KeyboardLight;
+  const dimWhite: LightCorrection = keyboard.DimWhite ?? { Warmth: keyboard.Warmth, Red: keyboard.Red, Green: keyboard.Green, Blue: keyboard.Blue };
+  const withDimWhite = (patch: Partial<LightCorrection>) => ({ KeyboardLight: { ...keyboard, DimWhite: { ...dimWhite, ...patch } } });
+
   return (
     <>
       <Note>Balances every colour against the device's corrected white, so white, cyan and pale colours look the same on every device. Pure red, green and blue stay as they are. Moving case effects use each device's closest warm/cool instead, so they stay in one strip and in step. The mic's own built-in effects run inside the mic and stay as they are.</Note>
       {caseState.available && calibration && <CaseWhite calibration={calibration} />}
       {app.keyboard && (
-        <WhiteSection
-          description="Red switches tint the keyboard's white warm. Make it cooler or lower the red to match the case."
-          light={settings.KeyboardLight}
-          onChange={(patch) => update({ KeyboardLight: { ...settings.KeyboardLight, ...patch } })}
-          onPreview={(patch) => preview({ KeyboardLight: { ...settings.KeyboardLight, ...patch } })}
-          title="Keyboard"
-        >
-          <ShowWhite device="Keyboard" />
-        </WhiteSection>
+        <>
+          <WhiteSection
+            description="Red switches tint the keyboard's white warm. Make it cooler or lower the red to match the case."
+            light={keyboard}
+            onChange={(patch) => update({ KeyboardLight: { ...keyboard, ...patch } })}
+            onPreview={(patch) => preview({ KeyboardLight: { ...keyboard, ...patch } })}
+            title="Keyboard"
+          >
+            <ShowWhite device="Keyboard" />
+          </WhiteSection>
+          <WhiteSection
+            description="The keyboard's white shifts as it dims. Tune it again here at half brightness. It applies at half brightness and below, and blends into the correction above as the keyboard gets brighter."
+            light={dimWhite}
+            onChange={(patch) => update(withDimWhite(patch))}
+            onPreview={(patch) => preview(withDimWhite(patch))}
+            title="Dim keyboard"
+          >
+            <ShowWhite description="Lights it in plain white at half brightness while you adjust. Turns off when you leave this tab." device="KeyboardDim" />
+          </WhiteSection>
+        </>
       )}
       {app.micLights && (
         <WhiteSection

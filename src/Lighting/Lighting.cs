@@ -78,7 +78,7 @@ namespace Stagehand
 
         public KeyboardLight Over(KeyboardLight light)
         {
-            var shown = new KeyboardLight { OffWithCase = light.OffWithCase, Warmth = light.Warmth, Red = light.Red, Green = light.Green, Blue = light.Blue };
+            var shown = new KeyboardLight { OffWithCase = light.OffWithCase, Warmth = light.Warmth, Red = light.Red, Green = light.Green, Blue = light.Blue, DimWhite = light.DimWhite };
             ApplyTo(shown);
             return shown;
         }
