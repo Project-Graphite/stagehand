@@ -9,7 +9,7 @@ The listener is local only and has no authentication. Requests are accepted by o
 | Method | Path | Caller | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/spotify-lyrics` | Spicetify extension | Sends the lyrics of the current Spotify item: `Title`, `Artist`, `Source` (`Spicy Lyrics` or `Spotify`) and `Lyrics`, an object in Spicy Lyrics' format (`Type` is `Syllable`, `Line` or `Static`), or `null` when there are none. Returns `204` |
-| `POST` | `/spotify-state` | Spicetify extension | Sends Spotify's playback state: `Title`, `Artist`, `Playing`, `Position` (milliseconds) and `At` (the Unix time in milliseconds the position was true), `Liked` and `Queue`. Returns `{"commands": [...]}` with the pending command, if any |
+| `POST` | `/spotify-state` | Spicetify extension | Sends Spotify's playback state: `Title`, `Artist`, `Playing`, `Position` (milliseconds) and `At` (the Unix time in milliseconds the position was true), `Liked` and `Queue`. Returns `{"commands": [...], "lyrics": true}`: the pending command, if any, and whether the agent already holds lyrics for that title and artist. The extension sends its lyrics again when `lyrics` is `false` |
 | `GET` | `/spotify-remote` | Settings app | Returns the latest Spotify state as JSON, or `null` when it is stale |
 | `POST` | `/spotify-command` | Settings app | Queues a command for the extension; the body is `like` or `unlike`. Returns `204`; any other command returns `400` |
 | `POST` | `/preview` | Settings app | Applies a live preview to the hardware before a change is saved. Returns `204` |

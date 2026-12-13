@@ -15,6 +15,55 @@ using System.Windows.Threading;
 
 namespace Stagehand
 {
+    sealed class Spring
+    {
+        readonly double frequency, damping;
+        double velocity;
+        public double Value, Goal;
+
+        public Spring(double value, double frequency, double damping)
+        {
+            Value = Goal = value;
+            this.frequency = frequency * 2 * Math.PI;
+            this.damping = damping;
+        }
+
+        public bool Resting => Math.Abs(Value - Goal) < 0.0005 && Math.Abs(velocity) < 0.005;
+
+        public void Snap()
+        {
+            Value = Goal;
+            velocity = 0;
+        }
+
+        public void Step(double dt)
+        {
+            var root = Math.Sqrt(1 - damping * damping);
+            var decay = Math.Exp(-damping * frequency * dt);
+            double cos = Math.Cos(dt * frequency * root), sin = Math.Sin(dt * frequency * root) / root;
+            var offset = Value - Goal;
+            Value = (offset * (cos + sin * damping) + velocity * sin / frequency) * decay + Goal;
+            velocity = (velocity * (cos - sin * damping) - offset * sin * frequency) * decay;
+        }
+    }
+
+    sealed class WordMotion
+    {
+        public static readonly WordMotion Word = new WordMotion { Peak = 1.04, Rise = 1.0 / 60, ScaleDamping = 0.64, RiseDamping = 0.52, GlowReach = 5, GlowSpread = 2.5, GlowStrength = 0.35 };
+        public static readonly WordMotion Letter = new WordMotion { Peak = 1.175, Rise = 1.0 / 56, ScaleDamping = 0.8, RiseDamping = 0.75, GlowReach = 5, GlowSpread = 10, GlowStrength = 0.8 };
+
+        public const double Rest = 0.95, Sink = 0.01;
+        public double Peak, Rise, ScaleDamping, RiseDamping, GlowReach, GlowSpread, GlowStrength;
+
+        static double Between(double progress, double from, double to, double start, double end) => start + (end - start) * (progress - from) / (to - from);
+
+        public double ScaleAt(double progress) => progress < 0.7 ? Between(progress, 0, 0.7, Rest, Peak) : Between(progress, 0.7, 1, Peak, 1);
+
+        public double RiseAt(double progress) => progress < 0.9 ? Between(progress, 0, 0.9, Sink, -Rise) : Between(progress, 0.9, 1, -Rise, 0);
+
+        public static double GlowAt(double progress) => progress < 0.15 ? progress / 0.15 : progress < 0.6 ? 1 : Between(progress, 0.6, 1, 1, 0);
+    }
+
     sealed class WordView
     {
         public LyricWord Word;
@@ -23,6 +72,9 @@ namespace Stagehand
         public GradientStop LitEdge;
         public GradientStop DimEdge;
         public TranslateTransform Lift;
+        public ScaleTransform Zoom;
+        public WordMotion Motion;
+        public Spring Scale, Rise, Glow;
     }
 
     sealed class LineView
@@ -34,6 +86,7 @@ namespace Stagehand
         public Bubble Bubble;
         public BlurEffect Blur;
         public ScaleTransform Scale;
+        public ScaleTransform Fold;
         public double Opacity;
         public double BlurRadius;
         public double Top;
@@ -42,47 +95,50 @@ namespace Stagehand
 
     sealed class Bubble
     {
-        public Border Pill;
+        public StackPanel Pill;
         public ScaleTransform Scale;
         public List<Ellipse> Dots = new List<Ellipse>();
+        readonly List<TranslateTransform> lifts = new List<TranslateTransform>();
+        readonly List<ScaleTransform> zooms = new List<ScaleTransform>();
+        readonly DropShadowEffect glow;
+        readonly double dotSize;
 
         public Bubble(double dotSize)
         {
+            this.dotSize = dotSize;
             Scale = new ScaleTransform(1, 1);
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Effect = new DropShadowEffect { Color = Graphite.Ink, BlurRadius = dotSize * 0.9, ShadowDepth = 0, Opacity = 0.55, RenderingBias = RenderingBias.Performance } };
+            glow = new DropShadowEffect { Color = Graphite.Ink, BlurRadius = dotSize * 0.9, ShadowDepth = 0, Opacity = 0, RenderingBias = RenderingBias.Performance };
+            Pill = new StackPanel { Orientation = Orientation.Horizontal, Effect = glow, HorizontalAlignment = HorizontalAlignment.Left, RenderTransformOrigin = new Point(0, 0.5), RenderTransform = Scale };
             for (int i = 0; i < 3; i++)
             {
-                var dot = new Ellipse { Width = dotSize, Height = dotSize, Fill = Graphite.Brush(Graphite.Ink), Margin = new Thickness(i == 0 ? 0 : dotSize * 0.55, 0, 0, 0), RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 1) };
-                row.Children.Add(dot);
+                var zoom = new ScaleTransform(0.75, 0.75);
+                var lift = new TranslateTransform();
+                var dot = new Ellipse
+                {
+                    Width = dotSize, Height = dotSize, Fill = Graphite.Brush(Graphite.Ink), Opacity = 0.35, Margin = new Thickness(i == 0 ? 0 : dotSize * 0.45, 0, 0, 0),
+                    RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { zoom, lift } }
+                };
+                Pill.Children.Add(dot);
                 Dots.Add(dot);
+                zooms.Add(zoom);
+                lifts.Add(lift);
             }
-            Pill = new Border
-            {
-                Child = row,
-                CornerRadius = new CornerRadius(dotSize * 1.6),
-                Padding = new Thickness(dotSize * 1.25, dotSize * 0.8, dotSize * 1.25, dotSize * 0.8),
-                Background = Graphite.Glass(0x1F, 0x08),
-                BorderBrush = Graphite.Brush(Graphite.Ink, 0x30),
-                BorderThickness = new Thickness(1),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                RenderTransformOrigin = new Point(0.15, 0.5),
-                RenderTransform = Scale
-            };
         }
 
         public void Animate(double progress, double now)
         {
-            var pop = progress > 0.92 ? (progress - 0.92) / 0.08 : 0;
-            var breathe = 1 + 0.035 * Math.Sin(now * 2.6);
-            Scale.ScaleX = Scale.ScaleY = breathe * (1 + 0.14 * Graphite.Settle(pop));
-            Pill.Opacity = 1 - Graphite.Settle(pop);
+            var pop = progress > 0.94 ? (progress - 0.94) / 0.06 : 0;
+            Scale.ScaleX = Scale.ScaleY = (1 + 0.03 * Math.Sin(now * 2.2)) * (1 + 0.15 * Math.Sin(Math.PI * pop)) * (1 - Graphite.Settle(Math.Max(0, pop * 2 - 1)));
+            var lit = 0.0;
             for (int i = 0; i < Dots.Count; i++)
             {
-                var lit = Math.Max(0, Math.Min(1, progress * 3.2 - i));
-                Dots[i].Opacity = 0.22 + 0.78 * lit;
-                var dotScale = (ScaleTransform)Dots[i].RenderTransform;
-                dotScale.ScaleX = dotScale.ScaleY = 0.78 + 0.3 * lit + 0.06 * Math.Sin(now * 3.4 + i * 0.7) * lit;
+                var sung = Math.Max(0, Math.Min(1, progress * 3 - i));
+                lit += sung / Dots.Count;
+                Dots[i].Opacity = 0.35 + 0.65 * Math.Min(1, sung / 0.6);
+                zooms[i].ScaleX = zooms[i].ScaleY = sung < 0.7 ? 0.75 + 0.3 * Graphite.Settle(sung / 0.7) : 1.05 - 0.05 * (sung - 0.7) / 0.3;
+                lifts[i].Y = -0.36 * dotSize * (sung < 0.9 ? Graphite.Settle(sung / 0.9) : 1 - (sung - 0.9) / 0.1);
             }
+            glow.Opacity = 0.6 * lit;
         }
     }
 
@@ -157,6 +213,7 @@ namespace Stagehand
         static readonly MeterLook PanelLook = new MeterLook { LabelColor = Soft, LabelSize = 24, ValueSize = 44, DetailSize = 18, BarHeight = 8 };
         const double DetailsInner = StatsWidth - 56;
         const double MediaArtHeight = 320, MediaEdge = 72, LoadingSeconds = 8;
+        const double HeldSeconds = 1, HeldTail = 0.25, IdleLineScale = 0.95, BlurPerLine = 0.028, BlurLines = 5.465;
 
         readonly Settings settings;
         readonly NowPlayingWatcher watcher = new NowPlayingWatcher();
@@ -1251,22 +1308,45 @@ namespace Stagehand
                 }
                 var space = char.IsWhiteSpace(word.Text.LastOrDefault());
                 var forward = wordDirection == FlowDirection.LeftToRight;
-                var litStart = new GradientStop(highlight, 0);
-                var lit = new GradientStop(highlight, 0);
-                var dim = new GradientStop(inactive, 0);
-                var brush = new LinearGradientBrush(new GradientStopCollection { litStart, lit, dim, new GradientStop(inactive, 1) }, new Point(forward ? 0 : 1, 0), new Point(forward ? 1 : 0, 0));
-                var lift = new TranslateTransform();
-                var block = new TextBlock
+                var held = lineView.Line.WordTimed && forward && word.End - word.Start >= HeldSeconds;
+                var pieces = held ? Letters(word) : new List<LyricWord> { word };
+                var motion = pieces.Count > 1 ? WordMotion.Letter : WordMotion.Word;
+                foreach (var piece in pieces)
                 {
-                    Text = word.Text.TrimEnd(), FontFamily = font, FontSize = size, FontWeight = FontWeights.Bold, Foreground = brush, RenderTransform = lift,
-                    Margin = run == null ? new Thickness(0, 0, space ? gap : 0, 0) : new Thickness(runFirst != null && previousSpace ? gap : 0, 0, 0, 0)
-                };
-                (run ?? panel).Children.Add(block);
-                if (run != null && runFirst == null) runFirst = block;
+                    var litStart = new GradientStop(highlight, 0);
+                    var lit = new GradientStop(highlight, 0);
+                    var dim = new GradientStop(inactive, 0);
+                    var brush = new LinearGradientBrush(new GradientStopCollection { litStart, lit, dim, new GradientStop(inactive, 1) }, new Point(forward ? 0 : 1, 0), new Point(forward ? 1 : 0, 0));
+                    var lift = new TranslateTransform(0, WordMotion.Sink * size);
+                    var zoom = new ScaleTransform(WordMotion.Rest, WordMotion.Rest);
+                    var last = piece == pieces[pieces.Count - 1];
+                    var block = new TextBlock
+                    {
+                        Text = piece.Text.TrimEnd(), FontFamily = font, FontSize = size, FontWeight = FontWeights.Bold, Foreground = brush,
+                        RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { zoom, lift } },
+                        Margin = run == null ? new Thickness(0, 0, space && last ? gap : 0, 0) : new Thickness(runFirst != null && previousSpace ? gap : 0, 0, 0, 0)
+                    };
+                    (run ?? panel).Children.Add(block);
+                    if (run != null && runFirst == null) runFirst = block;
+                    lineView.Words.Add(new WordView
+                    {
+                        Word = piece, Block = block, LitStart = litStart, LitEdge = lit, DimEdge = dim, Lift = lift, Zoom = zoom, Motion = motion,
+                        Scale = new Spring(WordMotion.Rest, 0.88, motion.ScaleDamping), Rise = new Spring(WordMotion.Sink, 1.45, motion.RiseDamping), Glow = new Spring(0, 1.18, 0.56)
+                    });
+                }
                 previousSpace = space;
-                lineView.Words.Add(new WordView { Word = word, Block = block, LitStart = litStart, LitEdge = lit, DimEdge = dim, Lift = lift });
             }
             return panel;
+        }
+
+        static List<LyricWord> Letters(LyricWord word)
+        {
+            var letters = new List<string>();
+            var elements = System.Globalization.StringInfo.GetTextElementEnumerator(word.Text.TrimEnd());
+            while (elements.MoveNext()) letters.Add((string)elements.Current);
+            if (letters.Count < 2) return new List<LyricWord> { word };
+            var each = (word.End - HeldTail - word.Start) / letters.Count;
+            return letters.Select((letter, index) => new LyricWord { Text = letter, Start = word.Start + index * each, End = word.Start + (index + 1) * each }).ToList();
         }
 
         void BuildLines(List<LyricLine> source)
@@ -1281,14 +1361,16 @@ namespace Stagehand
             lines = new List<LineView>();
             foreach (var line in source)
             {
-                var lineView = new LineView { Line = line, Blur = new BlurEffect { RenderingBias = RenderingBias.Performance }, Scale = new ScaleTransform(0.96, 0.96) };
+                var lineView = new LineView { Line = line, Blur = new BlurEffect { RenderingBias = RenderingBias.Performance }, Scale = new ScaleTransform(IdleLineScale, IdleLineScale) };
                 var alignment = line.Opposite ? otherSide : songAlignment;
                 if (line.IsGap)
                 {
-                    lineView.Bubble = new Bubble(15 * LyricScale);
-                    lineView.Bubble.Pill.Margin = songAlignment == HorizontalAlignment.Right ? new Thickness(0, 6, 22, 30) : new Thickness(2, 6, 0, 30);
+                    lineView.Bubble = new Bubble(20 * LyricScale);
+                    lineView.Bubble.Pill.Margin = songAlignment == HorizontalAlignment.Right ? new Thickness(0, 22 * LyricScale, 30, 40 * LyricScale) : new Thickness(10, 22 * LyricScale, 0, 40 * LyricScale);
                     lineView.Bubble.Pill.HorizontalAlignment = songAlignment;
+                    lineView.Bubble.Pill.RenderTransformOrigin = new Point(songAlignment == HorizontalAlignment.Right ? 1 : songAlignment == HorizontalAlignment.Center ? 0.5 : 0, 0.5);
                     lineView.Element = lineView.Bubble.Pill;
+                    lineView.Fold = new ScaleTransform(1, 0);
                 }
                 else
                 {
@@ -1321,10 +1403,10 @@ namespace Stagehand
                         container.Children.Add(new TextBlock { Text = romanized, FontFamily = LyricFont, FontSize = 25 * LyricScale, Foreground = Graphite.Brush(Graphite.Ink, 0xB4), TextWrapping = TextWrapping.Wrap, Width = lyricsWidth - 20, TextAlignment = alignment == HorizontalAlignment.Center ? TextAlignment.Center : alignment == HorizontalAlignment.Right ? TextAlignment.Right : TextAlignment.Left, Margin = new Thickness(2, 2, alignment == HorizontalAlignment.Right ? 20 : 0, 0) });
                     lineView.Element = container;
                 }
-                if (lineView.Bubble != null) lineView.Element.RenderTransform = null;
                 lineView.Host = new Border
                 {
                     Child = lineView.Element,
+                    LayoutTransform = lineView.Fold,
                     CacheMode = lineCache,
                     RenderTransformOrigin = new Point(alignment == HorizontalAlignment.Center ? 0.5 : alignment == HorizontalAlignment.Right ? 1 : 0, 0.5),
                     RenderTransform = lineView.Scale
@@ -1350,9 +1432,6 @@ namespace Stagehand
             }
             layoutDirty = false;
         }
-
-        static double TargetOpacity(int distance) => distance == 0 ? 1 : distance == 1 ? 0.72 : distance == 2 ? 0.5 : distance == 3 ? 0.36 : 0.24;
-        static double TargetBlur(int distance) => distance == 0 ? 0 : distance == 1 ? 0.6 : distance == 2 ? 1.8 : distance == 3 ? 3 : 4.5;
 
         void OnFrame(object sender, EventArgs e)
         {
@@ -1449,22 +1528,32 @@ namespace Stagehand
                 var isCurrent = i == current;
                 var visible = distance <= settings.LyricVisibleLines;
                 lineView.Host.Visibility = visible ? Visibility.Visible : Visibility.Hidden;
-                var cache = visible && !isCurrent ? lineCache : null;
+                if (lineView.Fold != null)
+                {
+                    var open = snapLines || !visible ? (isCurrent ? 1 : 0) : Glide(lineView.Fold.ScaleY, isCurrent ? 1 : 0, dt, 9 * settings.LyricAnimation, 0.004);
+                    if (open != lineView.Fold.ScaleY)
+                    {
+                        lineView.Fold.ScaleY = open;
+                        layoutDirty = true;
+                    }
+                }
+                var cache = visible && !isCurrent && (snapLines || lineView.Words.All(word => word.Scale.Resting && word.Rise.Resting && word.Glow.Resting)) ? lineCache : null;
                 if (lineView.Host.CacheMode != cache) lineView.Host.CacheMode = cache;
                 if (!visible) continue;
-                var opacity = unsynced ? (distance <= 2 ? 0.82 : 0.45) : TargetOpacity(distance);
-                var blur = unsynced ? 0 : TargetBlur(distance);
-                lineView.Opacity = snapLines ? opacity : Glide(lineView.Opacity, opacity, dt, 7 * settings.LyricAnimation);
+                var resting = lineView.Bubble != null && !isCurrent;
+                var opacity = unsynced ? (distance <= 2 ? 0.82 : 0.45) : isCurrent ? 1 : resting ? 0 : i < current ? 0.5 : 0.9;
+                var blur = unsynced ? 0 : BlurPerLine * 50 * LyricScale * Math.Min(distance, BlurLines);
+                lineView.Opacity = snapLines || resting ? opacity : Glide(lineView.Opacity, opacity, dt, 7 * settings.LyricAnimation);
                 lineView.BlurRadius = snapLines ? blur : Glide(lineView.BlurRadius, blur, dt, 7 * settings.LyricAnimation, 0.03);
                 lineView.Host.Opacity = lineView.Opacity;
                 lineView.Blur.Radius = lineView.BlurRadius;
                 var effect = lineView.BlurRadius > 0.05 ? lineView.Blur : null;
                 if (lineView.Element.Effect != effect) lineView.Element.Effect = effect;
-                var emphasis = unsynced || isCurrent ? 1 : 0.96;
+                var emphasis = unsynced || isCurrent ? 1 : IdleLineScale;
                 lineView.Scale.ScaleX = lineView.Scale.ScaleY = snapLines ? emphasis : Glide(lineView.Scale.ScaleX, emphasis, dt, 8 * settings.LyricAnimation, 0.0005);
                 if (lineView.Bubble != null) lineView.Bubble.Animate(isCurrent ? Clamp((t - lineView.Line.Start) / Math.Max(0.1, lineView.Line.End - lineView.Line.Start)) : 0, isCurrent ? now : 0);
-                else if (unsynced) AnimateWords(lineView, t, false, true, true);
-                else AnimateWords(lineView, t, isCurrent, i < current, !lineView.Line.WordTimed && settings.Highlight == "Lines");
+                else if (unsynced) AnimateWords(lineView, t, false, true, true, dt);
+                else AnimateWords(lineView, t, isCurrent, i < current, !lineView.Line.WordTimed && settings.Highlight == "Lines", dt);
             }
 
             var focus = lines[Math.Max(0, current)];
@@ -1539,32 +1628,47 @@ namespace Stagehand
             if (playGlyph.Data != shape) playGlyph.Data = shape;
         }
 
-        void AnimateWords(LineView lineView, double t, bool isCurrent, bool isPast, bool wholeLine)
+        void AnimateWords(LineView lineView, double t, bool isCurrent, bool isPast, bool wholeLine, double dt)
         {
             var lineProgress = isCurrent ? Graphite.Settle(Clamp((t - lineView.Line.Start) / 0.35)) : isPast ? 1 : 0;
+            var timed = lineView.Line.WordTimed && !wholeLine;
+            var shine = settings.LyricGlow;
             foreach (var w in lineView.Words)
             {
                 var progress = wholeLine ? lineProgress : isCurrent ? Clamp((t - w.Word.Start) / Math.Max(0.05, w.Word.End - w.Word.Start)) : isPast ? 1 : 0;
-                var edge = wholeLine ? (progress > 0 ? 1.2 : -0.2) : progress * 1.25 - 0.12;
+                var edge = wholeLine ? (progress > 0 ? 1.2 : -0.2) : progress * 1.2 - 0.2;
                 w.LitEdge.Offset = Clamp(edge);
-                w.DimEdge.Offset = Clamp(edge + 0.12);
+                w.DimEdge.Offset = Clamp(edge + 0.2);
                 w.Block.Opacity = wholeLine && isCurrent ? 0.55 + 0.45 * progress : 1;
-                var timed = lineView.Line.WordTimed;
-                var swell = isCurrent ? (wholeLine ? 0.4 * progress : (timed ? 1 : 0.4) * Math.Sin(Math.PI * progress)) : 0;
-                w.Lift.Y = wholeLine || !timed ? 0 : -4 * swell;
-                if (isCurrent && progress > 0 && (wholeLine || progress < 1))
+                var singing = isCurrent && progress > 0 && progress < 1;
+                w.Scale.Goal = !timed ? 1 : singing ? w.Motion.ScaleAt(progress) : progress >= 1 ? 1 : WordMotion.Rest;
+                w.Rise.Goal = !timed ? 0 : singing ? w.Motion.RiseAt(progress) : progress >= 1 ? 0 : WordMotion.Sink;
+                w.Glow.Goal = !isCurrent ? 0 : wholeLine ? 0.4 * progress : singing ? (timed ? 1 : 0.4) * WordMotion.GlowAt(progress) : 0;
+                Drive(w.Scale, dt);
+                Drive(w.Rise, dt);
+                Drive(w.Glow, dt);
+                w.Zoom.ScaleX = w.Zoom.ScaleY = w.Scale.Value;
+                w.Lift.Y = w.Rise.Value * w.Block.FontSize;
+                var lit = Math.Max(0, w.Glow.Value);
+                if (lit > 0.01)
                 {
                     var glow = w.Block.Effect as DropShadowEffect;
-                    if (glow == null) w.Block.Effect = glow = new DropShadowEffect { ShadowDepth = 0, Color = Graphite.Ink, BlurRadius = 22, RenderingBias = RenderingBias.Performance };
-                    var shine = settings.LyricGlow;
-                    if (shine > 0)
-                    {
-                        glow.Color = highlight;
-                        glow.BlurRadius = 22 + 20 * shine;
-                    }
-                    glow.Opacity = Math.Min(1, (wholeLine ? 0.16 + 0.6 * swell : 0.76 * swell) * (1 + 2 * shine));
+                    if (glow == null) w.Block.Effect = glow = new DropShadowEffect { ShadowDepth = 0, RenderingBias = RenderingBias.Performance };
+                    glow.Color = shine > 0 ? highlight : Graphite.Ink;
+                    glow.BlurRadius = (w.Motion.GlowReach + w.Motion.GlowSpread * lit) * w.Block.FontSize / 56 * (1 + shine);
+                    glow.Opacity = Math.Min(1, w.Motion.GlowStrength * lit * (1 + 2 * shine));
                 }
                 else if (w.Block.Effect != null) w.Block.Effect = null;
+            }
+        }
+
+        void Drive(Spring spring, double dt)
+        {
+            if (snapLines || spring.Resting) spring.Snap();
+            else
+            {
+                spring.Step(dt);
+                moving = true;
             }
         }
 

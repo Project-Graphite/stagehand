@@ -74,6 +74,33 @@ namespace Stagehand.Tests
                 Check.Near(55, result.Lines[1].Start, 0.0001, "second line start");
             });
 
+            Add("a word's spring overshoots its goal, then rests exactly on it", () =>
+            {
+                var spring = new Spring(WordMotion.Rest, 0.88, 0.64) { Goal = 1 };
+                var highest = 0.0;
+                for (var frame = 0; frame < 600 && !spring.Resting; frame++)
+                {
+                    spring.Step(1.0 / 60);
+                    highest = Math.Max(highest, spring.Value);
+                }
+                Check.True(highest > 1.001 && highest < 1.02, "overshoot of " + highest);
+                Check.True(spring.Resting, "the spring comes to rest");
+                spring.Snap();
+                Check.Equal(1.0, spring.Value, "resting value");
+            });
+
+            Add("a sung word swells past full size and a held letter swells further", () =>
+            {
+                Check.Near(WordMotion.Rest, WordMotion.Word.ScaleAt(0), 0.0001, "unsung size");
+                Check.Near(1.04, WordMotion.Word.ScaleAt(0.7), 0.0001, "word peak");
+                Check.Near(1.175, WordMotion.Letter.ScaleAt(0.7), 0.0001, "letter peak");
+                Check.Near(1, WordMotion.Word.ScaleAt(1), 0.0001, "sung size");
+                Check.Near(-1.0 / 60, WordMotion.Word.RiseAt(0.9), 0.0001, "highest point");
+                Check.Near(0, WordMotion.Word.RiseAt(1), 0.0001, "sung height");
+                Check.Near(1, WordMotion.GlowAt(0.3), 0.0001, "glow while sung");
+                Check.Near(0, WordMotion.GlowAt(1), 0.0001, "glow once sung");
+            });
+
             Add("lyrics with nothing to sing count as none", () =>
             {
                 Check.Equal(LyricsKind.None, Parse("{'Type':'Line','Content':[]}").Kind, "empty line lyrics");
