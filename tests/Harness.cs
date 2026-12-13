@@ -39,6 +39,7 @@ namespace Stagehand.Tests
             ColourTests.Register();
             AmbientTests.Register();
             OpenRgbTests.Register();
+            LyricsTests.Register();
             var failed = 0;
             foreach (var test in Cases)
             {

@@ -6,7 +6,7 @@ The settings app has six pages, listed in its sidebar: **Home**, **Screen**, **L
 
 | Feature | Settings page | Page |
 | :--- | :--- | :--- |
-| Lyrics lookup, timing and romanisation | **Screen**, **Settings** | [Lyrics](lyrics.md) |
+| Lyrics sources, timing and romanisation | **Screen**, **Settings** | [Lyrics](lyrics.md) |
 | Scenes, layouts, backgrounds and widgets | **Screen** | [Case screen](case-screen.md) |
 | Profiles, themes, music sync, ambient lighting, white correction | **Lights**, **Settings** | [Lighting](lighting.md) |
 | Lights and screens switches, hotkeys, sleep timer | **Home**, **Lights**, **Settings** | [Case switches](switches.md) |

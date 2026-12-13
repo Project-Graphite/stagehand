@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -11,17 +13,21 @@ namespace Stagehand
     {
         public string Title = "";
         public string Artist = "";
-        public string Lrc = "";
+        public string Source = "";
+        public Dictionary<string, object> Lyrics = null;
+        public string Json;
 
         public bool Matches(TrackInfo track) => SameTrack(Title, Artist, track);
 
         public static bool SameTrack(string title, string artist, TrackInfo track)
         {
-            var simpleArtist = LyricsProvider.Simplify(artist);
-            var trackArtist = LyricsProvider.Simplify(track.Artist);
-            return track.Source == "Spotify" && LyricsProvider.Simplify(track.Title) == LyricsProvider.Simplify(title)
+            var simpleArtist = Simplify(artist);
+            var trackArtist = Simplify(track.Artist);
+            return track.Source == "Spotify" && Simplify(track.Title) == Simplify(title)
                    && trackArtist.Length > 0 && (simpleArtist.Contains(trackArtist) || trackArtist.Contains(simpleArtist));
         }
+
+        static string Simplify(string text) => new string((text ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
 
         public static void Listen(Action<SpotifyLyrics> received)
         {
@@ -64,7 +70,10 @@ namespace Stagehand
             {
                 if (request.HttpMethod == "POST" && fromSpotify && path == "/spotify-lyrics")
                 {
-                    received(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<SpotifyLyrics>(Body(request)));
+                    var body = Body(request);
+                    var lyrics = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<SpotifyLyrics>(body);
+                    lyrics.Json = body;
+                    received(lyrics);
                     context.Response.StatusCode = 204;
                 }
                 else if (request.HttpMethod == "POST" && fromSpotify && path == "/spotify-state")

@@ -126,7 +126,6 @@ The full list of fields is in `src/App/Settings.cs`.
 
 | Address | Direction | Used for |
 | :--- | :--- | :--- |
-| `https://lrclib.net` | Outbound | Lyrics lookup and search |
 | `http://127.0.0.1:11021` | Outbound, local | L-Connect 3's service: lighting, fan and cooler screens, case screen |
 | `127.0.0.1:6742` | Outbound, local | OpenRGB server: live colours |
 | `http://localhost:47820` | Inbound, local | Stagehand's own listener, see [Local HTTP interface](reference/local-http.md) |

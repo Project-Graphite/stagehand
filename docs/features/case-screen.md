@@ -51,6 +51,8 @@ The default scenes are `music` (Music), `idle` (Idle), `game` (Gaming), `clock` 
 
 Widget options include clock 12 or 24-hour display, seconds and date style; which PC stats tiles show (CPU, GPU, VRAM, RAM); cover radius, shadow, title and artist; and which song details show (progress, album, track number); weather condition and range.
 
+The boxed widgets (song details, PC stats and the clock tile) are drawn for reading from a distance: the smallest text is 18 units of the 464-unit canvas height and the main figure is 44 to 96. Each one shrinks to fit its box and never grows past its natural size, so give it a tall box to show it at full size.
+
 PC stats read CPU and RAM from Windows and GPU load, temperature, power and VRAM through NVML, so GPU tiles need an NVIDIA card. The weather widget uses Open-Meteo with the city chosen in the settings app.
 
 ## Backgrounds
@@ -64,9 +66,9 @@ PC stats read CPU and RAM from Windows and GPU load, temperature, power and VRAM
 
 Blur, brightness and saturation apply to every type. The shared backdrop is used by every scene whose `UseSharedBackground` is on; other scenes carry their own background. A scene also has a scrim, a visualizer (`Off`, `Bars`, `Mirror`, `Wave` or `Ribbon`), dimming and an accent colour.
 
-## Now-watching card
+## Media card
 
-While a video plays and lyrics are loading or not found, the lyrics widget shows a now-watching card in place of lyrics. A video for which lyrics are found shows them.
+In a scene with the lyrics widget, anything without lyrics replaces the scene's widgets with a media card: the picture, the source, the title, the artist or channel, and a progress bar when the source reports a duration. That covers browsers, streaming services, video players and any other app, and Spotify items without lyrics. The picture keeps its own shape, from a 2:3 poster to a 16:9 frame; a source that sends no picture shows a play mark in its place. See [Lyrics](lyrics.md) for when lyrics show.
 
 ## Limits
 

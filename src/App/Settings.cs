@@ -129,14 +129,14 @@ namespace Stagehand
         public const string FileName = "lyrics-status.json";
         static readonly string FilePath = Path.Combine(Log.DataDir, FileName);
 
-        public static void Save(string trackKey, string status) =>
-            DataFile.Write(FilePath, new JavaScriptSerializer().Serialize(new Dictionary<string, string> { { "Key", trackKey }, { "Status", status } }));
+        public static void Save(string trackKey, string status, string source) =>
+            DataFile.Write(FilePath, new JavaScriptSerializer().Serialize(new Dictionary<string, string> { { "Key", trackKey }, { "Status", status }, { "Source", source } }));
 
         public static Dictionary<string, string> Load()
         {
             return File.Exists(FilePath)
                 ? DataFile.Read(FilePath, text => new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(text))
-                : new Dictionary<string, string> { { "Key", "" }, { "Status", "" } };
+                : new Dictionary<string, string> { { "Key", "" }, { "Status", "" }, { "Source", "" } };
         }
     }
 

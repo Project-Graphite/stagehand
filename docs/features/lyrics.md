@@ -1,31 +1,42 @@
 # Lyrics
 
-Lyrics are the time-synced lines Stagehand shows on the case screen for the track Windows is playing.
+Lyrics are shown on the case screen for tracks playing in Spotify. Everything else Windows plays shows a [media card](case-screen.md#media-card) with its picture and title.
 
 ## Track detection
 
-Stagehand reads the current track from the Windows media session (`GlobalSystemMediaTransportControlsSessionManager`), which covers any player Windows can see. It prefers the session that is playing and keeps a smoothed playback clock between position updates. Title, artist, album, track number, duration, cover art and source application come from the session.
+Stagehand reads the current track from the Windows media session (`GlobalSystemMediaTransportControlsSessionManager`), which covers any player Windows can see. It prefers the session that is playing. Title, artist, album, track number, duration, cover art and source application come from the session.
 
-A session is treated as a video (`IsVideo`) when Windows reports a video playback type, when the source is a browser with no album and no artwork, or when the artwork is at least 1.25 times wider than tall. While lyrics are loading or not found for a video, the lyrics widget shows a now-watching card. For videos the LRCLIB match tolerates a larger duration gap.
+A session is treated as a video (`IsVideo`) when Windows reports a video playback type, when the source is a browser with no album and no artwork, or when the artwork is at least 1.25 times wider than tall. The media card is labelled `NOW WATCHING` for a video and `NOW PLAYING` otherwise.
 
 ## Sources
 
-| Source | Used when | Notes |
+Lyrics reach the agent only through the Spicetify extension `spicetify/stagehand.js`, which runs inside Spotify. Stagehand itself makes no lyrics request.
+
+| Source | Used when | Timing |
 | :--- | :--- | :--- |
-| Lyrics cache | A `.lrc` file exists for the track | Looked up first, in `%LOCALAPPDATA%\Stagehand\lyrics-cache` |
-| LRCLIB | No cache entry | `https://lrclib.net/api/get`, then `/api/search` with cleaned-up title and artist variants |
-| Spotify through Spicetify | The extension `spicetify/stagehand.js` is installed and the track source is Spotify | The extension posts Spotify's own synced lines to the agent |
+| Spicy Lyrics | [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) is installed in Spotify and has loaded lyrics for the track | Per syllable, per line or none, as Spicy Lyrics has them, with background vocals and the second singer's side |
+| Spotify | Spicy Lyrics is not installed, or has nothing for the track after about 3 seconds | Per line, or none |
 
-LRCLIB lookups time out after 12 seconds. The search variants strip `- Topic` from the artist, bracketed terms such as `official`, `video`, `lyric` or `remaster` from the title, `feat.` suffixes, and use the first listed artist. When several synced versions are found, the one whose line timings agree best with the others is chosen. Results are written to the cache. Instrumental tracks are recorded as `[instrumental]`.
+The extension reads the lyrics Spicy Lyrics keeps in Spotify's cache storage (`SpicyLyrics_LyricsStore…`), so both show the same words and timing. It does not call the Spicy Lyrics service. While Spicy Lyrics is still fetching a track, the extension shows Spotify's lines first and replaces them when Spicy Lyrics' lyrics arrive, checking for up to 20 seconds.
 
-Lines are parsed from LRC, including per-word timing.
+| Lyrics type | Shown as |
+| :--- | :--- |
+| `Syllable` | Each syllable lights up on its own start and end time |
+| `Line` | The highlight sweeps across the line over the line's duration, or the whole line lights up when `Highlight` is `Lines` |
+| `Static` | Unsynced lines, paced evenly across the track |
+
+A silence of 3 seconds or more between lines, or before the first line, shows three dots.
+
+Podcast episodes, local files without lyrics, tracks with no lyrics and Spotify without the extension show the media card. Without the extension the card appears after 8 seconds.
 
 ## Timing
+
+For Spotify the playback clock follows Spotify's own position, which the extension samples four times a second and sends once a second and on every seek, pause or track change. For other players the clock follows the Windows media session.
 
 | Control | Location | Effect |
 | :--- | :--- | :--- |
 | `LyricOffsetSeconds` | **Settings**, **Lyrics screen**, **Lyrics timing** | Global offset, -1 to 1.5 s in steps of 0.05, default 0.1 |
-| Per-song nudge | **Home**, now-playing card, `Lyrics timing for this song` | Steps of 0.1 s, stored per track in `nudges.json` |
+| Per-song nudge | **Home**, now-playing card, `Lyrics timing for this song`, shown while synced lyrics play | Steps of 0.1 s, stored per track in `nudges.json` |
 
 ## Appearance
 
@@ -35,6 +46,6 @@ The **Screen** page, **Lyrics** section sets size, alignment, font, highlight (`
 
 ## Limits
 
-- Only synced lyrics are timed; a track with plain lyrics or none has nothing to follow.
-- The Spicetify extension handles only `spotify:track:` items with synced lyrics; unsynced lyrics are ignored.
+- Lyrics need Spotify with Spicetify and the Stagehand extension. Word-by-word timing also needs Spicy Lyrics.
+- The extension depends on how Spicy Lyrics stores its cache; if a Spicy Lyrics update changes it, Spotify's own lines are used.
 - The agent's listener on port 47820 accepts the extension's posts only from the Spotify web origin. See [Local HTTP interface](../reference/local-http.md).

@@ -283,7 +283,8 @@ setInterval(() => {
     volume,
     spotify: { liked, queue: upNext },
     artwork: null,
-    lyrics: 'Synced',
+    lyrics: 'Words',
+    lyricsSource: 'Spicy Lyrics',
     nudgeSeconds: nudge,
   });
   emit('pc', {

@@ -21,10 +21,10 @@ const WhiteCorrection = lazy(() => import('./WhiteCorrection.tsx').then((module)
 
 const howItWorks = [
   ['Now playing', 'Windows media controls report the song, cover and position from any player, from Spotify to a browser tab.'],
-  ['Lyrics', 'Time-synced lyrics come from LRCLIB, or from Spotify through the Spicetify extension, and are cached on this PC.'],
+  ['Lyrics', 'Lyrics show for Spotify only. The Spicetify extension hands over the word-by-word lyrics Spicy Lyrics has already loaded, or Spotify\'s own lines. Everything else shows its picture and title.'],
   ['PC stats', 'CPU and RAM readings come from Windows, GPU readings from the NVIDIA driver.'],
   ['Case', 'Lights and screens switch through L-Connect 3 on this PC, so it must be running.'],
-  ['Privacy', 'Only the song title, artist, album and length leave this PC, to look up lyrics on LRCLIB.'],
+  ['Privacy', 'Stagehand sends nothing about what you play. Lyrics reach it from Spotify on this PC.'],
 ];
 
 type TabId = 'general' | 'shortcuts' | 'microphone' | 'keyboard' | 'white' | 'advanced' | 'diagnostics' | 'about';
@@ -342,7 +342,7 @@ export function Preferences() {
               <Row hint={detail} key={title} label={title} />
             ))}
             <UpdateRow />
-            <Note>MIT licence. Lyrics come from LRCLIB and belong to their rights holders. Kanji readings are derived from JMdict (EDRDG), CC BY-SA 4.0.</Note>
+            <Note>MIT licence. Lyrics come from Spicy Lyrics and Spotify and belong to their rights holders. Kanji readings are derived from JMdict (EDRDG), CC BY-SA 4.0.</Note>
           </Section>
         )}
       </TabPanel>

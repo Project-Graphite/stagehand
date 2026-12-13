@@ -17,13 +17,26 @@ namespace Stagehand
         static readonly object Gate = new object();
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
         static readonly List<string> Pending = new List<string>();
+        static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         static SpotifyRemote latest;
         static DateTime receivedAt = DateTime.MinValue;
 
         public string Title = "";
         public string Artist = "";
         public bool Liked = false;
+        public bool Playing = false;
+        public double Position = 0;
+        public double At = 0;
         public List<SpotifyQueued> Queue = new List<SpotifyQueued>();
+
+        public static double? PositionSeconds(TrackInfo track)
+        {
+            lock (Gate)
+            {
+                if (latest == null || latest.At == 0 || (DateTime.UtcNow - receivedAt).TotalSeconds >= StaleSeconds || !SpotifyLyrics.SameTrack(latest.Title, latest.Artist, track)) return null;
+                return (latest.Position + (latest.Playing ? (DateTime.UtcNow - Epoch).TotalMilliseconds - latest.At : 0)) / 1000;
+            }
+        }
 
         public static string Accept(string body)
         {

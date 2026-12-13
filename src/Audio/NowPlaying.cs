@@ -86,15 +86,16 @@ namespace Stagehand
             var timeline = chosen.GetTimelineProperties();
             var reported = timeline.Position.TotalSeconds;
             if (playing) reported += Math.Max(0, (DateTimeOffset.UtcNow - timeline.LastUpdatedTime).TotalSeconds);
+            if (track != null) reported = SpotifyRemote.PositionSeconds(track) ?? reported;
             var drift = reported - Predict();
             if (DateTime.UtcNow >= seekSettlesAt)
             {
-                if (!wasPlaying || !playing || Math.Abs(drift) > 1.5)
+                if (!wasPlaying || !playing || Math.Abs(drift) > 0.5)
                 {
                     anchorPosition = reported;
                     anchorTime = DateTime.UtcNow;
                 }
-                else anchorPosition += drift * 0.08;
+                else anchorPosition += drift * 0.28;
             }
             if (track != null && timeline.EndTime > TimeSpan.Zero) track.DurationSeconds = timeline.EndTime.TotalSeconds;
 

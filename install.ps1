@@ -5,7 +5,7 @@ if ($Uninstall) {
     $installed = Join-Path $env:LOCALAPPDATA "Programs\Stagehand\Stagehand.exe"
     if (-not (Test-Path $installed)) { throw "Stagehand is not installed." }
     Start-Process $installed -ArgumentList "--uninstall", "--quiet" -Wait
-    Write-Output "Removed Stagehand. Settings and the lyrics cache stay in $(Join-Path $env:LOCALAPPDATA 'Stagehand')."
+    Write-Output "Removed Stagehand. Settings stay in $(Join-Path $env:LOCALAPPDATA 'Stagehand')."
     return
 }
 

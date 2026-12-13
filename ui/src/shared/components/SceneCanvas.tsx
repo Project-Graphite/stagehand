@@ -81,15 +81,19 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
     );
   }
   if (widget === 'details') {
-    const width = Math.max(384, Math.min(640, item.Width));
-    const height = 72 + (options.DetailsProgress ? 110 : 0) + (options.DetailsAlbum ? 48 : 0) + (options.DetailsTrack ? 48 : 0);
+    const height = 77 + (options.DetailsProgress ? 172 : 0) + (options.DetailsAlbum ? 52 : 0) + (options.DetailsTrack ? 41 : 0);
     return (
-      <Fitted item={item} max={1} natural={{ width, height }} padding={16}>
-        <div className="stage-card grid size-full content-start" style={{ borderRadius: u(18), padding: `${u(24)} ${u(28)}`, gap: u(22) }}>
-          {bar('40%', 14, muted)}
-          {options.DetailsProgress && bar('100%', 8, ink, 0.7)}
-          {options.DetailsAlbum && bar('70%', 14, muted)}
-          {options.DetailsTrack && bar('50%', 14, muted)}
+      <Fitted item={item} max={1} natural={{ width: 384, height }} padding={16}>
+        <div className="stage-card grid size-full content-start" style={{ borderRadius: u(22), padding: `${u(24)} ${u(28)}`, gap: u(14) }}>
+          {bar('35%', 16, muted)}
+          {options.DetailsProgress && (
+            <>
+              <span className="font-mono leading-none" style={{ fontSize: u(96), color: ink }}>1:23</span>
+              {bar('100%', 12, ink, 0.7)}
+            </>
+          )}
+          {options.DetailsAlbum && bar('75%', 22, ink, 0.9)}
+          {options.DetailsTrack && bar('45%', 18, muted)}
         </div>
       </Fitted>
     );
@@ -99,11 +103,11 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
     const weight = options.ClockWeight === 'Bold' ? 700 : options.ClockWeight === 'Regular' ? 400 : 300;
     if (item.Tile) {
       return (
-        <Fitted item={item} max={1} natural={{ width: 40 + text.length * 40, height: 250 }} padding={0} stretch>
-          <div className="stage-card grid size-full content-center" style={{ borderRadius: u(18), padding: u(28), gap: u(10), color: ink }}>
-            {bar('30%', 12, muted)}
-            <span className="font-mono leading-none font-bold" style={{ fontSize: u(64) }}>{text}</span>
-            {options.ClockDate && bar('45%', 14, muted)}
+        <Fitted item={item} max={1} natural={{ width: Math.max(369, 76 + text.length * 58), height: 323 }} padding={0} stretch>
+          <div className="stage-card grid size-full content-center" style={{ borderRadius: u(22), padding: u(28), gap: u(12), color: ink }}>
+            {bar('30%', 16, muted)}
+            <span className="font-mono leading-none font-bold" style={{ fontSize: u(96) }}>{text}</span>
+            {options.ClockDate && bar('45%', 18, muted)}
           </div>
         </Fitted>
       );
@@ -129,20 +133,19 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
     const metrics = [options.PcCpu, options.PcGpu, options.PcVram, options.PcRam].filter(Boolean).length;
     const tiles = options.PcStyle === 'Tiles' || (options.PcStyle === 'Auto' && item.Width / item.Height >= 1.8);
     const rows = Array.from({ length: metrics }, (_, index) => (
-      <div className={tiles ? 'stage-card grid min-w-0 flex-1 content-center' : 'grid'} key={index} style={{ gap: u(10), ...(tiles ? { borderRadius: u(18), padding: u(26), margin: u(10) } : {}) }}>
-        {bar('35%', 12, muted)}
-        {bar(`${40 + ((index * 23) % 50)}%`, tiles ? 40 : 18, ink)}
-        {options.PcStyle !== 'Compact' && bar('100%', 6, ink, 0.35)}
+      <div className={tiles ? 'stage-card grid min-w-0 flex-1 content-center' : 'grid'} key={index} style={{ gap: u(tiles ? 16 : 10), ...(tiles ? { borderRadius: u(22), padding: u(28), margin: u(10) } : {}) }}>
+        {bar('35%', tiles ? 16 : 14, muted)}
+        {bar(`${40 + ((index * 23) % 50)}%`, tiles ? 64 : 30, ink)}
+        {options.PcStyle !== 'Compact' && bar('100%', tiles ? 10 : 8, ink, 0.35)}
       </div>
     ));
     return tiles ? (
-      <Fitted item={item} max={1} natural={{ width: Math.max(1, metrics) * 300, height: 250 }} padding={0} stretch>
+      <Fitted item={item} max={1} natural={{ width: Math.max(1, metrics) * 369, height: options.PcDetails ? 323 : 265 }} padding={0} stretch>
         <div className="flex size-full items-center">{rows}</div>
       </Fitted>
     ) : (
-      <Fitted item={item} max={1} natural={{ width: 384, height: 76 + metrics * (options.PcStyle === 'Compact' ? 50 : 84) }} padding={16}>
-        <div className="stage-card grid size-full content-start" style={{ borderRadius: u(18), padding: `${u(24)} ${u(28)}`, gap: u(18) }}>
-          {bar('35%', 12, muted)}
+      <Fitted item={item} max={1} natural={{ width: 384, height: 34 + metrics * (options.PcStyle === 'Compact' ? 79 : options.PcDetails ? 111 : 87) }} padding={16}>
+        <div className="stage-card grid size-full content-start" style={{ borderRadius: u(22), padding: `${u(24)} ${u(28)}`, gap: u(18) }}>
           {rows}
         </div>
       </Fitted>
@@ -161,10 +164,10 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
     );
   }
   return (
-    <Fitted bottom fitWidth={false} item={item} max={1} natural={{ width: 900, height: 42 }} padding={0} stretch>
+    <Fitted bottom fitWidth={false} item={item} max={1} natural={{ width: 900, height: 44 }} padding={0} stretch>
       <div className="flex size-full items-end overflow-hidden" style={{ gap: u(18), padding: `0 ${u(10)}` }}>
-        {bar('22%', 18, ink)}
-        {bar('30%', 18, accent, 0.6)}
+        {bar('22%', 26, ink)}
+        {bar('30%', 26, accent, 0.6)}
       </div>
     </Fitted>
   );

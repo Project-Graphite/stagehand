@@ -47,7 +47,7 @@ namespace Stagehand
 
         static void RunUninstall(bool quiet)
         {
-            if (!quiet && MessageBox.Show("Uninstall Stagehand?\n\nYour settings and cached lyrics stay in " + Log.DataDir + ".", "Stagehand", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+            if (!quiet && MessageBox.Show("Uninstall Stagehand?\n\nYour settings stay in" + Log.DataDir + ".", "Stagehand", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
             Installer.Uninstall();
         }
 

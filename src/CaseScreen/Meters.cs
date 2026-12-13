@@ -15,6 +15,7 @@ namespace Stagehand
 
     sealed class Meter
     {
+        const double TileTextWidth = 293;
         public readonly TextBlock Label, Value, Detail, Caption;
         public FrameworkElement Root;
         readonly Grid bar;
@@ -55,9 +56,11 @@ namespace Stagehand
         {
             Value.Margin = new Thickness(0, 8, 0, 2);
             bar.Margin = new Thickness(0, 16, 0, 0);
+            Detail.MaxWidth = Caption.MaxWidth = TileTextWidth;
+            Detail.HorizontalAlignment = Caption.HorizontalAlignment = HorizontalAlignment.Left;
             return Root = new Border
             {
-                Margin = new Thickness(10), Padding = new Thickness(28, 24, 28, 26), CornerRadius = new CornerRadius(18), Background = background, BorderBrush = border, BorderThickness = new Thickness(1),
+                MinWidth = TileTextWidth + 56, Margin = new Thickness(10), Padding = new Thickness(28, 24, 28, 26), CornerRadius = new CornerRadius(22), Background = background, BorderBrush = border, BorderThickness = new Thickness(1),
                 Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Label, Value, Detail, Caption, bar } }
             };
         }

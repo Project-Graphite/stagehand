@@ -60,10 +60,10 @@ export const settingsIndex: SettingsEntry[] = [
 
   { tab: 'about', section: 'About', label: 'Updates', description: 'Check for a newer version of Stagehand.', keywords: 'upgrade version release download' },
   { tab: 'about', section: 'About', label: 'Now playing', description: 'Windows media controls report the song, cover and position from any player.', keywords: 'spotify browser media how it works' },
-  { tab: 'about', section: 'About', label: 'Lyrics', description: 'Time-synced lyrics come from LRCLIB, or from Spotify through the Spicetify extension.', keywords: 'lrclib spicetify cache how it works' },
+  { tab: 'about', section: 'About', label: 'Lyrics', description: 'Lyrics show for Spotify only, from Spicy Lyrics or Spotify through the Spicetify extension.', keywords: 'spicy spicetify spotify word how it works' },
   { tab: 'about', section: 'About', label: 'PC stats', description: 'CPU and RAM readings come from Windows, GPU readings from the NVIDIA driver.', keywords: 'cpu gpu ram nvidia how it works' },
   { tab: 'about', section: 'About', label: 'Case', description: 'Lights and screens switch through L-Connect 3 on this PC, so it must be running.', keywords: 'lian li l-connect how it works' },
-  { tab: 'about', section: 'About', label: 'Privacy', description: 'Only the song title, artist, album and length leave this PC, to look up lyrics on LRCLIB.', keywords: 'data network lookup how it works' },
+  { tab: 'about', section: 'About', label: 'Privacy', description: 'Stagehand sends nothing about what you play. Lyrics reach it from Spotify on this PC.', keywords: 'data network lookup how it works' },
 ];
 
 const tokensOf = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);

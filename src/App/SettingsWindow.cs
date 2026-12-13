@@ -602,6 +602,7 @@ namespace Stagehand
                 },
                 ["artwork"] = track.Artwork == null ? null : MediaOrigin + "artwork?v=" + artworkVersion,
                 ["lyrics"] = LyricsStatus.Load() is var status && status["Key"] == track.Key ? status["Status"] : "",
+                ["lyricsSource"] = status["Key"] == track.Key && status.TryGetValue("Source", out var lyricsSource) ? lyricsSource : "",
                 ["nudgeSeconds"] = Nudge()
             });
             if (watchingPc) EmitChanged("pc", hardware.Read());

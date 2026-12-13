@@ -23,7 +23,7 @@ Stagehand is built with a PowerShell script that calls the Roslyn compiler direc
 | `src/Devices/` | Case switches, HID, keyboard, keymaps, microphone and its lighting, display backlight |
 | `src/FanScreens/` | Fan and cooler screens |
 | `src/Lighting/` | Lighting loop, profiles, music sync, ambient, Glitch, live preview |
-| `src/Lyrics/` | LRCLIB client, Spotify lyrics listener, romanisation |
+| `src/Lyrics/` | Lyrics parser, Spotify lyrics listener, romanisation |
 | `ui/` | The React settings UI (`app`, `modules`, `shared`) |
 | `tests/` | Test harness and specs, run by `tests/run.ps1` |
 | `assets/` | The app icon and the kanji readings, derived from JMdict (CC BY-SA 4.0) |

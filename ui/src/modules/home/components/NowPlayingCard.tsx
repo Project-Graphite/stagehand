@@ -5,7 +5,8 @@ import { clock, signed } from '../../../shared/utils/format.ts';
 import { useNowPlaying } from '../../../shared/store/store.tsx';
 
 const lyricsLabel: Record<string, [string, 'live' | 'wip' | 'muted']> = {
-  Synced: ['Synced lyrics', 'live'],
+  Words: ['Word-synced lyrics', 'live'],
+  Lines: ['Line-synced lyrics', 'live'],
   Unsynced: ['Unsynced lyrics', 'wip'],
   'Not found': ['No lyrics found', 'muted'],
   Searching: ['Finding lyrics', 'muted'],
@@ -154,7 +155,7 @@ export function NowPlayingCard() {
               <p className="truncate text-body text-muted">{[now.artist, now.album].filter(Boolean).join(' · ')}</p>
               {status && (
                 <div className="mt-2">
-                  <Badge tone={status[1]}>{status[0]}</Badge>
+                  <Badge tone={status[1]}>{[status[0], now.lyricsSource].filter(Boolean).join(' · ')}</Badge>
                 </div>
               )}
             </div>
@@ -177,19 +178,21 @@ export function NowPlayingCard() {
         </div>
         {now.durationSeconds > 0 && <Seek now={now} />}
         {now.spotify && <UpNext queue={now.spotify.queue} />}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3">
-          <p className="text-small text-muted">
-            Lyrics timing for this song: <span className="text-ink">{now.nudgeSeconds === 0 ? 'in sync' : signed(now.nudgeSeconds, 1, 's')}</span>
-          </p>
-          <div className="flex gap-2">
-            <Button size="small" variant="secondary" onClick={() => nudge(0.1)}>
-              Earlier
-            </Button>
-            <Button size="small" variant="secondary" onClick={() => nudge(-0.1)}>
-              Later
-            </Button>
+        {(now.lyrics === 'Words' || now.lyrics === 'Lines') && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3">
+            <p className="text-small text-muted">
+              Lyrics timing for this song: <span className="text-ink">{now.nudgeSeconds === 0 ? 'in sync' : signed(now.nudgeSeconds, 1, 's')}</span>
+            </p>
+            <div className="flex gap-2">
+              <Button size="small" variant="secondary" onClick={() => nudge(0.1)}>
+                Earlier
+              </Button>
+              <Button size="small" variant="secondary" onClick={() => nudge(-0.1)}>
+                Later
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
