@@ -10,8 +10,8 @@ Stagehand is one executable, `Stagehand.exe`, that runs in two roles: a backgrou
 | Settings app | C#, WPF window hosting WebView2 | Hosts the settings UI and answers its calls |
 | Settings UI (`ui/`) | React 19, TypeScript, Vite, Tailwind CSS | The pages; talks to C# through a bridge |
 | Media session | `GlobalSystemMediaTransportControlsSessionManager` | Current track, playback state and a smoothed playback clock |
-| Lyrics | LRCLIB client, LRC parser, disk cache | Synced lyrics with per-word timing |
-| Spicetify extension (`spicetify/stagehand.js`) | JavaScript | Optional: Spotify's own synced lines and playback state |
+| Lyrics | Parser for the lyrics the extension sends | Lines with per-syllable, per-line or no timing |
+| Spicetify extension (`spicetify/stagehand.js`) | JavaScript | Spotify lyrics (from Spicy Lyrics' cache, or Spotify's own lines), play position and playback state |
 | L-Connect 3 client | HTTP to `127.0.0.1:11021` | Fan and cooler screens, case screen switches, lighting state |
 | OpenRGB client | TCP to `127.0.0.1:6742` | Live colours for lights |
 | Devices | HID (`hid.dll`) | VIA keyboard and Fifine microphone |
@@ -26,7 +26,7 @@ The C# sources are grouped by feature under `src/`: `App` (entry point, settings
 Started with `--agent`. It owns:
 
 - **Now playing** (`src/Audio/NowPlaying.cs`): the Windows media session.
-- **Lyrics** (`src/Lyrics/`): LRCLIB, the cache, romanisation and the listener for the Spicetify extension.
+- **Lyrics** (`src/Lyrics/`): the lyrics parser, romanisation and the listener for the Spicetify extension.
 - **Case screen** (`src/CaseScreen/`): a WPF window placed on the case display, drawing the active scene, with the wallpaper, weather, hardware and visualizer sources.
 - **Lighting** (`src/Lighting/`): the lighting loop, music sync, ambient lighting, the Glitch effect, live preview and white correction.
 - **Switches and fan screens** (`src/Devices/CaseSwitches.cs`, `src/FanScreens/`).
@@ -43,8 +43,7 @@ Started without arguments. The page in `ui/` is built into `ui.zip`, embedded in
 ```mermaid
 flowchart LR
     M["Windows media session"] -->|track, position| A[Agent]
-    S["Spotify + Spicetify extension"] -.->|synced lines, localhost:47820| A
-    L[LRCLIB] -->|synced lyrics| A
+    S["Spotify + Spicetify extension"] -->|lyrics and position, localhost:47820| A
     A --> C["Case screen window"]
     A -->|HTTP, 127.0.0.1:11021| LC[L-Connect 3]
     A -->|OpenRGB, 127.0.0.1:6742| R[Lights]

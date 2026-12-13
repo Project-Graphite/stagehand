@@ -298,6 +298,7 @@ export interface NowPlaying {
   spotify: SpotifyRemote | null;
   artwork: string | null;
   lyrics: string;
+  lyricsSource: string;
   nudgeSeconds: number;
 }
 

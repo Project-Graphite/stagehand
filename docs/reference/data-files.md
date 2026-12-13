@@ -20,7 +20,6 @@ The data folder `%LOCALAPPDATA%\Stagehand` holds every file Stagehand writes exc
 | `lighting-restore.json` | Agent | State used to restore lighting after a restart |
 | `wallpaper-restore.json` | Agent | Wallpaper to put back after a Wallpaper Engine background |
 | `log.txt`, `log.previous.txt` | Both | Application log; `log.txt` rolls to `log.previous.txt` after 1 MiB |
-| `lyrics-cache/` | Agent | Lyrics cached as `.lrc` files, one per track |
 | `runtime/` | Settings app | The settings UI and WebView2 libraries, extracted from the executable on the first run of each build |
 | `webview/` | Settings app | WebView2 user data |
 
