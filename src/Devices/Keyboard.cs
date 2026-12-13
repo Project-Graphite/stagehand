@@ -247,11 +247,14 @@ namespace Stagehand
         public int Red = 100;
         public int Green = 100;
         public int Blue = 100;
+        public DeviceWhite DimWhite;
     }
 
     sealed class KeyboardLights
     {
         const double SaveAfterSeconds = 2;
+        const double DimLevel = 0.5;
+        const int FollowOffPeak = 33;
         readonly Settings settings;
         readonly CaseFollower follower;
         readonly object gate = new object();
@@ -306,18 +309,19 @@ namespace Stagehand
                 {
                     var temporary = Override;
                     var light = temporary ?? settings.KeyboardLight;
-                    var showWhite = settings.WhitePreview == "Keyboard";
+                    var preview = settings.WhitePreview;
+                    var whiteLevel = preview == "Keyboard" ? light.Brightness / 100.0 : preview == "KeyboardDim" ? DimLevel : (double?)null;
                     Thread.Sleep(light.Mode == "Case" || LivePreview.Active ? 60 : 250);
                     lock (gate)
                     {
                         if (stopped) return;
-                        if (light.Mode == "Off" && before == null && !showWhite)
+                        if (light.Mode == "Off" && before == null && whiteLevel == null)
                         {
                             Forget();
                             continue;
                         }
                         if (!Connect()) continue;
-                        Step(light, clock.Elapsed.TotalSeconds, showWhite, temporary != null);
+                        Step(light, clock.Elapsed.TotalSeconds, whiteLevel, temporary != null);
                     }
                 }
                 catch (Exception error)
@@ -337,12 +341,12 @@ namespace Stagehand
             return Math.Min(hue, 256 - hue) <= 2 && Math.Abs(last.Saturation - next.Saturation) <= 2 && (dim ? last.Brightness == next.Brightness : Math.Abs(last.Brightness - next.Brightness) <= 2);
         }
 
-        void Step(KeyboardLight light, double now, bool showWhite, bool temporary)
+        void Step(KeyboardLight light, double now, double? whiteLevel, bool temporary)
         {
-            if (light.Mode == "Case" || showWhite || temporary)
+            if (light.Mode == "Case" || whiteLevel != null || temporary)
             {
                 before = before ?? shown;
-                var frame = Target(light, now, showWhite);
+                var frame = Target(light, now, whiteLevel);
                 if (!Near(shown, frame)) Show(frame);
                 return;
             }
@@ -352,7 +356,7 @@ namespace Stagehand
                 before = null;
             }
             if (light.Mode != "Own") return;
-            var target = Target(light, now, false);
+            var target = Target(light, now, null);
             if (!target.Equals(shown))
             {
                 Show(target);
@@ -373,23 +377,25 @@ namespace Stagehand
             shown = lighting;
         }
 
-        KeyboardLighting Target(KeyboardLight light, double now, bool showWhite)
+        KeyboardLighting Target(KeyboardLight light, double now, double? whiteLevel)
         {
-            var chosen = showWhite ? Colors.White : Graphite.ParseColor(light.Colour, Colors.White);
-            var following = !showWhite && light.Mode == "Case";
+            var chosen = whiteLevel != null ? Colors.White : Graphite.ParseColor(light.Colour, Colors.White);
+            var following = whiteLevel == null && light.Mode == "Case";
             var dark = following && light.OffWithCase && follower.LightsOff;
             var colour = following ? follower.Frame(1, now, light.FollowGlitch, light.FollowMusic, chosen, 1)[0] : chosen;
-            colour = LightLoop.CorrectWhite(new DeviceLighting { Red = light.Red, Green = light.Green, Blue = light.Blue }, colour, light.Warmth);
+            var peak = Math.Max(colour.R, Math.Max(colour.G, colour.B));
+            var level = whiteLevel ?? light.Brightness / 100.0 * (following ? peak / 255.0 : 1);
+            var corrected = LightLoop.CorrectWhite(new DeviceLighting { Red = light.Red, Green = light.Green, Blue = light.Blue }, colour, light.Warmth);
+            colour = light.DimWhite == null ? corrected : CaseFollower.Mix(light.DimWhite.Balance.Apply(colour), corrected, Math.Max(0, Math.Min(1, (level - DimLevel) / (1 - DimLevel))));
             var top = Math.Max(colour.R, Math.Max(colour.G, colour.B));
             var low = Math.Min(colour.R, Math.Min(colour.G, colour.B));
             var span = (double)(top - low);
             var hue = span == 0 ? 0 : top == colour.R ? (colour.G - colour.B) / span : top == colour.G ? 2 + (colour.B - colour.R) / span : 4 + (colour.R - colour.G) / span;
-            var level = light.Brightness / 100.0 * (following ? top / 255.0 : 1);
             return new KeyboardLighting
             {
-                Effect = (byte)(following || showWhite ? 1 : light.Effect),
+                Effect = (byte)(following || whiteLevel != null ? 1 : light.Effect),
                 Speed = (byte)Math.Round(light.Speed * 2.55),
-                Brightness = dark || level <= 0 ? (byte)0 : BrightnessCurve(level),
+                Brightness = dark || level <= 0 || following && peak <= FollowOffPeak ? (byte)0 : BrightnessCurve(level),
                 Hue = (byte)Math.Round((hue / 6 + 1) % 1 * 255),
                 Saturation = (byte)(top == 0 ? 0 : Math.Round(span / top * 255))
             };

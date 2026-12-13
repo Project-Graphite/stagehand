@@ -9,7 +9,7 @@ Stagehand talks to one VIA-compatible keyboard over USB (a 6 by 15 key matrix wi
 | Feature | Description |
 | :--- | :--- |
 | Lighting | Effect, colour (hue and saturation), speed and brightness, written to the keyboard |
-| Follow the glitch effect | Flashes and strobes land on the keyboard with the case |
+| Follow the glitch effect | Flashes and strobes land on the keyboard with the case; frames at about 13% brightness or darker switch the keyboard off, because it can't hold a colour that dim |
 | Follow music sync | Pulses to the beat in the music sync colour |
 | Turn off with the case lights | Goes dark with the lights shortcut and the sleep timer |
 | Keymap | Edit the keys and the encoder, and save keymaps to `keymaps.json` |
