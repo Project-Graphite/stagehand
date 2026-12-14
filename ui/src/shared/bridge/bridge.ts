@@ -153,6 +153,7 @@ export interface Settings {
   SleepScreens: boolean;
   HotkeyLights: string;
   HotkeyScreens: string;
+  HotkeyAllOff: string;
   MicGainDb: number | null;
   MicHoldDevices: string[];
   MicHoldPercent: number;
@@ -667,8 +668,8 @@ export interface HostMethods {
   'white.calibration': [void, DeviceWhite[]];
   'wallpaper.list': [void, WallpaperList];
   'weather.search': [{ query: string }, CityResult[]];
-  'hotkey.set': [{ name: 'Lights' | 'Screens'; keyCode: number; ctrl: boolean; alt: boolean; shift: boolean; win: boolean }, Settings];
-  'hotkey.clear': [{ name: 'Lights' | 'Screens' }, Settings];
+  'hotkey.set': [{ name: 'Lights' | 'Screens' | 'AllOff'; keyCode: number; ctrl: boolean; alt: boolean; shift: boolean; win: boolean }, Settings];
+  'hotkey.clear': [{ name: 'Lights' | 'Screens' | 'AllOff' }, Settings];
   'preview.place': [Rect | null, void];
   'app.stop': [void, void];
   'app.open': [{ url: string }, void];

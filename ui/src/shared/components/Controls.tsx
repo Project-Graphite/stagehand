@@ -100,7 +100,7 @@ export function Swatches({ value, onChange }: { value: string; onChange: (color:
 
 const modifierKeys = new Set(['Control', 'Alt', 'Shift', 'Meta']);
 
-export function HotkeyField({ name }: { name: 'Lights' | 'Screens' }) {
+export function HotkeyField({ name }: { name: 'Lights' | 'Screens' | 'AllOff' }) {
   const { settings, setSettings } = useStore();
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState('');

@@ -73,6 +73,7 @@ Writes go to a temporary file and replace the original, which is kept as `<name>
 | `ScreensExcluded` | string | empty | Screens the screens switch leaves alone |
 | `HotkeyLights` | string | empty | Global hotkey for the lights switch, such as `Ctrl+Alt+L` |
 | `HotkeyScreens` | string | empty | Global hotkey for the screens switch |
+| `HotkeyAllOff` | string | empty | Global hotkey that switches the lights, screens and monitors off until the next real input |
 | `SleepLights` | boolean | `true` | Switch the lights off when the sleep timer ends |
 | `SleepScreens` | boolean | `true` | Switch the screens off when the sleep timer ends |
 | `SleepFadeSeconds` | integer | `60` | Seconds the music takes to fade out before it pauses (5 to 180 in the settings app) |

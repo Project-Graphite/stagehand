@@ -279,6 +279,9 @@ export function Preferences() {
             <Row label="Screens on or off">
               <HotkeyField name="Screens" />
             </Row>
+            <Row label="Everything off" hint="Lights, screens and monitors off until you move the mouse or press a key.">
+              <HotkeyField name="AllOff" />
+            </Row>
           </Section>
         )}
 

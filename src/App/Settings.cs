@@ -167,6 +167,7 @@ namespace Stagehand
         public bool SleepScreens = true;
         public string HotkeyLights = "";
         public string HotkeyScreens = "";
+        public string HotkeyAllOff = "";
         public double? MicGainDb = null;
         public List<string> MicHoldDevices = new List<string>();
         public int MicHoldPercent = 100;
@@ -209,7 +210,7 @@ namespace Stagehand
         public int SleepFadeSeconds = 60;
         public List<string> Favourites = new List<string>();
 
-        [ScriptIgnore] public string[] Hotkeys => new[] { HotkeyLights, HotkeyScreens };
+        [ScriptIgnore] public string[] Hotkeys => new[] { HotkeyLights, HotkeyScreens, HotkeyAllOff };
 
         public static readonly string FilePath = Path.Combine(Log.DataDir, "settings.json");
 

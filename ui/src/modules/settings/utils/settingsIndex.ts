@@ -18,6 +18,7 @@ export const settingsIndex: SettingsEntry[] = [
 
   { tab: 'shortcuts', section: 'Shortcuts', label: 'RGB lighting on or off', description: 'Hotkey that switches the case lights.', keywords: 'hotkey keyboard shortcut lights toggle' },
   { tab: 'shortcuts', section: 'Shortcuts', label: 'Screens on or off', description: 'Hotkey that switches the case screens.', keywords: 'hotkey keyboard shortcut display toggle' },
+  { tab: 'shortcuts', section: 'Shortcuts', label: 'Everything off', description: 'Hotkey that turns off the lights, screens and monitors until you move the mouse or press a key.', keywords: 'hotkey keyboard shortcut monitors displays sleep night blank' },
 
   { tab: 'microphone', section: 'Microphone', label: 'Gain', description: 'Saved inside the mic, so it applies in every app.', keywords: 'microphone volume input level db loudness', needs: 'hasMic' },
   { tab: 'microphone', section: 'Mic lighting', label: 'Lighting', description: "Mic's own, own colour or follow the case.", keywords: 'mic ring led effect rgb mode', needs: 'micLights' },

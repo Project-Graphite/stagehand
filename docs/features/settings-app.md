@@ -20,7 +20,7 @@ Opening `Stagehand.exe` without arguments starts the settings app and, if it is 
 | Tab | Contents |
 | :--- | :--- |
 | `General` | `Start with Windows`, `Tray icon`, lyrics screen options, `Lyrics timing`, sleep timer fade out |
-| `Shortcuts` | Hotkeys for the switches; shown when L-Connect 3 is available |
+| `Shortcuts` | Hotkeys for the switches and for everything off; shown when L-Connect 3 is available |
 | `Microphone` | See [Devices](devices.md) |
 | `Keyboard` | See [Devices](devices.md); shown when a keyboard is found |
 | `White correction` | See [Lighting](lighting.md) |

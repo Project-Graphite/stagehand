@@ -576,7 +576,7 @@ namespace Stagehand
             return settings;
         }
 
-        void SetHotkeyField(string name, string hotkey) => Apply(new Dictionary<string, object> { [name == "Lights" ? "HotkeyLights" : "HotkeyScreens"] = hotkey });
+        void SetHotkeyField(string name, string hotkey) => Apply(new Dictionary<string, object> { ["Hotkey" + name] = hotkey });
 
         void Push()
         {

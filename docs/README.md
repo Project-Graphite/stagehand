@@ -11,7 +11,7 @@ It is built for one specific rig (a Lian Li case with the 9.2-inch screen, wirel
 - Word-by-word lyrics for Spotify, taken from Spicy Lyrics through a Spicetify extension, and a picture-and-title card for everything else Windows plays.
 - Scenes for the case screen: lyrics, now playing, clock, PC stats and weather.
 - Case lighting through L-Connect 3 and OpenRGB: profiles, themes, music sync, ambient lighting from the screen and calibrated white.
-- One switch for RGB lights and one for screens, each restoring the earlier state when switched back on, with global hotkeys and a sleep timer.
+- One switch for RGB lights and one for screens, each restoring the earlier state when switched back on, with global hotkeys, a sleep timer and an everything-off hotkey that also turns off the monitors.
 - Content and looks for the fan and cooler screens.
 - Automations that react to time, games, programs, music, idle time, GPU temperature and the lock screen.
 - Keyboard lighting, keymaps and macros over VIA, and microphone gain, level and lighting.
@@ -36,7 +36,7 @@ It is built for one specific rig (a Lian Li case with the 9.2-inch screen, wirel
   - [Lyrics](features/lyrics.md): sources, matching, timing and romanisation.
   - [Case screen](features/case-screen.md): scenes, layouts, backgrounds and widgets.
   - [Lighting](features/lighting.md): profiles, themes, music sync, ambient lighting and white correction.
-  - [Case switches](features/switches.md): the lights and screens switches, hotkeys and the sleep timer.
+  - [Case switches](features/switches.md): the lights and screens switches, hotkeys, everything off and the sleep timer.
   - [Fans and cooler](features/fans-and-cooler.md): fan and cooler screens.
   - [Automations](features/automations.md): rules, triggers and actions.
   - [Devices](features/devices.md): keyboard, microphone and app volume.

@@ -154,7 +154,8 @@ namespace Stagehand
             {
                 var switches = CaseSwitches.Load();
                 if (id == 1) await switches.SetLightsOffAsync(!switches.LightsOff, settings.LightsExcluded);
-                else await switches.SetScreensOffAsync(!switches.ScreensOff, settings.ScreensExcluded);
+                else if (id == 2) await switches.SetScreensOffAsync(!switches.ScreensOff, settings.ScreensExcluded);
+                else await AllOff(switches);
             }
             catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException || error is InvalidOperationException || error is IOException)
             {
@@ -163,6 +164,27 @@ namespace Stagehand
             finally
             {
                 switching = false;
+            }
+        }
+
+        async Task AllOff(CaseSwitches before)
+        {
+            await SwitchForAllOff(switches => switches.SetLightsOffAsync(true, settings.LightsExcluded));
+            await SwitchForAllOff(switches => switches.SetScreensOffAsync(true, settings.ScreensExcluded));
+            await MonitorsOff.UntilWokenAsync();
+            if (!before.LightsOff) await SwitchForAllOff(switches => switches.SetLightsOffAsync(false, settings.LightsExcluded));
+            if (!before.ScreensOff) await SwitchForAllOff(switches => switches.SetScreensOffAsync(false, settings.ScreensExcluded));
+        }
+
+        static async Task SwitchForAllOff(Func<CaseSwitches, Task> change)
+        {
+            try
+            {
+                await change(CaseSwitches.Load());
+            }
+            catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException || error is InvalidOperationException || error is IOException)
+            {
+                Log.Write("everything off: " + error.Message);
             }
         }
     }

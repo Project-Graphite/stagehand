@@ -23,6 +23,12 @@ Both appear on **Home** and at the top of **Lights**, and need L-Connect 3. `Wha
 
 **Settings**, **Shortcuts** assigns a global hotkey to each switch (`HotkeyLights`, `HotkeyScreens`). Press the keys with Ctrl, Alt, Shift or Win; Backspace clears the shortcut. A combination that another application already holds is refused.
 
+## Everything off
+
+The `Everything off` hotkey (`HotkeyAllOff`) is for leaving the PC on overnight. It switches the lights and the screens off, then turns every monitor off. A real mouse move, click or key press turns the monitors back on and switches back on the lights and screens it switched off; a switch that was already off stays off.
+
+Some mice send empty reports while idle, and Windows sometimes turns the monitors back on by itself. While everything is off, a monitor wake without real input within 300 ms is undone. Each ignored wake and the final wake are written to the log.
+
 ## Sleep timer
 
 The sleep timer on **Home** fades the music out, pauses it and then optionally switches the case off.

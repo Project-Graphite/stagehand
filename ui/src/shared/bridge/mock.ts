@@ -36,6 +36,7 @@ const settings: Settings = {
   SleepScreens: true,
   HotkeyLights: 'Ctrl+Alt+L',
   HotkeyScreens: '',
+  HotkeyAllOff: 'Ctrl+Alt+O',
   MicGainDb: 0,
   MicHoldDevices: ['SteelSeries Sonar - Microphone (SteelSeries Sonar Virtual Audio Device)'],
   MicHoldPercent: 100,
