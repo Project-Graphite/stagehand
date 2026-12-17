@@ -53,6 +53,8 @@ export const settingsIndex: SettingsEntry[] = [
   { tab: 'advanced', section: 'Lyrics screen', label: 'Screen', description: 'Ultra-wide screens are found automatically.', keywords: 'display monitor second lyrics choose' },
   { tab: 'advanced', section: 'Lyrics screen', label: 'Keep windows off the lyrics screen', description: "Other programs' windows are moved to your main screen when they land on the lyrics screen.", keywords: 'move windows apps display' },
   { tab: 'advanced', section: 'Lyrics screen', label: 'Lyrics timing', description: 'Raise it if lines light up late, lower it if they run early.', keywords: 'offset sync delay seconds early late' },
+  { tab: 'advanced', section: 'Lyrics screen', label: 'Keep Spotify patched', description: "Installs Spicetify, Marketplace and the Stagehand extension when they're missing, and patches Spotify again after it updates.", keywords: 'spicetify spotify update extension marketplace spicy lyrics reinstall backup apply' },
+  { tab: 'advanced', section: 'Lyrics screen', label: 'Repair Spotify now', description: 'Reinstalls what is missing and patches Spotify again from a fresh backup right away, even while music plays.', keywords: 'spicetify spotify fix broken lyrics manual reinstall backup apply restore' },
   { tab: 'advanced', section: 'Sleep timer', label: 'Fade out', description: 'How long the music takes to fade out before it pauses.', keywords: 'sleep timer volume seconds music' },
 
   { tab: 'diagnostics', section: 'Diagnostics', label: 'Diagnostics', description: 'Checks for the agent, devices and the case software.', keywords: 'health status errors log problems troubleshoot' },

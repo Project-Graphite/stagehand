@@ -60,6 +60,32 @@ const micColours = [
 ];
 
 const micPreviewSeconds = 5;
+function SpicetifyRepair() {
+  const [repairing, setRepairing] = useState(false);
+  const [result, setResult] = useState('');
+
+  const repair = async () => {
+    setRepairing(true);
+    setResult('');
+    try {
+      const state = await host.call('spicetify.repair');
+      setResult(state.ok ? `Done. ${state.detail}.` : `Still not working: ${state.detail}.`);
+    } catch (failure) {
+      setResult(`Repair failed: ${(failure as Error).message}`);
+    } finally {
+      setRepairing(false);
+    }
+  };
+
+  return (
+    <Row hint={repairing ? 'Patching Spotify. It restarts once; this can take a minute.' : result || 'Reinstalls what is missing and patches Spotify again from a fresh backup right away, even while music plays.'} label="Repair Spotify now">
+      <Button disabled={repairing} icon="repeat" onClick={() => void repair()} size="small">
+        {repairing ? 'Repairing' : 'Repair now'}
+      </Button>
+    </Row>
+  );
+}
+
 const micModeName = (mode: number) => [...micEffects, ...micColours].find((entry) => entry.mode === mode)?.name ?? `Mode ${mode}`;
 
 function MicEffects() {
@@ -314,6 +340,8 @@ export function Preferences() {
               <Row favourite={fav.setting('LyricOffsetSeconds')} hint="Raise it if lines light up late, lower it if they run early." label="Lyrics timing">
                 <Range format={(value) => signed(value, 2, 's')} label="Lyrics timing" max={1.5} min={-1} onChange={(value) => update({ LyricOffsetSeconds: Math.round(value / 0.05) * 0.05 })} step={0.05} value={settings.LyricOffsetSeconds} />
               </Row>
+              <Toggle checked={settings.KeepSpotifyPatched} description="Installs Spicetify, Marketplace and the Stagehand extension when they're missing, and patches Spotify again after it updates. Spotify restarts once, while nothing is playing." label="Keep Spotify patched" onChange={(KeepSpotifyPatched) => update({ KeepSpotifyPatched })} />
+              <SpicetifyRepair />
             </Section>
             <BackupSection />
             <Section title="Sleep timer">

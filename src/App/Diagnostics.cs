@@ -23,6 +23,7 @@ namespace Stagehand
             });
             var lines = Log.Tail(256 * 1024);
             var agent = Program.AgentProcess();
+            var spicetify = Spicetify.State();
             return new Dictionary<string, object>
             {
                 ["version"] = UpdateCheck.Current,
@@ -31,7 +32,8 @@ namespace Stagehand
                     Check("openrgb", "OpenRGB", openRgb.Key, openRgb.Value),
                     Check("lconnect", "L-Connect 3", lConnect, lConnect ? "Running" : "Not running"),
                     Check("keyboard", "Keyboard", devices[0], devices[0] ? "Connected by cable" : "Not found"),
-                    Check("mic", "Microphone", devices[1], devices[1] ? "Connected" : "Not found")
+                    Check("mic", "Microphone", devices[1], devices[1] ? "Connected" : "Not found"),
+                    Check("spicetify", "Spicetify", spicetify.Key, spicetify.Value)
                 },
                 ["agent"] = new Dictionary<string, object>
                 {

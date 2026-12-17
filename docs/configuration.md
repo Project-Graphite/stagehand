@@ -30,6 +30,7 @@ Writes go to a temporary file and replace the original, which is kept as `<name>
 | `SceneOverride` | string | empty | Scene id kept on screen; empty means automatic |
 | `TransitionSeconds` | number | `0.75` | Duration of the transition between scenes |
 | `LyricOffsetSeconds` | number | `0.1` | Timing offset. Raise it if lines light up late, lower it if they run early. The settings app allows -1 to 1.5 in steps of 0.05 |
+| `KeepSpotifyPatched` | boolean | `true` | Install Spicetify, Marketplace and the Stagehand extension when missing, and patch Spotify again after it updates. See [Lyrics](features/lyrics.md#keeping-spotify-patched) |
 | `LyricFont` | string | empty | Font family; empty uses the default |
 | `LyricSize` | string | `M` | Lyric size |
 | `LyricAlign` | string | `Left` | `Left` or `Center` |

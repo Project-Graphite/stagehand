@@ -19,6 +19,23 @@ Lyrics reach the agent only through the Spicetify extension `spicetify/stagehand
 
 The extension reads the lyrics Spicy Lyrics keeps in Spotify's cache storage (`SpicyLyrics_LyricsStore…`), so both show the same words and timing. It does not call the Spicy Lyrics service. While Spicy Lyrics is still fetching a track, the extension shows Spotify's lines first and replaces them when Spicy Lyrics' lyrics arrive, checking for up to 20 seconds.
 
+## Keeping Spotify patched
+
+A Spotify update replaces the patched client and unloads the extension. While `KeepSpotifyPatched` is on (**Settings**, **Advanced**, **Keep Spotify patched**, on by default), the agent checks once a minute, when Spotify is installed, and repairs what is missing.
+
+| Missing | What the agent does |
+| :--- | :--- |
+| Spicetify (`%LOCALAPPDATA%\spicetify\spicetify.exe`) | Downloads the latest Windows x64 release of [Spicetify](https://github.com/spicetify/cli) from GitHub and extracts it there |
+| Marketplace (`%APPDATA%\spicetify\CustomApps\marketplace`) | Downloads the latest [Marketplace](https://github.com/spicetify/marketplace) release, adds it to `custom_apps` and sets the `marketplace` theme when no theme is set |
+| The Stagehand extension, or a different copy of it | Writes the copy built into Stagehand to `%APPDATA%\spicetify\Extensions\stagehand.js` and adds it to `extensions` |
+| The patch, after a Spotify update (`Spotify\Apps\xpui.spa` is back) | Runs `spicetify -q backup apply`; if that fails, `spicetify -q upgrade`, which updates Spicetify and patches again |
+
+**Settings**, **Advanced**, **Repair Spotify now** runs the same steps on demand, whether or not the switch is on: it installs what is missing, then patches Spotify again from a fresh backup (`spicetify -q restore backup apply`, or `backup apply` after an update) right away, even while music plays, falling back to `spicetify -q upgrade`. Only one run, automatic or manual, patches at a time.
+
+Applying restarts Spotify, so the agent waits until Spotify is not playing. When Spotify is closed it patches without starting it (`-n`). After a failure it waits 30 minutes before trying again. Every step is logged with the prefix `spicetify:`, and **Diagnostics** shows the state as the `Spicetify` check.
+
+Spicy Lyrics itself is installed once from the Marketplace. Spotify keeps it across updates, so it needs no repair.
+
 | Lyrics type | Shown as |
 | :--- | :--- |
 | `Syllable` | Each syllable lights up on its own start and end time |
@@ -59,6 +76,6 @@ The **Screen** page, **Lyrics** section sets size, alignment, font, highlight (`
 
 ## Limits
 
-- Lyrics need Spotify with Spicetify and the Stagehand extension. Word-by-word timing also needs Spicy Lyrics.
+- Lyrics need Spotify with Spicetify and the Stagehand extension, which the agent installs and keeps patched. Word-by-word timing also needs Spicy Lyrics, installed from the Marketplace.
 - The extension depends on how Spicy Lyrics stores its cache; if a Spicy Lyrics update changes it, Spotify's own lines are used.
 - The agent's listener on port 47820 accepts the extension's posts only from the Spotify web origin. See [Local HTTP interface](../reference/local-http.md).

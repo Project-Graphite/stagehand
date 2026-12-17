@@ -137,6 +137,7 @@ export interface Settings {
   WeatherLongitude: number;
   WeatherFahrenheit: boolean;
   LyricOffsetSeconds: number;
+  KeepSpotifyPatched: boolean;
   KeepMouseOff: boolean;
   IdleAfterPauseSeconds: number;
   RomanizeMode: 'Off' | 'Below' | 'Only';
@@ -555,7 +556,7 @@ interface AutomationState {
 }
 
 export interface DiagnosticCheck {
-  id: 'openrgb' | 'lconnect' | 'keyboard' | 'mic';
+  id: 'openrgb' | 'lconnect' | 'keyboard' | 'mic' | 'spicetify';
   label: string;
   ok: boolean;
   detail: string;
@@ -676,6 +677,7 @@ export interface HostMethods {
   'diagnostics.get': [void, DiagnosticsReport];
   'diagnostics.openLogFolder': [void, void];
   'update.check': [{ force: boolean }, UpdateInfo];
+  'spicetify.repair': [void, { ok: boolean; detail: string }];
 }
 
 type Method = keyof HostMethods;

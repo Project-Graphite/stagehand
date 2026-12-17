@@ -151,6 +151,7 @@ namespace Stagehand
         public double WeatherLongitude = 0;
         public bool WeatherFahrenheit = false;
         public double LyricOffsetSeconds = 0.1;
+        public bool KeepSpotifyPatched = true;
         public bool KeepMouseOff = true;
         public int IdleAfterPauseSeconds = 20;
         public string RomanizeMode = "Off";

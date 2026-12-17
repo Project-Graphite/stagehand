@@ -26,7 +26,7 @@ The C# sources are grouped by feature under `src/`: `App` (entry point, settings
 Started with `--agent`. It owns:
 
 - **Now playing** (`src/Audio/NowPlaying.cs`): the Windows media session.
-- **Lyrics** (`src/Lyrics/`): the lyrics parser, romanisation and the listener for the Spicetify extension.
+- **Lyrics** (`src/Lyrics/`): the lyrics parser, romanisation, the listener for the Spicetify extension, and the upkeep that installs Spicetify and patches Spotify again after updates.
 - **Case screen** (`src/CaseScreen/`): a WPF window placed on the case display, drawing the active scene, with the wallpaper, weather, hardware and visualizer sources.
 - **Lighting** (`src/Lighting/`): the lighting loop, music sync, ambient lighting, the Glitch effect, live preview and white correction.
 - **Switches and fan screens** (`src/Devices/CaseSwitches.cs`, `src/FanScreens/`).

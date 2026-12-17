@@ -343,6 +343,9 @@ namespace Stagehand
                     Diagnostics.OpenLogFolder();
                     return null;
                 case "update.check": return await UpdateCheck.CheckAsync((bool)args["force"]);
+                case "spicetify.repair":
+                    var repaired = await Spicetify.RepairAsync();
+                    return new Dictionary<string, object> { ["ok"] = repaired.Key, ["detail"] = repaired.Value };
                 case "app.stop":
                     Program.StopAgent();
                     Close();

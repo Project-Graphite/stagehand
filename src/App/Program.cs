@@ -162,6 +162,7 @@ namespace Stagehand
                 new MicControl(settings, app.Dispatcher);
                 new VolumeGuard(settings);
                 SpotifyLyrics.Listen(lyrics => window.Dispatcher.BeginInvoke(new Action(() => window.SetSpotifyLyrics(lyrics))));
+                _ = Task.Run(() => Spicetify.KeepPatchedAsync(settings));
                 glitch =new GlitchSync(lighting, () => switches, () => music.Wanted || ambient.Wanted);
                 ambient = new AmbientSync(settings, lighting, () => switches, () => music.Wanted, glitch);
                 music = new MusicSync(settings, window, lighting, () => switches, glitch, () => ambient.Stop());
