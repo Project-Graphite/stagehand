@@ -74,7 +74,6 @@ namespace Stagehand
 
         static async Task<ReleaseInfo> FetchAsync()
         {
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/Project-Graphite/stagehand/releases/latest");
             request.Headers.UserAgent.ParseAdd("Stagehand/" + Current);
             request.Headers.Accept.ParseAdd("application/vnd.github+json");

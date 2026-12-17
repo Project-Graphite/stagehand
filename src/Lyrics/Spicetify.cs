@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -92,7 +91,6 @@ namespace Stagehand
                 if (repair) throw new InvalidOperationException("Spotify isn't installed");
                 return;
             }
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             if (!File.Exists(Cli)) await InstallCliAsync();
             var changed = false;
             if (!File.Exists(Path.Combine(MarketplaceDir, "manifest.json")))

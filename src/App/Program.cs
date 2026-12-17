@@ -21,6 +21,7 @@ namespace Stagehand
         static void Main(string[] args)
         {
             WebRuntime.ResolveAssemblies();
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write("unhandled: " + e.ExceptionObject);
             TaskScheduler.UnobservedTaskException += (s, e) =>
             {
