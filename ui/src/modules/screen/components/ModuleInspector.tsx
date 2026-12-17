@@ -39,6 +39,18 @@ function PcOptions({ options, set }: { options: SceneOptions; set: Patch }) {
       <SwitchField checked={options.PcRam} label="Memory" onChange={(PcRam) => set({ PcRam })} />
       <ChoiceField label="Style" onChange={(PcStyle) => set({ PcStyle })} options={[{ value: 'Auto', label: 'Auto' }, { value: 'Tiles', label: 'Tiles' }, { value: 'Bars', label: 'Bars' }, { value: 'Compact', label: 'Compact' }]} value={options.PcStyle} />
       <SwitchField checked={options.PcDetails} hint="Clock speed, temperature, sizes" label="Details" onChange={(PcDetails) => set({ PcDetails })} />
+      {options.PcStyle !== 'Compact' && <SwitchField checked={options.PcHistory} hint="The last minute as a graph instead of a bar" label="History graph" onChange={(PcHistory) => set({ PcHistory })} />}
+    </>
+  );
+}
+
+function NetworkOptions({ options, set }: { options: SceneOptions; set: Patch }) {
+  return (
+    <>
+      <SwitchField checked={options.NetworkDown} label="Download" onChange={(NetworkDown) => set({ NetworkDown })} />
+      <SwitchField checked={options.NetworkUp} label="Upload" onChange={(NetworkUp) => set({ NetworkUp })} />
+      <SwitchField checked={options.NetworkPing} hint="To 1.1.1.1 every 5 seconds" label="Ping" onChange={(NetworkPing) => set({ NetworkPing })} />
+      <SwitchField checked={options.NetworkHistory} hint="The last minute as a graph" label="History graph" onChange={(NetworkHistory) => set({ NetworkHistory })} />
     </>
   );
 }
@@ -69,6 +81,7 @@ function WeatherOptions({ options, set }: { options: SceneOptions; set: Patch })
     <>
       <SwitchField checked={options.WeatherCondition} label="Conditions" onChange={(WeatherCondition) => set({ WeatherCondition })} />
       <SwitchField checked={options.WeatherRange} label="High and low" onChange={(WeatherRange) => set({ WeatherRange })} />
+      <SwitchField checked={options.WeatherHourly} hint="The next four hours" label="Hourly" onChange={(WeatherHourly) => set({ WeatherHourly })} />
       <div className="pt-3">
         <WeatherSetup />
       </div>
@@ -163,6 +176,7 @@ export function ModuleInspector({ scene, item, onPlacement, onRemove, onOptions,
       {widget === 'lyrics' && <ChoiceField hint="Overrides the size from Lyrics look in this scene only." label="Lyrics size" onChange={(LyricSize) => onScene({ LyricSize })} options={lyricSizes} value={scene.LyricSize} />}
       {widget === 'clock' && <ClockOptions onTile={(Tile) => onPlacement({ Tile })} options={options} set={onOptions} tile={item.Tile} />}
       {widget === 'pc' && <PcOptions options={options} set={onOptions} />}
+      {widget === 'network' && <NetworkOptions options={options} set={onOptions} />}
       {widget === 'cover' && <CoverOptions options={options} set={onOptions} />}
       {widget === 'details' && <DetailsOptions options={options} set={onOptions} />}
       {widget === 'weather' && <WeatherOptions options={options} set={onOptions} />}

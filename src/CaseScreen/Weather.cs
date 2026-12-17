@@ -13,6 +13,13 @@ namespace Stagehand
     {
         public double Temperature, High, Low;
         public string Condition = "";
+        public List<HourForecast> Hours = new List<HourForecast>();
+    }
+
+    sealed class HourForecast
+    {
+        public DateTime Time;
+        public double Temperature;
     }
 
     static class OpenMeteo
@@ -46,18 +53,26 @@ namespace Stagehand
 
         public static async Task<WeatherReading> ForecastAsync(double latitude, double longitude)
         {
-            var url = "https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"
+            var url = "https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&hourly=temperature_2m&forecast_days=2&timezone=auto"
                       + "&latitude=" + latitude.ToString("0.####", CultureInfo.InvariantCulture) + "&longitude=" + longitude.ToString("0.####", CultureInfo.InvariantCulture);
             var response = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(await client.GetStringAsync(url));
             var current = (Dictionary<string, object>)response["current"];
             var daily = (Dictionary<string, object>)response["daily"];
+            var hourly = (Dictionary<string, object>)response["hourly"];
             double First(string key) => Convert.ToDouble(((System.Collections.IList)daily[key])[0], CultureInfo.InvariantCulture);
+            DateTime Local(object time) => DateTime.ParseExact((string)time, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
+            var now = Local(current["time"]);
+            var times = (System.Collections.IList)hourly["time"];
+            var temperatures = (System.Collections.IList)hourly["temperature_2m"];
             return new WeatherReading
             {
                 Temperature = Convert.ToDouble(current["temperature_2m"], CultureInfo.InvariantCulture),
                 Condition = Describe(Convert.ToInt32(current["weather_code"], CultureInfo.InvariantCulture)),
                 High = First("temperature_2m_max"),
-                Low = First("temperature_2m_min")
+                Low = First("temperature_2m_min"),
+                Hours = Enumerable.Range(0, times.Count)
+                    .Select(i => new HourForecast { Time = Local(times[i]), Temperature = Convert.ToDouble(temperatures[i], CultureInfo.InvariantCulture) })
+                    .Where(hour => hour.Time > now).Take(4).ToList()
             };
         }
     }

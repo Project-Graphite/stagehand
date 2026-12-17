@@ -133,6 +133,7 @@ The full list of fields is in `src/App/Settings.cs`.
 | `http://localhost:47820` | Inbound, local | Stagehand's own listener, see [Local HTTP interface](reference/local-http.md) |
 | `https://api.github.com` | Outbound | Update check (latest release of `Project-Graphite/stagehand`) |
 | `geocoding-api.open-meteo.com`, `api.open-meteo.com` | Outbound | City search and forecast for the weather widget |
+| `1.1.1.1` | Outbound, ICMP | Ping for the network widget, every 5 seconds while a scene shows it |
 
 ## Command line
 

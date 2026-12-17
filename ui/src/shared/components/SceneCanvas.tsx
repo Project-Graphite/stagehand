@@ -48,6 +48,39 @@ function Fitted({ item, natural, padding, max, stretch = false, fitWidth = true,
 
 const bar = (width: string, height: number, background: string, opacity = 1) => <span className="block rounded-full" style={{ width, height: u(height), background, opacity }} />;
 
+const trendLine = 'M0 14 L12 11 L25 13 L37 8 L50 10 L62 5 L75 9 L87 6 L100 8';
+
+const sparkline = (height: number, colour: string) => (
+  <svg className="block" preserveAspectRatio="none" style={{ width: '100%', height: u(height) }} viewBox="0 0 100 20">
+    <path d={`${trendLine} V20 H0Z`} fill={colour} opacity={0.18} />
+    <path d={trendLine} fill="none" opacity={0.8} stroke={colour} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+  </svg>
+);
+
+function MeterGroup({ item, metrics, tiles, compact, details, history, ink }: { item: WidgetPlacement; metrics: number; tiles: boolean; compact: boolean; details: boolean; history: boolean; ink: string }) {
+  const graph = history && !compact;
+  const rows = Array.from({ length: metrics }, (_, index) => (
+    <div className={tiles ? 'stage-card grid min-w-0 flex-1 content-center' : 'grid'} key={index} style={{ gap: u(tiles ? 16 : 10), ...(tiles ? { borderRadius: u(22), padding: u(28), margin: u(10) } : {}) }}>
+      {bar('35%', tiles ? 16 : 14, muted)}
+      {bar(`${40 + ((index * 23) % 50)}%`, tiles ? 64 : 30, ink)}
+      {!compact && (graph ? sparkline(tiles ? 48 : 28, ink) : bar('100%', tiles ? 10 : 8, ink, 0.35))}
+    </div>
+  ));
+  const tileGrowth = graph ? 38 : 0;
+  const rowGrowth = graph ? 20 : 0;
+  return tiles ? (
+    <Fitted item={item} max={1} natural={{ width: Math.max(1, metrics) * 369, height: (details ? 323 : 265) + tileGrowth }} padding={0} stretch>
+      <div className="flex size-full items-center">{rows}</div>
+    </Fitted>
+  ) : (
+    <Fitted item={item} max={1} natural={{ width: 384, height: 34 + metrics * (compact ? 79 : (details ? 111 : 87) + rowGrowth) }} padding={16}>
+      <div className="stage-card grid size-full content-start" style={{ borderRadius: u(22), padding: `${u(24)} ${u(28)}`, gap: u(18) }}>
+        {rows}
+      </div>
+    </Fitted>
+  );
+}
+
 function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacement; scene: Scene; colours: { ink: string; accent: string } }) {
   const options = scene.Options;
   const widget = item.Widget;
@@ -132,33 +165,30 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
   if (widget === 'pc') {
     const metrics = [options.PcCpu, options.PcGpu, options.PcVram, options.PcRam].filter(Boolean).length;
     const tiles = options.PcStyle === 'Tiles' || (options.PcStyle === 'Auto' && item.Width / item.Height >= 1.8);
-    const rows = Array.from({ length: metrics }, (_, index) => (
-      <div className={tiles ? 'stage-card grid min-w-0 flex-1 content-center' : 'grid'} key={index} style={{ gap: u(tiles ? 16 : 10), ...(tiles ? { borderRadius: u(22), padding: u(28), margin: u(10) } : {}) }}>
-        {bar('35%', tiles ? 16 : 14, muted)}
-        {bar(`${40 + ((index * 23) % 50)}%`, tiles ? 64 : 30, ink)}
-        {options.PcStyle !== 'Compact' && bar('100%', tiles ? 10 : 8, ink, 0.35)}
-      </div>
-    ));
-    return tiles ? (
-      <Fitted item={item} max={1} natural={{ width: Math.max(1, metrics) * 369, height: options.PcDetails ? 323 : 265 }} padding={0} stretch>
-        <div className="flex size-full items-center">{rows}</div>
-      </Fitted>
-    ) : (
-      <Fitted item={item} max={1} natural={{ width: 384, height: 34 + metrics * (options.PcStyle === 'Compact' ? 79 : options.PcDetails ? 111 : 87) }} padding={16}>
-        <div className="stage-card grid size-full content-start" style={{ borderRadius: u(22), padding: `${u(24)} ${u(28)}`, gap: u(18) }}>
-          {rows}
-        </div>
-      </Fitted>
-    );
+    return <MeterGroup compact={options.PcStyle === 'Compact'} details={options.PcDetails} history={options.PcHistory} ink={ink} item={item} metrics={metrics} tiles={tiles} />;
+  }
+  if (widget === 'network') {
+    const metrics = [options.NetworkDown, options.NetworkUp, options.NetworkPing].filter(Boolean).length;
+    return <MeterGroup compact={false} details history={options.NetworkHistory} ink={ink} item={item} metrics={metrics} tiles={item.Width / item.Height >= 1.8} />;
   }
   if (widget === 'weather') {
     return (
-      <Fitted item={item} max={1.6} natural={{ width: 340, height: 25 + 160 + (options.WeatherCondition ? 46 : 0) + (options.WeatherRange ? 35 : 0) }} padding={32}>
+      <Fitted item={item} max={1.6} natural={{ width: options.WeatherHourly ? 480 : 340, height: 25 + 160 + (options.WeatherCondition ? 46 : 0) + (options.WeatherRange ? 35 : 0) + (options.WeatherHourly ? 89 : 0) }} padding={32}>
         <div className="grid size-full content-start justify-items-center whitespace-nowrap" style={{ color: ink }}>
           <span style={{ fontSize: u(18), lineHeight: u(25), color: muted, fontWeight: 600 }}>WEATHER</span>
           <span style={{ fontSize: u(120), lineHeight: u(160), fontWeight: 300 }}>18°</span>
           {options.WeatherCondition && <span style={{ fontSize: u(34), lineHeight: u(46), fontWeight: 600 }}>Partly cloudy</span>}
           {options.WeatherRange && <span style={{ fontSize: u(26), lineHeight: u(35), color: muted }}>H 21°   L 12°</span>}
+          {options.WeatherHourly && (
+            <span className="flex" style={{ marginTop: u(18) }}>
+              {[19, 20, 18, 17].map((degrees, index) => (
+                <span className="grid justify-items-center" key={index} style={{ padding: `0 ${u(16)}` }}>
+                  <span style={{ fontSize: u(22), lineHeight: u(30), color: muted }}>{options.ClockHour24 ? `${15 + index}:00` : `${3 + index} PM`}</span>
+                  <span style={{ fontSize: u(30), lineHeight: u(41), fontWeight: 600 }}>{degrees}°</span>
+                </span>
+              ))}
+            </span>
+          )}
         </div>
       </Fitted>
     );

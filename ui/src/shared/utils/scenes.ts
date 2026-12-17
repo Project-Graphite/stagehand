@@ -13,6 +13,11 @@ const defaultSceneOptions: SceneOptions = {
   PcRam: true,
   PcStyle: 'Auto',
   PcDetails: true,
+  PcHistory: true,
+  NetworkDown: true,
+  NetworkUp: true,
+  NetworkPing: true,
+  NetworkHistory: true,
   CoverRadius: 18,
   CoverShadow: true,
   CoverTitle: true,
@@ -22,6 +27,7 @@ const defaultSceneOptions: SceneOptions = {
   DetailsTrack: true,
   WeatherCondition: true,
   WeatherRange: true,
+  WeatherHourly: true,
 };
 
 export const blankScene = (patch: Partial<Scene>): Scene => ({
@@ -66,6 +72,7 @@ export const widgetIcons: Record<string, IconName> = {
   songline: 'music',
   clock: 'clock',
   pc: 'cpu',
+  network: 'wifi',
   weather: 'cloud',
 };
 
@@ -143,6 +150,7 @@ const startingSizes: Record<string, [number, number]> = {
   songline: [1844, 50],
   clock: [640, 400],
   pc: [1100, 300],
+  network: [840, 300],
   weather: [520, 400],
 };
 

@@ -12,7 +12,7 @@ product, though: what it does and how it changes follows Amr's use cases.
 ## What it does
 
 - Word-by-word lyrics for Spotify on the case screen, and a picture-and-title card for everything else Windows plays.
-- Scenes for the case screen: lyrics, now playing, clock, PC stats or weather.
+- Scenes for the case screen: lyrics, now playing, clock, PC stats, network or weather.
 - Case lighting through L-Connect 3: effects, profiles, themes, music sync and calibrated white.
 - Content for the fan and cooler screens, switched together with the case screen.
 - Automations, such as switching the case off at night or showing stats while a game runs.

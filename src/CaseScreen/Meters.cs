@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -9,16 +11,67 @@ namespace Stagehand
     {
         public FontFamily ValueFont = Graphite.Mono;
         public FontWeight ValueWeight = FontWeights.SemiBold;
-        public double LabelSize = 15, ValueSize = 26, DetailSize = 15, BarHeight = 5;
+        public double LabelSize = 15, ValueSize = 26, DetailSize = 15, BarHeight = 5, GraphHeight = 24;
         public Color LabelColor = Graphite.Muted;
+    }
+
+    sealed class Sparkline : FrameworkElement
+    {
+        const int Length = 60;
+        readonly List<double> samples = new List<double>();
+        Color tone = Graphite.Ink;
+
+        public double? Ceiling = 1;
+
+        public void Push(double? sample)
+        {
+            if (!sample.HasValue) return;
+            samples.Add(Math.Max(0, sample.Value));
+            if (samples.Count > Length) samples.RemoveAt(0);
+            InvalidateVisual();
+        }
+
+        public void Paint(Color colour)
+        {
+            if (colour == tone) return;
+            tone = colour;
+            InvalidateVisual();
+        }
+
+        protected override void OnRender(DrawingContext context)
+        {
+            if (samples.Count < 2 || ActualWidth <= 0 || ActualHeight <= 0) return;
+            var top = Ceiling ?? Math.Max(samples.Max() * 1.15, 0.001);
+            double X(int index) => ActualWidth * (index + Length - samples.Count) / (Length - 1);
+            double Y(double sample) => ActualHeight * (1 - Math.Min(1, sample / top));
+            var line = new StreamGeometry();
+            var area = new StreamGeometry();
+            using (var path = line.Open())
+            using (var fill = area.Open())
+            {
+                path.BeginFigure(new Point(X(0), Y(samples[0])), false, false);
+                fill.BeginFigure(new Point(X(0), ActualHeight), true, true);
+                fill.LineTo(new Point(X(0), Y(samples[0])), false, false);
+                for (var i = 1; i < samples.Count; i++)
+                {
+                    path.LineTo(new Point(X(i), Y(samples[i])), true, true);
+                    fill.LineTo(new Point(X(i), Y(samples[i])), false, false);
+                }
+                fill.LineTo(new Point(X(samples.Count - 1), ActualHeight), false, false);
+            }
+            context.DrawGeometry(Graphite.Brush(tone, 0x2E), null, area);
+            context.DrawGeometry(null, new Pen(Graphite.Brush(tone, 0xD0), 2.5) { LineJoin = PenLineJoin.Round }, line);
+        }
     }
 
     sealed class Meter
     {
         const double TileTextWidth = 293;
         public readonly TextBlock Label, Value, Detail, Caption;
+        public readonly Sparkline Graph = new Sparkline();
         public FrameworkElement Root;
         readonly Grid bar;
+        readonly Grid trend = new Grid();
         readonly ScaleTransform fill = new ScaleTransform(0, 1);
         readonly MeterLook look;
 
@@ -34,6 +87,10 @@ namespace Stagehand
             bar = new Grid { Height = look.BarHeight };
             bar.Children.Add(new Border { CornerRadius = new CornerRadius(look.BarHeight / 2), Background = Graphite.Brush(Graphite.Ink, 0x22) });
             bar.Children.Add(new Border { CornerRadius = new CornerRadius(look.BarHeight / 2), Background = Graphite.Brush(Graphite.Ink), RenderTransform = fill });
+            Graph.Height = look.GraphHeight;
+            bar.VerticalAlignment = VerticalAlignment.Bottom;
+            trend.Children.Add(bar);
+            trend.Children.Add(Graph);
         }
 
         public FrameworkElement Row()
@@ -49,24 +106,25 @@ namespace Stagehand
             Detail.Margin = new Thickness(12, 0, 0, 0);
             under.Children.Add(Detail);
             under.Children.Add(Caption);
-            return Root = new StackPanel { Children = { top, under, bar } };
+            return Root = new StackPanel { Children = { top, under, trend } };
         }
 
         public FrameworkElement Tile(Brush background, Brush border)
         {
             Value.Margin = new Thickness(0, 8, 0, 2);
-            bar.Margin = new Thickness(0, 16, 0, 0);
+            trend.Margin = new Thickness(0, 16, 0, 0);
             Detail.MaxWidth = Caption.MaxWidth = TileTextWidth;
             Detail.HorizontalAlignment = Caption.HorizontalAlignment = HorizontalAlignment.Left;
             return Root = new Border
             {
                 MinWidth = TileTextWidth + 56, Margin = new Thickness(10), Padding = new Thickness(28, 24, 28, 26), CornerRadius = new CornerRadius(22), Background = background, BorderBrush = border, BorderThickness = new Thickness(1),
-                Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Label, Value, Detail, Caption, bar } }
+                Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Label, Value, Detail, Caption, trend } }
             };
         }
 
         public bool Compact;
         public bool Details = true;
+        public bool History;
 
         public void Set(string value, string detail, string caption, double? fraction, Color tone)
         {
@@ -75,7 +133,10 @@ namespace Stagehand
             Detail.Text = detail ?? "";
             Caption.Text = caption ?? "";
             Detail.Visibility = Caption.Visibility = Details && !Compact ? Visibility.Visible : Visibility.Collapsed;
-            bar.Visibility = Compact ? Visibility.Collapsed : fraction.HasValue ? Visibility.Visible : Visibility.Hidden;
+            trend.Visibility = Compact ? Visibility.Collapsed : Visibility.Visible;
+            bar.Visibility = History ? Visibility.Collapsed : fraction.HasValue ? Visibility.Visible : Visibility.Hidden;
+            Graph.Visibility = History ? Visibility.Visible : Visibility.Collapsed;
+            Graph.Paint(tone);
             fill.ScaleX = Math.Max(0, Math.Min(1, fraction ?? 0));
         }
     }
@@ -83,6 +144,39 @@ namespace Stagehand
     static class Meters
     {
         public static Meter[] Create(MeterLook look) => new[] { new Meter("CPU", look), new Meter("GPU", look), new Meter("VRAM", look), new Meter("RAM", look) };
+
+        public static Meter[] CreateNetwork(MeterLook look)
+        {
+            var meters = new[] { new Meter("DOWN", look), new Meter("UP", look), new Meter("PING", look) };
+            meters[0].Graph.Ceiling = meters[1].Graph.Ceiling = meters[2].Graph.Ceiling = null;
+            return meters;
+        }
+
+        public static void Record(Meter[] meters, HardwareReading reading)
+        {
+            meters[0].Graph.Push(reading.CpuLoad / 100);
+            meters[1].Graph.Push(reading.GpuLoad / 100);
+            meters[2].Graph.Push(reading.VramUsedGb / reading.VramTotalGb);
+            meters[3].Graph.Push(reading.RamTotalGb > 0 ? reading.RamUsedGb / reading.RamTotalGb : (double?)null);
+        }
+
+        public static void Record(Meter[] meters, NetworkReading reading)
+        {
+            meters[0].Graph.Push(reading.DownMbps);
+            meters[1].Graph.Push(reading.UpMbps);
+            meters[2].Graph.Push(reading.PingMs);
+        }
+
+        public static void Show(Meter[] meters, NetworkReading reading, bool[] enabled, Color ink)
+        {
+            meters[0].Set(Speed(reading.DownMbps), "Mbit/s", null, null, ink);
+            meters[1].Set(Speed(reading.UpMbps), "Mbit/s", null, null, ink);
+            var ping = reading.PingMs;
+            meters[2].Set(ping.HasValue ? ping.Value.ToString("0") : "—", ping.HasValue ? "ms" : "no reply", null, null, ping >= 200 ? Graphite.Hot : ping >= 100 ? Graphite.Wip : ink);
+            for (var i = 0; i < meters.Length; i++) meters[i].Root.Visibility = enabled[i] ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        static string Speed(double? mbps) => !mbps.HasValue ? "—" : mbps.Value.ToString(mbps.Value < 10 ? "0.0" : "0");
 
         public const int HotGpuTemperature = 85;
 

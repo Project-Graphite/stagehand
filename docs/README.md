@@ -9,7 +9,7 @@ It is built for one specific rig (a Lian Li case with the 9.2-inch screen, wirel
 ## Capabilities
 
 - Word-by-word lyrics for Spotify, taken from Spicy Lyrics through a Spicetify extension, and a picture-and-title card for everything else Windows plays.
-- Scenes for the case screen: lyrics, now playing, clock, PC stats and weather.
+- Scenes for the case screen: lyrics, now playing, clock, PC stats, network and weather.
 - Case lighting through L-Connect 3 and OpenRGB: profiles, themes, music sync, ambient lighting from the screen and calibrated white.
 - One switch for RGB lights and one for screens, each restoring the earlier state when switched back on, with global hotkeys, a sleep timer and an everything-off hotkey that also turns off the monitors.
 - Content and looks for the fan and cooler screens.

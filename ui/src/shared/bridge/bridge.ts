@@ -82,6 +82,11 @@ export interface SceneOptions {
   PcRam: boolean;
   PcStyle: PcStyle;
   PcDetails: boolean;
+  PcHistory: boolean;
+  NetworkDown: boolean;
+  NetworkUp: boolean;
+  NetworkPing: boolean;
+  NetworkHistory: boolean;
   CoverRadius: number;
   CoverShadow: boolean;
   CoverTitle: boolean;
@@ -91,6 +96,7 @@ export interface SceneOptions {
   DetailsTrack: boolean;
   WeatherCondition: boolean;
   WeatherRange: boolean;
+  WeatherHourly: boolean;
 }
 
 export interface Scene {

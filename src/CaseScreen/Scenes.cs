@@ -44,6 +44,11 @@ namespace Stagehand
         public bool PcRam = true;
         public string PcStyle = "Auto";
         public bool PcDetails = true;
+        public bool PcHistory = true;
+        public bool NetworkDown = true;
+        public bool NetworkUp = true;
+        public bool NetworkPing = true;
+        public bool NetworkHistory = true;
         public double CoverRadius = 18;
         public bool CoverShadow = true;
         public bool CoverTitle = true;
@@ -53,6 +58,7 @@ namespace Stagehand
         public bool DetailsTrack = true;
         public bool WeatherCondition = true;
         public bool WeatherRange = true;
+        public bool WeatherHourly = true;
     }
 
     sealed class Scene
@@ -132,7 +138,7 @@ namespace Stagehand
 
     static class SceneWidgets
     {
-        public const string Lyrics = "lyrics", Cover = "cover", Details = "details", SongLine = "songline", Clock = "clock", Pc = "pc", Weather = "weather";
+        public const string Lyrics = "lyrics", Cover = "cover", Details = "details", SongLine = "songline", Clock = "clock", Pc = "pc", Network = "network", Weather = "weather";
 
         public static readonly KeyValuePair<string, string>[] All =
         {
@@ -142,6 +148,7 @@ namespace Stagehand
             new KeyValuePair<string, string>(SongLine, "Song and current line"),
             new KeyValuePair<string, string>(Clock, "Clock and date"),
             new KeyValuePair<string, string>(Pc, "PC stats"),
+            new KeyValuePair<string, string>(Network, "Network"),
             new KeyValuePair<string, string>(Weather, "Weather")
         };
     }

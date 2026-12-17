@@ -47,13 +47,16 @@ The default scenes are `music` (Music), `idle` (Idle), `game` (Gaming), `clock` 
 | `songline` | Song and current line |
 | `clock` | Clock and date |
 | `pc` | PC stats |
+| `network` | Network |
 | `weather` | Weather |
 
-Widget options include clock 12 or 24-hour display, seconds and date style; which PC stats tiles show (CPU, GPU, VRAM, RAM); cover radius, shadow, title and artist; and which song details show (progress, album, track number); weather condition and range.
+Widget options include clock 12 or 24-hour display, seconds and date style; which PC stats tiles show (CPU, GPU, VRAM, RAM); which network figures show (download, upload, ping); cover radius, shadow, title and artist; and which song details show (progress, album, track number); weather condition, range and the next four hours.
 
-The boxed widgets (song details, PC stats and the clock tile) are drawn for reading from a distance: the smallest text is 18 units of the 464-unit canvas height and the main figure is 44 to 96. Each one shrinks to fit its box and never grows past its natural size, so give it a tall box to show it at full size.
+PC stats (`PcHistory`) and network (`NetworkHistory`) draw the last minute of each figure as a graph in place of the bar, on by default; the graph fills from the right as readings arrive. PC load and memory graphs run from 0 to 100%; network graphs scale to their own highest reading. The network widget shows tiles when its box is at least 1.8 times wider than tall, and a panel otherwise.
 
-PC stats read CPU and RAM from Windows and GPU load, temperature, power and VRAM through NVML, so GPU tiles need an NVIDIA card. The weather widget uses Open-Meteo with the city chosen in the settings app.
+The boxed widgets (song details, PC stats, network and the clock tile) are drawn for reading from a distance: the smallest text is 18 units of the 464-unit canvas height and the main figure is 44 to 96. Each one shrinks to fit its box and never grows past its natural size, so give it a tall box to show it at full size.
+
+PC stats read CPU and RAM from Windows and GPU load, temperature, power and VRAM through NVML, so GPU tiles need an NVIDIA card. Network reads download and upload once a second from the adapters that have a default gateway, which leaves out virtual adapters such as WSL's, and pings `1.1.1.1` every 5 seconds while a scene shows it. The weather widget uses Open-Meteo with the city chosen in the settings app; the hourly row shows the next four hours in the scene's clock format.
 
 ## Backgrounds
 

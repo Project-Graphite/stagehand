@@ -209,8 +209,8 @@ namespace Stagehand
         static readonly Color Dim = Color.FromArgb(0x8C, Graphite.Ink.R, Graphite.Ink.G, Graphite.Ink.B);
         static readonly SceneOptions DefaultOptions = new SceneOptions();
         static readonly Color Soft = Color.FromArgb(0xB4, Graphite.Ink.R, Graphite.Ink.G, Graphite.Ink.B);
-        static readonly MeterLook HudLook = new MeterLook { LabelColor = Soft, LabelSize = 24, ValueSize = 96, ValueWeight = FontWeights.Bold, DetailSize = 22, BarHeight = 10 };
-        static readonly MeterLook PanelLook = new MeterLook { LabelColor = Soft, LabelSize = 24, ValueSize = 44, DetailSize = 18, BarHeight = 8 };
+        static readonly MeterLook HudLook = new MeterLook { LabelColor = Soft, LabelSize = 24, ValueSize = 96, ValueWeight = FontWeights.Bold, DetailSize = 22, BarHeight = 10, GraphHeight = 48 };
+        static readonly MeterLook PanelLook = new MeterLook { LabelColor = Soft, LabelSize = 24, ValueSize = 44, DetailSize = 18, BarHeight = 8, GraphHeight = 28 };
         const double DetailsInner = StatsWidth - 56;
         const double MediaArtHeight = 320, MediaEdge = 72, LoadingSeconds = 8;
         const double HeldSeconds = 1, HeldTail = 0.25, IdleLineScale = 0.95, BlurPerLine = 0.028, BlurLines = 5.465;
@@ -308,6 +308,16 @@ namespace Stagehand
         readonly Border pcPanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         readonly FitBox pcPanelHost = new FitBox { Padding = 16 };
         readonly Meter[] pcMeters = Meters.Create(PanelLook);
+        readonly Meter[] netTileMeters = Meters.CreateNetwork(HudLook);
+        readonly System.Windows.Controls.Primitives.UniformGrid netTiles = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Center };
+        readonly FitBox netTilesHost = new FitBox();
+        readonly Border netPanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        readonly FitBox netPanelHost = new FitBox { Padding = 16 };
+        readonly Meter[] netMeters = Meters.CreateNetwork(PanelLook);
+        readonly NetworkMonitor network = new NetworkMonitor();
+        readonly DispatcherTimer networkTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        NetworkReading lastNetwork;
+        readonly StackPanel weatherHours = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
         readonly FitBox clockTileHost = new FitBox();
         readonly TextBlock clockTime = Graphite.Text(150, Graphite.Ink, FontWeights.Light), clockDay = Graphite.Text(34, Graphite.Ink, FontWeights.SemiBold), clockDate = Graphite.Text(26, Graphite.Muted, FontWeights.Normal);
         readonly StackPanel clockBare = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = TextShadow() };
@@ -394,6 +404,13 @@ namespace Stagehand
             lightingTick.Tick += (s, e) => RefreshLighting();
             mirrorTick.Tick += (s, e) => MirrorFrame();
             clockTick.Tick += (s, e) => UpdateClock();
+            networkTick.Tick += (s, e) =>
+            {
+                lastNetwork = network.Read();
+                Meters.Record(netTileMeters, lastNetwork);
+                Meters.Record(netMeters, lastNetwork);
+                ShowNetwork();
+            };
             weather.Changed += UpdateWeather;
             ApplySettings();
             SizeChanged += (s, e) => { Fit(e.NewSize.Width, e.NewSize.Height); ApplySettings(); };
@@ -529,6 +546,8 @@ namespace Stagehand
         public void SetHardware(HardwareReading reading)
         {
             lastReading = reading;
+            Meters.Record(pcTileMeters, reading);
+            Meters.Record(pcMeters, reading);
             ShowHardware();
         }
 
@@ -539,6 +558,14 @@ namespace Stagehand
             var enabled = new[] { options.PcCpu, options.PcGpu, options.PcVram, options.PcRam };
             Meters.Show(pcTileMeters, lastReading, enabled, Ink);
             Meters.Show(pcMeters, lastReading, enabled, Ink);
+        }
+
+        void ShowNetwork()
+        {
+            var options = Options;
+            var enabled = new[] { options.NetworkDown, options.NetworkUp, options.NetworkPing };
+            Meters.Show(netTileMeters, lastNetwork ?? new NetworkReading(), enabled, Ink);
+            Meters.Show(netMeters, lastNetwork ?? new NetworkReading(), enabled, Ink);
         }
 
         public NowPlayingWatcher Player => watcher;
@@ -687,11 +714,23 @@ namespace Stagehand
             var pc = PlacementOf(SceneWidgets.Pc);
             var tiles = pc != null && (options.PcStyle == "Tiles" || (options.PcStyle != "Bars" && options.PcStyle != "Compact" && pc.Width / pc.Height >= 1.8));
             foreach (var meter in pcMeters) meter.Compact = options.PcStyle == "Compact";
-            foreach (var meter in pcMeters.Concat(pcTileMeters)) meter.Details = options.PcDetails;
+            foreach (var meter in pcMeters.Concat(pcTileMeters))
+            {
+                meter.Details = options.PcDetails;
+                meter.History = options.PcHistory;
+            }
             ShowHardware();
             PlaceFitted(pcTilesHost, tiles ? pc : null, 1);
             Align(pc, pcPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
             PlaceFitted(pcPanelHost, tiles ? null : pc, 1);
+
+            var net = PlacementOf(SceneWidgets.Network);
+            var netInTiles = net != null && net.Width / net.Height >= 1.8;
+            foreach (var meter in netMeters.Concat(netTileMeters)) meter.History = options.NetworkHistory;
+            ShowNetwork();
+            PlaceFitted(netTilesHost, netInTiles ? net : null, 1);
+            Align(net, netPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
+            PlaceFitted(netPanelHost, netInTiles ? null : net, 1);
 
             var clock = PlacementOf(SceneWidgets.Clock);
             var clockInTile = clock != null && clock.Tile;
@@ -748,8 +787,9 @@ namespace Stagehand
             widgetLayer.Children.Add(lyricsHost);
 
             BuildStats();
-            BuildPcPanel();
-            foreach (var host in new[] { detailsHost, pcPanelHost, pcTilesHost, clockTileHost, clockHost, weatherHost, songLineHost })
+            BuildMeterPanel(pcMeters, pcPanel, pcPanelHost, pcTileMeters, pcTiles, pcTilesHost);
+            BuildMeterPanel(netMeters, netPanel, netPanelHost, netTileMeters, netTiles, netTilesHost);
+            foreach (var host in new[] { detailsHost, pcPanelHost, pcTilesHost, netPanelHost, netTilesHost, clockTileHost, clockHost, weatherHost, songLineHost })
             {
                 host.IsHitTestVisible = false;
                 widgetLayer.Children.Add(host);
@@ -762,6 +802,7 @@ namespace Stagehand
                 [SceneWidgets.SongLine] = new FrameworkElement[] { songLineHost },
                 [SceneWidgets.Clock] = new FrameworkElement[] { clockHost, clockTileHost },
                 [SceneWidgets.Pc] = new FrameworkElement[] { pcPanelHost, pcTilesHost },
+                [SceneWidgets.Network] = new FrameworkElement[] { netPanelHost, netTilesHost },
                 [SceneWidgets.Weather] = new FrameworkElement[] { weatherHost }
             };
 
@@ -907,19 +948,19 @@ namespace Stagehand
             panel.BorderThickness = new Thickness(1);
         }
 
-        void BuildPcPanel()
+        void BuildMeterPanel(Meter[] rowMeters, Border panel, FitBox panelHost, Meter[] tileMeters, System.Windows.Controls.Primitives.UniformGrid tiles, FitBox tilesHost)
         {
             var stack = new StackPanel { Effect = TextShadow() };
-            foreach (var meter in pcMeters)
+            foreach (var meter in rowMeters)
             {
                 var row = meter.Row();
                 row.Margin = new Thickness(0, 0, 0, 14);
                 stack.Children.Add(row);
             }
-            FillPanel(pcPanel, stack, 10);
-            pcPanelHost.Child = pcPanel;
-            foreach (var meter in pcTileMeters) pcTiles.Children.Add(meter.Tile(Graphite.Glass(0x1C, 0x06), Graphite.Brush(Graphite.Ink, 0x2A)));
-            pcTilesHost.Child = pcTiles;
+            FillPanel(panel, stack, 10);
+            panelHost.Child = panel;
+            foreach (var meter in tileMeters) tiles.Children.Add(meter.Tile(Graphite.Glass(0x1C, 0x06), Graphite.Brush(Graphite.Ink, 0x2A)));
+            tilesHost.Child = tiles;
         }
 
         void BuildClock()
@@ -954,6 +995,7 @@ namespace Stagehand
                 text.HorizontalAlignment = HorizontalAlignment.Center;
                 weatherBare.Children.Add(text);
             }
+            weatherBare.Children.Add(weatherHours);
             weatherHost.Child = weatherBare;
             UpdateWeather();
         }
@@ -963,6 +1005,7 @@ namespace Stagehand
             var reading = weather.Current;
             weatherCondition.Visibility = Options.WeatherCondition ? Visibility.Visible : Visibility.Collapsed;
             weatherRange.Visibility = Options.WeatherRange ? Visibility.Visible : Visibility.Collapsed;
+            weatherHours.Children.Clear();
             weatherLabel.Text = string.IsNullOrEmpty(settings.WeatherCity) ? "WEATHER" : settings.WeatherCity.ToUpperInvariant();
             if (reading == null)
             {
@@ -975,6 +1018,20 @@ namespace Stagehand
             weatherTemperature.Text = Degrees(reading.Temperature);
             weatherCondition.Text = reading.Condition;
             weatherRange.Text = "H " + Degrees(reading.High) + "   L " + Degrees(reading.Low);
+            if (!Options.WeatherHourly) return;
+            foreach (var hour in reading.Hours)
+            {
+                var time = Graphite.Text(22, Graphite.Muted, FontWeights.Normal);
+                time.Text = hour.Time.ToString(Options.ClockHour24 ? "HH:mm" : "h tt");
+                var degrees = Graphite.Text(30, Ink, FontWeights.SemiBold);
+                degrees.Text = Degrees(hour.Temperature);
+                foreach (var text in new[] { time, degrees })
+                {
+                    text.TextTrimming = TextTrimming.None;
+                    text.HorizontalAlignment = HorizontalAlignment.Center;
+                }
+                weatherHours.Children.Add(new StackPanel { Margin = new Thickness(16, 0, 16, 0), Children = { time, degrees } });
+            }
         }
 
         void BuildSongLine()
@@ -1054,6 +1111,7 @@ namespace Stagehand
 
             UpdateClock();
             clockTick.IsEnabled = shown.Uses(SceneWidgets.Clock);
+            networkTick.IsEnabled = shown.Uses(SceneWidgets.Network);
             if (shown.Uses(SceneWidgets.Weather) && !string.IsNullOrEmpty(settings.WeatherCity)) weather.Start(settings.WeatherLatitude, settings.WeatherLongitude);
             else weather.Stop();
             UpdateWeather();
@@ -1072,6 +1130,7 @@ namespace Stagehand
         {
             var brush = Graphite.Brush(Ink);
             foreach (var text in new[] { titleText, elapsedText, albumValue, mediaTitle, mediaElapsed, clockTime, clockDay, weatherTemperature, weatherCondition, songLineTitle }) text.Foreground = brush;
+            foreach (var hour in weatherHours.Children.OfType<StackPanel>()) ((TextBlock)hour.Children[1]).Foreground = brush;
         }
 
         static BitmapSource Saturate(BitmapSource tiny, double saturation)

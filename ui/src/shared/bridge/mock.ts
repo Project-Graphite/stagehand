@@ -323,6 +323,7 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
         { id: 'songline', label: 'Song and current line' },
         { id: 'clock', label: 'Clock and date' },
         { id: 'pc', label: 'PC stats' },
+        { id: 'network', label: 'Network' },
         { id: 'weather', label: 'Weather' },
       ],
       lyricsScreen: { name: 'DISPLAY9', width: 1920, height: 464 },
