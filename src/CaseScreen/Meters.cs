@@ -109,17 +109,19 @@ namespace Stagehand
             return Root = new StackPanel { Children = { top, under, trend } };
         }
 
-        public FrameworkElement Tile(Brush background, Brush border)
+        public Border Tile()
         {
             Value.Margin = new Thickness(0, 8, 0, 2);
             trend.Margin = new Thickness(0, 16, 0, 0);
             Detail.MaxWidth = Caption.MaxWidth = TileTextWidth;
             Detail.HorizontalAlignment = Caption.HorizontalAlignment = HorizontalAlignment.Left;
-            return Root = new Border
+            var tile = new Border
             {
-                MinWidth = TileTextWidth + 56, Margin = new Thickness(10), Padding = new Thickness(28, 24, 28, 26), CornerRadius = new CornerRadius(22), Background = background, BorderBrush = border, BorderThickness = new Thickness(1),
+                MinWidth = TileTextWidth + 56, Margin = new Thickness(10), Padding = new Thickness(28, 24, 28, 26),
                 Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Label, Value, Detail, Caption, trend } }
             };
+            Root = tile;
+            return tile;
         }
 
         public bool Compact;

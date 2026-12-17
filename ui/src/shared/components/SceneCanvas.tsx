@@ -60,7 +60,7 @@ const sparkline = (height: number, colour: string) => (
 function MeterGroup({ item, metrics, tiles, compact, details, history, ink }: { item: WidgetPlacement; metrics: number; tiles: boolean; compact: boolean; details: boolean; history: boolean; ink: string }) {
   const graph = history && !compact;
   const rows = Array.from({ length: metrics }, (_, index) => (
-    <div className={tiles ? 'stage-card grid min-w-0 flex-1 content-center' : 'grid'} key={index} style={{ gap: u(tiles ? 16 : 10), ...(tiles ? { borderRadius: u(22), padding: u(28), margin: u(10) } : {}) }}>
+    <div className={tiles ? 'stage-card grid min-w-0 flex-1 content-center' : 'grid'} key={index} style={{ gap: u(tiles ? 16 : 10), ...(tiles ? { padding: u(28), margin: u(10) } : {}) }}>
       {bar('35%', tiles ? 16 : 14, muted)}
       {bar(`${40 + ((index * 23) % 50)}%`, tiles ? 64 : 30, ink)}
       {!compact && (graph ? sparkline(tiles ? 48 : 28, ink) : bar('100%', tiles ? 10 : 8, ink, 0.35))}
@@ -74,7 +74,7 @@ function MeterGroup({ item, metrics, tiles, compact, details, history, ink }: { 
     </Fitted>
   ) : (
     <Fitted item={item} max={1} natural={{ width: 384, height: 34 + metrics * (compact ? 79 : (details ? 111 : 87) + rowGrowth) }} padding={16}>
-      <div className="stage-card grid size-full content-start" style={{ borderRadius: u(22), padding: `${u(24)} ${u(28)}`, gap: u(18) }}>
+      <div className="stage-card grid size-full content-start" style={{ padding: `${u(24)} ${u(28)}`, gap: u(18) }}>
         {rows}
       </div>
     </Fitted>
@@ -117,7 +117,7 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
     const height = 77 + (options.DetailsProgress ? 172 : 0) + (options.DetailsAlbum ? 52 : 0) + (options.DetailsTrack ? 41 : 0);
     return (
       <Fitted item={item} max={1} natural={{ width: 384, height }} padding={16}>
-        <div className="stage-card grid size-full content-start" style={{ borderRadius: u(22), padding: `${u(24)} ${u(28)}`, gap: u(14) }}>
+        <div className="stage-card grid size-full content-start" style={{ padding: `${u(24)} ${u(28)}`, gap: u(14) }}>
           {bar('35%', 16, muted)}
           {options.DetailsProgress && (
             <>
@@ -131,13 +131,18 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
       </Fitted>
     );
   }
+  const card = scene.GlassCards;
+  const cardStyle = { color: ink, padding: card ? `${u(24)} ${u(48)} ${u(30)}` : undefined };
+  const cardClass = `grid size-full content-start justify-items-center whitespace-nowrap ${card ? 'stage-card' : ''}`;
+  const carded = (natural: { width: number; height: number }) => (card ? { width: natural.width + 96, height: natural.height + 54 } : natural);
+
   if (widget === 'clock') {
     const text = options.ClockHour24 ? (options.ClockSeconds ? '21:45:30' : '21:45') : options.ClockSeconds ? '9:45:30 PM' : '9:45 PM';
     const weight = options.ClockWeight === 'Bold' ? 700 : options.ClockWeight === 'Regular' ? 400 : 300;
     if (item.Tile) {
       return (
         <Fitted item={item} max={1} natural={{ width: Math.max(369, 76 + text.length * 58), height: 323 }} padding={0} stretch>
-          <div className="stage-card grid size-full content-center" style={{ borderRadius: u(22), padding: u(28), gap: u(12), color: ink }}>
+          <div className="stage-card grid size-full content-center" style={{ padding: u(28), gap: u(12), color: ink }}>
             {bar('30%', 16, muted)}
             <span className="font-mono leading-none font-bold" style={{ fontSize: u(96) }}>{text}</span>
             {options.ClockDate && bar('45%', 18, muted)}
@@ -147,8 +152,8 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
     }
     const factor = weight === 700 ? 0.52 : weight === 400 ? 0.5 : 0.48;
     return (
-      <Fitted item={item} max={2} natural={{ width: Math.max(140, text.length * 150 * factor), height: options.ClockDate ? 282 : 200 }} padding={32}>
-        <div className="grid size-full content-start justify-items-center whitespace-nowrap" style={{ color: ink }}>
+      <Fitted item={item} max={2} natural={carded({ width: Math.max(140, text.length * 150 * factor), height: options.ClockDate ? 282 : 200 })} padding={32}>
+        <div className={cardClass} style={cardStyle}>
           <span className="font-sans" style={{ fontSize: u(150), lineHeight: u(200), fontWeight: weight }}>
             {text}
           </span>
@@ -173,8 +178,8 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
   }
   if (widget === 'weather') {
     return (
-      <Fitted item={item} max={1.6} natural={{ width: options.WeatherHourly ? 480 : 340, height: 25 + 160 + (options.WeatherCondition ? 46 : 0) + (options.WeatherRange ? 35 : 0) + (options.WeatherHourly ? 89 : 0) }} padding={32}>
-        <div className="grid size-full content-start justify-items-center whitespace-nowrap" style={{ color: ink }}>
+      <Fitted item={item} max={1.6} natural={carded({ width: options.WeatherHourly ? 480 : 340, height: 25 + 160 + (options.WeatherCondition ? 46 : 0) + (options.WeatherRange ? 35 : 0) + (options.WeatherHourly ? 89 : 0) })} padding={32}>
+        <div className={cardClass} style={cardStyle}>
           <span style={{ fontSize: u(18), lineHeight: u(25), color: muted, fontWeight: 600 }}>WEATHER</span>
           <span style={{ fontSize: u(120), lineHeight: u(160), fontWeight: 300 }}>18°</span>
           {options.WeatherCondition && <span style={{ fontSize: u(34), lineHeight: u(46), fontWeight: 600 }}>Partly cloudy</span>}
@@ -193,6 +198,30 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
       </Fitted>
     );
   }
+  if (widget === 'agents') {
+    const rows = [
+      { on: options.AgentsClaude, waiting: true, width: '70%' },
+      { on: options.AgentsCodex, waiting: false, width: '55%' },
+      { on: options.AgentsClaude, waiting: false, width: '62%' },
+    ].filter((row) => row.on);
+    return (
+      <Fitted item={item} max={1.5} natural={{ width: 560, height: 83 + Math.max(1, rows.length) * 87 }} padding={16}>
+        <div className="stage-card grid size-full content-start" style={{ padding: `${u(24)} ${u(28)} ${u(26)}` }}>
+          {bar('45%', 24, muted)}
+          {rows.length === 0 && <span style={{ marginTop: u(30) }}>{bar('80%', 22, muted)}</span>}
+          {rows.map((row, index) => (
+            <div className="flex items-start" key={index} style={{ gap: u(16), marginTop: u(26) }}>
+              <span className="block shrink-0 rounded-full" style={{ width: u(14), height: u(14), marginTop: u(10), background: row.waiting ? '#5bd68a' : '#d7a54a' }} />
+              <span className="grid flex-1" style={{ gap: u(12) }}>
+                {bar(row.width, 26, ink)}
+                {bar('50%', 18, muted)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Fitted>
+    );
+  }
   return (
     <Fitted bottom fitWidth={false} item={item} max={1} natural={{ width: 900, height: 44 }} padding={0} stretch>
       <div className="flex size-full items-end overflow-hidden" style={{ gap: u(18), padding: `0 ${u(10)}` }}>
@@ -206,9 +235,10 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
 function Stage({ scene, scrim, children, className = '', grid: showGrid = false }: { scene: Scene; scrim: Scene['Scrim']; children?: ReactNode; className?: string; grid?: boolean }) {
   const { look, design } = useStage(scene);
   return (
-    <div className={`relative overflow-hidden border border-line bg-paper ${className}`} style={{ aspectRatio: `${design.width} / ${design.height}`, containerType: 'inline-size', borderRadius: 'var(--radius-panel)' }}>
+    <div className={`relative overflow-hidden border border-line bg-paper ${className}`} data-style={scene.Style} style={{ aspectRatio: `${design.width} / ${design.height}`, containerType: 'inline-size', borderRadius: 'var(--radius-panel)' }}>
       <BackdropPreview designWidth={design.width} look={look} />
       <div className="absolute inset-0" style={{ background: scrimBackground(scrim, scene.Dim) }} />
+      {scene.Style !== 'Default' && <div className="stage-style" data-style={scene.Style} />}
       {showGrid && <div className="stage-grid" style={{ backgroundSize: `${u(grid)} ${u(grid)}` }} />}
       {children}
     </div>

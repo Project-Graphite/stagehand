@@ -194,6 +194,12 @@ namespace Stagehand
         public List<Tuple<RotateTransform, ScaleTransform, double, double>> Blobs = new List<Tuple<RotateTransform, ScaleTransform, double, double>>();
     }
 
+    sealed class Ember
+    {
+        public Ellipse Dot;
+        public double X, Speed, Offset, Phase;
+    }
+
     enum LyricsView { Loading, Lines, None }
 
     sealed class LyricsWindow : Window
@@ -325,7 +331,24 @@ namespace Stagehand
         readonly TextBlock weatherLabel = Graphite.Text(18, Soft, FontWeights.SemiBold), weatherTemperature = Graphite.Text(120, Graphite.Ink, FontWeights.Light), weatherCondition = Graphite.Text(34, Graphite.Ink, FontWeights.SemiBold), weatherRange = Graphite.Text(26, Graphite.Muted, FontWeights.Normal);
         readonly StackPanel weatherBare = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = TextShadow() };
         readonly FitBox weatherHost = new FitBox { Padding = 32 };
+        readonly Border clockCard = new Border(), weatherCard = new Border();
+        readonly List<Border> cards = new List<Border>();
         readonly WeatherWatcher weather = new WeatherWatcher();
+        readonly Border agentsPanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        readonly StackPanel agentRows = new StackPanel();
+        readonly FitBox agentsHost = new FitBox { Padding = 16 };
+        readonly AgentMonitor agents = new AgentMonitor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        readonly DispatcherTimer agentsTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        List<AgentSession> agentSessions = new List<AgentSession>();
+        bool readingAgents;
+        static readonly Color AgentReady = Color.FromRgb(0x5B, 0xD6, 0x8A);
+        readonly Canvas styleLayer = new Canvas { IsHitTestVisible = false };
+        readonly DispatcherTimer styleTick = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+        readonly List<Ember> embers = new List<Ember>();
+        const double CyberHorizon = 0.56;
+        readonly List<System.Windows.Shapes.Line> gridRows = new List<System.Windows.Shapes.Line>();
+        string builtStyle = "";
+        Size builtFor;
         readonly TextBlock songLineTitle = Graphite.Text(30, Graphite.Ink, FontWeights.SemiBold), songLineLyric = Graphite.Text(30, Graphite.Muted, FontWeights.Normal);
         readonly DockPanel songLine = new DockPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 4, 10, 0) };
         readonly FitBox songLineHost = new FitBox { FitWidth = false };
@@ -412,6 +435,9 @@ namespace Stagehand
                 ShowNetwork();
             };
             weather.Changed += UpdateWeather;
+            agentsTick.Tick += (s, e) => RefreshAgents();
+            styleTick.Tick += (s, e) => StyleFrame();
+            IsVisibleChanged += (s, e) => UpdateStyleMotion();
             ApplySettings();
             SizeChanged += (s, e) => { Fit(e.NewSize.Width, e.NewSize.Height); ApplySettings(); };
             settings.Changed += ApplySettings;
@@ -437,6 +463,7 @@ namespace Stagehand
         {
             blackout = value;
             UpdateBackgroundPlayback();
+            UpdateStyleMotion();
         }
 
         public void SetRuleScene(string id) => ruleScene = id;
@@ -735,11 +762,14 @@ namespace Stagehand
             var clock = PlacementOf(SceneWidgets.Clock);
             var clockInTile = clock != null && clock.Tile;
             PlaceFitted(clockTileHost, clockInTile ? clock : null, 1);
-            Align(clock, clockBare, HorizontalAlignment.Center, VerticalAlignment.Center);
-            Align(PlacementOf(SceneWidgets.Weather), weatherBare, HorizontalAlignment.Center, VerticalAlignment.Center);
+            Align(clock, clockCard, HorizontalAlignment.Center, VerticalAlignment.Center);
+            Align(PlacementOf(SceneWidgets.Weather), weatherCard, HorizontalAlignment.Center, VerticalAlignment.Center);
             Align(PlacementOf(SceneWidgets.SongLine), songLine, HorizontalAlignment.Stretch, VerticalAlignment.Bottom);
             PlaceFitted(clockHost, clockInTile ? null : clock, 2);
             PlaceFitted(weatherHost, PlacementOf(SceneWidgets.Weather), 1.6);
+            var agentsAt = PlacementOf(SceneWidgets.Agents);
+            Align(agentsAt, agentsPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
+            PlaceFitted(agentsHost, agentsAt, 1.5);
             PlaceFitted(songLineHost, PlacementOf(SceneWidgets.SongLine), 1);
 
             var scrimStyle = SceneLayouts.ScrimOf(shown);
@@ -759,7 +789,7 @@ namespace Stagehand
         void BuildContent()
         {
             content.Children.Add(scrim);
-
+            content.Children.Add(styleLayer);
             content.Children.Add(widgetLayer);
 
             RenderOptions.SetBitmapScalingMode(artImage, BitmapScalingMode.HighQuality);
@@ -789,7 +819,8 @@ namespace Stagehand
             BuildStats();
             BuildMeterPanel(pcMeters, pcPanel, pcPanelHost, pcTileMeters, pcTiles, pcTilesHost);
             BuildMeterPanel(netMeters, netPanel, netPanelHost, netTileMeters, netTiles, netTilesHost);
-            foreach (var host in new[] { detailsHost, pcPanelHost, pcTilesHost, netPanelHost, netTilesHost, clockTileHost, clockHost, weatherHost, songLineHost })
+            BuildAgents();
+            foreach (var host in new[] { detailsHost, pcPanelHost, pcTilesHost, netPanelHost, netTilesHost, clockTileHost, clockHost, weatherHost, agentsHost, songLineHost })
             {
                 host.IsHitTestVisible = false;
                 widgetLayer.Children.Add(host);
@@ -803,7 +834,8 @@ namespace Stagehand
                 [SceneWidgets.Clock] = new FrameworkElement[] { clockHost, clockTileHost },
                 [SceneWidgets.Pc] = new FrameworkElement[] { pcPanelHost, pcTilesHost },
                 [SceneWidgets.Network] = new FrameworkElement[] { netPanelHost, netTilesHost },
-                [SceneWidgets.Weather] = new FrameworkElement[] { weatherHost }
+                [SceneWidgets.Weather] = new FrameworkElement[] { weatherHost },
+                [SceneWidgets.Agents] = new FrameworkElement[] { agentsHost }
             };
 
             content.Children.Add(mediaLayer);
@@ -937,15 +969,49 @@ namespace Stagehand
 
         static DropShadowEffect TextShadow() => new DropShadowEffect { Color = Colors.Black, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.8, RenderingBias = RenderingBias.Performance };
 
-        static void FillPanel(Border panel, UIElement child, double bottomPadding)
+        void FillPanel(Border panel, UIElement child, double bottomPadding, double width = StatsWidth)
         {
             panel.Child = child;
-            panel.Width = StatsWidth;
+            panel.Width = width;
             panel.Padding = new Thickness(28, 24, 28, bottomPadding);
-            panel.CornerRadius = new CornerRadius(22);
-            panel.Background = Graphite.Glass(0x1C, 0x06);
-            panel.BorderBrush = Graphite.Brush(Graphite.Ink, 0x2A);
-            panel.BorderThickness = new Thickness(1);
+            cards.Add(panel);
+        }
+
+        static Brush Gradient(Color from, Color to, bool across)
+        {
+            var brush = new LinearGradientBrush(from, to, across ? 0 : 90);
+            brush.Freeze();
+            return brush;
+        }
+
+        static readonly Brush DefaultEdge = Graphite.Brush(Graphite.Ink, 0x2A);
+        static readonly Brush EmberFill = Gradient(Color.FromArgb(0x30, 0xFF, 0x7A, 0x2F), Color.FromArgb(0x0C, 0xFF, 0x3D, 0x00), false);
+        static readonly Brush EmberEdge = Graphite.Brush(Color.FromRgb(0xFF, 0x8A, 0x3D), 0x6A);
+        static readonly Brush CyberFill = Gradient(Color.FromArgb(0x70, 0x3A, 0x10, 0x66), Color.FromArgb(0x60, 0x0B, 0x0A, 0x1F), false);
+        static readonly Brush CyberEdge = Gradient(Color.FromArgb(0xD0, 0xFF, 0x2B, 0xD6), Color.FromArgb(0xD0, 0x00, 0xE5, 0xFF), true);
+
+        static void PaintCard(Border card, string style)
+        {
+            var cyber = style == "Cyber";
+            card.CornerRadius = new CornerRadius(cyber ? 6 : 22);
+            card.BorderThickness = new Thickness(cyber ? 1.5 : 1);
+            card.Background = style == "Ember" ? EmberFill : cyber ? CyberFill : Graphite.Glass(0x1C, 0x06);
+            card.BorderBrush = style == "Ember" ? EmberEdge : cyber ? CyberEdge : DefaultEdge;
+        }
+
+        void ApplyCards()
+        {
+            foreach (var card in cards) PaintCard(card, shown.Style);
+            foreach (var card in new[] { clockCard, weatherCard })
+            {
+                if (shown.GlassCards) PaintCard(card, shown.Style);
+                else
+                {
+                    card.Background = card.BorderBrush = null;
+                    card.BorderThickness = new Thickness(0);
+                }
+                card.Padding = shown.GlassCards ? new Thickness(48, 24, 48, 30) : new Thickness(0);
+            }
         }
 
         void BuildMeterPanel(Meter[] rowMeters, Border panel, FitBox panelHost, Meter[] tileMeters, System.Windows.Controls.Primitives.UniformGrid tiles, FitBox tilesHost)
@@ -959,7 +1025,12 @@ namespace Stagehand
             }
             FillPanel(panel, stack, 10);
             panelHost.Child = panel;
-            foreach (var meter in tileMeters) tiles.Children.Add(meter.Tile(Graphite.Glass(0x1C, 0x06), Graphite.Brush(Graphite.Ink, 0x2A)));
+            foreach (var meter in tileMeters)
+            {
+                var tile = meter.Tile();
+                cards.Add(tile);
+                tiles.Children.Add(tile);
+            }
             tilesHost.Child = tiles;
         }
 
@@ -969,8 +1040,11 @@ namespace Stagehand
             clockTime.HorizontalAlignment = clockDay.HorizontalAlignment = clockDate.HorizontalAlignment = HorizontalAlignment.Center;
             clockDay.Margin = new Thickness(0, 0, 0, 2);
             foreach (var text in new[] { clockTime, clockDay, clockDate }) clockBare.Children.Add(text);
-            clockHost.Child = clockBare;
-            clockTileHost.Child = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { clockTile.Tile(Graphite.Glass(0x1C, 0x06), Graphite.Brush(Graphite.Ink, 0x2A)) } };
+            clockCard.Child = clockBare;
+            clockHost.Child = clockCard;
+            var tile = clockTile.Tile();
+            cards.Add(tile);
+            clockTileHost.Child = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { tile } };
         }
 
         void UpdateClock()
@@ -996,7 +1070,8 @@ namespace Stagehand
                 weatherBare.Children.Add(text);
             }
             weatherBare.Children.Add(weatherHours);
-            weatherHost.Child = weatherBare;
+            weatherCard.Child = weatherBare;
+            weatherHost.Child = weatherCard;
             UpdateWeather();
         }
 
@@ -1031,6 +1106,61 @@ namespace Stagehand
                     text.HorizontalAlignment = HorizontalAlignment.Center;
                 }
                 weatherHours.Children.Add(new StackPanel { Margin = new Thickness(16, 0, 16, 0), Children = { time, degrees } });
+            }
+        }
+
+        void BuildAgents()
+        {
+            var label = Graphite.Text(PanelLook.LabelSize, Soft, FontWeights.SemiBold);
+            label.Text = "CODING AGENTS";
+            FillPanel(agentsPanel, new StackPanel { Effect = TextShadow(), Children = { label, agentRows } }, 26, 560);
+            agentsHost.Child = agentsPanel;
+        }
+
+        async void RefreshAgents()
+        {
+            if (readingAgents) return;
+            readingAgents = true;
+            var options = Options;
+            try
+            {
+                agentSessions = await System.Threading.Tasks.Task.Run(() => agents.Read(options.AgentsClaude, options.AgentsCodex, 3));
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Log.Write("agents: " + error.Message);
+            }
+            finally
+            {
+                readingAgents = false;
+            }
+            ShowAgents();
+        }
+
+        static string Ago(TimeSpan? span) =>
+            span == null ? null : span.Value.TotalMinutes < 1 ? Math.Max(0, (int)span.Value.TotalSeconds) + " s" : span.Value.TotalHours < 1 ? (int)span.Value.TotalMinutes + " min" : (int)span.Value.TotalHours + " h " + span.Value.Minutes + " min";
+
+        void ShowAgents()
+        {
+            agentRows.Children.Clear();
+            if (agentSessions.Count == 0)
+            {
+                var none = Graphite.Text(26, Graphite.Muted, FontWeights.Normal);
+                none.Text = "No sessions in the last 30 minutes";
+                none.Margin = new Thickness(0, 14, 0, 0);
+                agentRows.Children.Add(none);
+                return;
+            }
+            var now = DateTime.UtcNow;
+            foreach (var session in agentSessions)
+            {
+                var title = Graphite.Text(30, Ink, FontWeights.SemiBold);
+                title.Text = session.Title;
+                var state = Graphite.Text(22, Graphite.Muted, FontWeights.Normal);
+                state.Text = string.Join("  ·  ", new[] { session.Agent, session.Waiting ? "Your turn" : "Working", Ago(now - session.Since) }.Where(part => part != null));
+                var dot = new Ellipse { Width = 14, Height = 14, Fill = Graphite.Brush(session.Waiting ? AgentReady : Graphite.Wip), Margin = new Thickness(0, 13, 16, 0), VerticalAlignment = VerticalAlignment.Top };
+                DockPanel.SetDock(dot, Dock.Left);
+                agentRows.Children.Add(new DockPanel { Margin = new Thickness(0, 16, 0, 0), Children = { dot, new StackPanel { Children = { title, state } } } });
             }
         }
 
@@ -1109,9 +1239,13 @@ namespace Stagehand
                 WallpaperChanged?.Invoke();
             }
 
+            ApplyCards();
+            ApplyStyle();
             UpdateClock();
             clockTick.IsEnabled = shown.Uses(SceneWidgets.Clock);
             networkTick.IsEnabled = shown.Uses(SceneWidgets.Network);
+            agentsTick.IsEnabled = shown.Uses(SceneWidgets.Agents);
+            if (agentsTick.IsEnabled) RefreshAgents();
             if (shown.Uses(SceneWidgets.Weather) && !string.IsNullOrEmpty(settings.WeatherCity)) weather.Start(settings.WeatherLatitude, settings.WeatherLongitude);
             else weather.Stop();
             UpdateWeather();
@@ -1131,6 +1265,93 @@ namespace Stagehand
             var brush = Graphite.Brush(Ink);
             foreach (var text in new[] { titleText, elapsedText, albumValue, mediaTitle, mediaElapsed, clockTime, clockDay, weatherTemperature, weatherCondition, songLineTitle }) text.Foreground = brush;
             foreach (var hour in weatherHours.Children.OfType<StackPanel>()) ((TextBlock)hour.Children[1]).Foreground = brush;
+            ShowAgents();
+        }
+
+        void ApplyStyle()
+        {
+            var size = new Size(designWidth, designHeight);
+            if (shown.Style != builtStyle || size != builtFor)
+            {
+                builtStyle = shown.Style;
+                builtFor = size;
+                styleLayer.Children.Clear();
+                embers.Clear();
+                gridRows.Clear();
+                if (builtStyle == "Ember") BuildEmbers();
+                else if (builtStyle == "Cyber") BuildGrid();
+            }
+            UpdateStyleMotion();
+        }
+
+        void UpdateStyleMotion()
+        {
+            styleTick.IsEnabled = shown != null && shown.Style != "Default" && !blackout && IsVisible;
+            if (styleTick.IsEnabled) StyleFrame();
+        }
+
+        void BuildEmbers()
+        {
+            var warm = Color.FromRgb(0xFF, 0x5A, 0x1F);
+            styleLayer.Children.Add(new System.Windows.Shapes.Rectangle
+            {
+                Width = designWidth, Height = designHeight,
+                Fill = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, warm.R, warm.G, warm.B), 0.4), new GradientStop(Color.FromArgb(0x50, warm.R, warm.G, warm.B), 1) }, 90)
+            });
+            var spark = new RadialGradientBrush(Color.FromRgb(0xFF, 0xE2, 0xA8), Color.FromArgb(0, 0xFF, 0x6A, 0x1F));
+            spark.Freeze();
+            var random = new Random(7);
+            for (var i = 0; i < 28; i++)
+            {
+                var size = 6 + random.NextDouble() * 12;
+                var ember = new Ember { Dot = new Ellipse { Width = size, Height = size, Fill = spark }, X = random.NextDouble(), Speed = 0.03 + random.NextDouble() * 0.06, Offset = random.NextDouble(), Phase = random.NextDouble() * 6.3 };
+                embers.Add(ember);
+                styleLayer.Children.Add(ember.Dot);
+            }
+        }
+
+        void BuildGrid()
+        {
+            var horizon = designHeight * CyberHorizon;
+            var pink = Color.FromRgb(0xFF, 0x2B, 0xD6);
+            var cyan = Color.FromRgb(0x00, 0xE5, 0xFF);
+            var band = new System.Windows.Shapes.Rectangle
+            {
+                Width = designWidth, Height = 90,
+                Fill = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, pink.R, pink.G, pink.B), 0), new GradientStop(Color.FromArgb(0x48, pink.R, pink.G, pink.B), 0.7), new GradientStop(Color.FromArgb(0, pink.R, pink.G, pink.B), 1) }, 90)
+            };
+            Canvas.SetTop(band, horizon - 66);
+            styleLayer.Children.Add(band);
+            var fade = new LinearGradientBrush(Color.FromArgb(0, cyan.R, cyan.G, cyan.B), Color.FromArgb(0x90, cyan.R, cyan.G, cyan.B), new Point(0, horizon), new Point(0, designHeight)) { MappingMode = BrushMappingMode.Absolute };
+            fade.Freeze();
+            for (var i = -16; i <= 16; i++)
+                styleLayer.Children.Add(new System.Windows.Shapes.Line { X1 = designWidth / 2, Y1 = horizon, X2 = designWidth / 2 + i * 150, Y2 = designHeight, Stroke = fade, StrokeThickness = 1.5 });
+            var rowStroke = Graphite.Brush(pink, 0x90);
+            for (var i = 0; i < 9; i++)
+            {
+                var row = new System.Windows.Shapes.Line { X1 = 0, X2 = designWidth, Stroke = rowStroke, StrokeThickness = 1.5 };
+                gridRows.Add(row);
+                styleLayer.Children.Add(row);
+            }
+        }
+
+        void StyleFrame()
+        {
+            var t = clock.Elapsed.TotalSeconds;
+            foreach (var ember in embers)
+            {
+                var rise = (t * ember.Speed + ember.Offset) % 1;
+                Canvas.SetLeft(ember.Dot, ember.X * designWidth + Math.Sin(t * 0.8 + ember.Phase) * 24);
+                Canvas.SetTop(ember.Dot, designHeight * (1.02 - rise * 0.9));
+                ember.Dot.Opacity = Math.Sin(Math.PI * rise) * 0.85;
+            }
+            var horizon = designHeight * CyberHorizon;
+            for (var i = 0; i < gridRows.Count; i++)
+            {
+                var depth = (i + t * 0.35 % 1) / gridRows.Count;
+                gridRows[i].Y1 = gridRows[i].Y2 = horizon + (designHeight - horizon) * depth * depth;
+                gridRows[i].Opacity = Math.Min(1, depth * 1.6);
+            }
         }
 
         static BitmapSource Saturate(BitmapSource tiny, double saturation)

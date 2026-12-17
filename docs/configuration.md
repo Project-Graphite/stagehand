@@ -120,7 +120,7 @@ Writes go to a temporary file and replace the original, which is kept as `<name>
 
 ### Scenes and backdrop
 
-`Scenes` is the list of scenes, and `Backdrop` is the shared background (`Background`, `MediaPath`, `MediaZoom`, `MediaFocusX`, `MediaFocusY`, `WallpaperFile`, `Blur`, `Brightness`, `Saturation`). A scene with `UseSharedBackground` set to `true` uses the shared backdrop. See [Case screen](features/case-screen.md).
+`Scenes` is the list of scenes, and `Backdrop` is the shared background (`Background`, `MediaPath`, `MediaZoom`, `MediaFocusX`, `MediaFocusY`, `WallpaperFile`, `Blur`, `Brightness`, `Saturation`). A scene with `UseSharedBackground` set to `true` uses the shared backdrop. A scene's `Style` (`Default`, `Ember` or `Cyber`) and `GlassCards` set the look of its cards. See [Case screen](features/case-screen.md).
 
 The full list of fields is in `src/App/Settings.cs`.
 
@@ -134,6 +134,8 @@ The full list of fields is in `src/App/Settings.cs`.
 | `https://api.github.com` | Outbound | Update check (latest release of `Project-Graphite/stagehand`) |
 | `geocoding-api.open-meteo.com`, `api.open-meteo.com` | Outbound | City search and forecast for the weather widget |
 | `1.1.1.1` | Outbound, ICMP | Ping for the network widget, every 5 seconds while a scene shows it |
+
+The coding agents widget only reads local files, see [Case screen](features/case-screen.md).
 
 ## Command line
 

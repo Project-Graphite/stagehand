@@ -28,6 +28,8 @@ const defaultSceneOptions: SceneOptions = {
   WeatherCondition: true,
   WeatherRange: true,
   WeatherHourly: true,
+  AgentsClaude: true,
+  AgentsCodex: true,
 };
 
 export const blankScene = (patch: Partial<Scene>): Scene => ({
@@ -61,6 +63,8 @@ export const blankScene = (patch: Partial<Scene>): Scene => ({
   MirrorMusic: true,
   MirrorIntensity: 0.35,
   MirrorLayer: 'Behind',
+  Style: 'Default',
+  GlassCards: false,
   Options: { ...defaultSceneOptions },
   ...patch,
 });
@@ -74,6 +78,7 @@ export const widgetIcons: Record<string, IconName> = {
   pc: 'cpu',
   network: 'wifi',
   weather: 'cloud',
+  agents: 'terminal',
 };
 
 export const baseWidth = 1920;
@@ -152,6 +157,7 @@ const startingSizes: Record<string, [number, number]> = {
   pc: [1100, 300],
   network: [840, 300],
   weather: [520, 400],
+  agents: [640, 380],
 };
 
 export function newPlacement(widget: string): WidgetPlacement {

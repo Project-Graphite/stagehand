@@ -89,6 +89,15 @@ function WeatherOptions({ options, set }: { options: SceneOptions; set: Patch })
   );
 }
 
+function AgentsOptions({ options, set }: { options: SceneOptions; set: Patch }) {
+  return (
+    <>
+      <SwitchField checked={options.AgentsClaude} label="Claude Code" onChange={(AgentsClaude) => set({ AgentsClaude })} />
+      <SwitchField checked={options.AgentsCodex} label="Codex" onChange={(AgentsCodex) => set({ AgentsCodex })} />
+    </>
+  );
+}
+
 const horizontalAligns: { value: Exclude<WidgetAlign, ''>; label: string; icon: IconName }[] = [
   { value: 'Start', label: 'Left', icon: 'align-left' },
   { value: 'Center', label: 'Centre', icon: 'align-center' },
@@ -149,6 +158,7 @@ const lyricSizes: { value: Scene['LyricSize']; label: string }[] = [
 const notes: Record<string, string> = {
   lyrics: 'Colours, spacing and animation are under Lyrics look, and apply in every scene.',
   songline: 'Shows the song and its current line in one row.',
+  agents: 'Your three most recent sessions from the last half hour, and whether each is working or waiting for you.',
 };
 
 export function ModuleInspector({ scene, item, onPlacement, onRemove, onOptions, onScene }: { scene: Scene; item: WidgetPlacement; onPlacement: (patch: Partial<WidgetPlacement>) => void; onRemove: () => void; onOptions: Patch; onScene: (patch: Partial<Scene>) => void }) {
@@ -180,6 +190,7 @@ export function ModuleInspector({ scene, item, onPlacement, onRemove, onOptions,
       {widget === 'cover' && <CoverOptions options={options} set={onOptions} />}
       {widget === 'details' && <DetailsOptions options={options} set={onOptions} />}
       {widget === 'weather' && <WeatherOptions options={options} set={onOptions} />}
+      {widget === 'agents' && <AgentsOptions options={options} set={onOptions} />}
 
       <Group title="Size and position">
         <div className="grid grid-cols-2 gap-2 pb-2">

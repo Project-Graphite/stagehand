@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { host, type Backdrop, type LayoutInfo, type Scene, type VisualizerStyle, type WidgetPlacement } from '../../../shared/bridge/bridge.ts';
+import { host, type Backdrop, type LayoutInfo, type Scene, type ScreenStyle, type VisualizerStyle, type WidgetPlacement } from '../../../shared/bridge/bridge.ts';
 import { followsLighting, profileColours } from '../../../shared/utils/lighting.ts';
 import { displayColours } from '../../../shared/constants/palettes.ts';
 import { customPatch, designSize, newPlacement, placementsOf, presetPatch, scrimOf, widgetIcons, withoutScene } from '../../../shared/utils/scenes.ts';
@@ -21,6 +21,11 @@ const tabs: { value: EditorTab; label: string }[] = [
   { value: 'background', label: 'Background' },
   { value: 'style', label: 'Look and lighting' },
   { value: 'visualizer', label: 'Visualizer' },
+];
+const screenStyles: { value: ScreenStyle; label: string; hint: string }[] = [
+  { value: 'Default', label: 'Default', hint: 'Quiet glass over the background.' },
+  { value: 'Ember', label: 'Ember', hint: 'Warm cards and drifting embers.' },
+  { value: 'Cyber', label: 'Cyber', hint: 'Neon edges over a moving grid.' },
 ];
 const visualizers: VisualizerStyle[] = ['Off', 'Bars', 'Mirror', 'Wave', 'Ribbon'];
 const backdropKeys = ['Background', 'MediaPath', 'MediaZoom', 'MediaFocusX', 'MediaFocusY', 'WallpaperFile', 'Blur', 'Brightness', 'Saturation'] as const;
@@ -107,6 +112,33 @@ function LookTab({ scene, edit }: { scene: Scene; edit: (patch: Partial<Scene>) 
 
   return (
     <div className="grid gap-6">
+      <section className="grid gap-3">
+        <SectionHeading description="The look of the cards, and a moving backdrop behind the modules." title="Screen style" />
+        <OptionGrid min="10rem">
+          {screenStyles.map((style) => (
+            <OptionTile
+              key={style.value}
+              label={
+                <span className="sync-label">
+                  {style.label}
+                  <span>{style.hint}</span>
+                </span>
+              }
+              onSelect={() => edit({ Style: style.value })}
+              selected={scene.Style === style.value}
+            >
+              <span className="style-swatch" data-style={style.value}>
+                <span className="stage-style" data-style={style.value} />
+                <span className="stage-card" />
+              </span>
+            </OptionTile>
+          ))}
+        </OptionGrid>
+        <div className="panel-rows">
+          <Toggle checked={scene.GlassCards} description="Puts the clock and weather on cards like the other modules." label="Glass cards" onChange={(GlassCards) => edit({ GlassCards })} />
+        </div>
+      </section>
+
       <section className="grid gap-3">
         <SectionHeading action={linked && <LinkedBadge />} description="The highlighted lyric line, the visualizer and the song line use it." title="Accent colour" />
         <OptionGrid min="10rem">

@@ -68,6 +68,7 @@ export interface WidgetPlacement {
 
 export type WidgetAlign = '' | 'Start' | 'Center' | 'End';
 type ClockWeight = 'Light' | 'Regular' | 'Bold';
+export type ScreenStyle = 'Default' | 'Ember' | 'Cyber';
 type PcStyle = 'Auto' | 'Tiles' | 'Bars' | 'Compact';
 
 export interface SceneOptions {
@@ -97,6 +98,8 @@ export interface SceneOptions {
   WeatherCondition: boolean;
   WeatherRange: boolean;
   WeatherHourly: boolean;
+  AgentsClaude: boolean;
+  AgentsCodex: boolean;
 }
 
 export interface Scene {
@@ -130,6 +133,8 @@ export interface Scene {
   MirrorMusic: boolean;
   MirrorIntensity: number;
   MirrorLayer: 'Behind' | 'Over';
+  Style: ScreenStyle;
+  GlassCards: boolean;
   Options: SceneOptions;
 }
 

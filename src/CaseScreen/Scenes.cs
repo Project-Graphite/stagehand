@@ -59,6 +59,8 @@ namespace Stagehand
         public bool WeatherCondition = true;
         public bool WeatherRange = true;
         public bool WeatherHourly = true;
+        public bool AgentsClaude = true;
+        public bool AgentsCodex = true;
     }
 
     sealed class Scene
@@ -93,6 +95,8 @@ namespace Stagehand
         public bool MirrorMusic = true;
         public double MirrorIntensity = 0.35;
         public string MirrorLayer = "Behind";
+        public string Style = "Default";
+        public bool GlassCards = false;
         public SceneOptions Options = new SceneOptions();
 
         public bool Uses(string widget) => Layout == SceneLayouts.Custom ? Placements.Any(placement => placement.Widget == widget) : Widgets.Contains(widget);
@@ -138,7 +142,7 @@ namespace Stagehand
 
     static class SceneWidgets
     {
-        public const string Lyrics = "lyrics", Cover = "cover", Details = "details", SongLine = "songline", Clock = "clock", Pc = "pc", Network = "network", Weather = "weather";
+        public const string Lyrics = "lyrics", Cover = "cover", Details = "details", SongLine = "songline", Clock = "clock", Pc = "pc", Network = "network", Weather = "weather", Agents = "agents";
 
         public static readonly KeyValuePair<string, string>[] All =
         {
@@ -149,7 +153,8 @@ namespace Stagehand
             new KeyValuePair<string, string>(Clock, "Clock and date"),
             new KeyValuePair<string, string>(Pc, "PC stats"),
             new KeyValuePair<string, string>(Network, "Network"),
-            new KeyValuePair<string, string>(Weather, "Weather")
+            new KeyValuePair<string, string>(Weather, "Weather"),
+            new KeyValuePair<string, string>(Agents, "Coding agents")
         };
     }
 
