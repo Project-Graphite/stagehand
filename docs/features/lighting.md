@@ -2,7 +2,7 @@
 
 Lighting covers the case's RGB devices, which Stagehand drives through L-Connect 3 and its OpenRGB server.
 
-The **Lights** page has the tabs **Profiles**, **Themes**, **Music sync** and **Ambient**. Colour correction for white is on **Settings**, **White correction**. The page needs L-Connect 3 running; otherwise it shows `L-Connect 3 isn't running`.
+The **Lighting** page has the tabs **Profiles**, **Themes**, **Music sync**, **Ambient** and **White correction**. Everything but white correction for the keyboard and the mic needs L-Connect 3 running; otherwise the page shows `L-Connect 3 isn't running`.
 
 ## Profiles
 

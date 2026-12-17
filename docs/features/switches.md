@@ -9,7 +9,7 @@ The case switches turn the case's RGB lighting and screens off and on, and put e
 | Lights | `RGB lighting` | Switches off the lights reachable through L-Connect 3 and OpenRGB |
 | Screens | `Screens` | Switches off the cooler screen, the fan screens and the case screen. The screens can take a few seconds to switch |
 
-Both appear on **Home** and at the top of **Lights**, and need L-Connect 3. `What the switches control` on **Lights** unticks devices and screens the switches leave alone (`LightsExcluded`, `ScreensExcluded`).
+Both appear on **Home** and at the top of **Lighting**, and need L-Connect 3. `What the switches control` on **Lighting** unticks devices and screens the switches leave alone (`LightsExcluded`, `ScreensExcluded`).
 
 ## Behaviour
 
@@ -31,7 +31,7 @@ Some mice send empty reports while idle, and Windows sometimes turns the monitor
 
 ## Sleep timer
 
-The sleep timer on **Home** fades the music out, pauses it and then optionally switches the case off.
+The sleep timer on **Home** (fade length and what it turns off under **Settings**, **General**) fades the music out, pauses it and then optionally switches the case off.
 
 | Setting | Default | Description |
 | :--- | :--- | :--- |

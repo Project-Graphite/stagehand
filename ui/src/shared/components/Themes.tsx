@@ -460,39 +460,3 @@ export function ThemesSection() {
     </div>
   );
 }
-
-export function ThemesStrip() {
-  const { lighting } = useLive();
-  const { apply, feedback, error, busy } = useApplyTheme();
-  const templates = useThemeTemplates(lighting?.themes ?? []);
-  if (!lighting || lighting.themes.length === 0) return null;
-  return (
-    <section className="grid gap-2.5">
-      <SectionHeading
-        action={
-          <Button onClick={() => (location.hash = '#/lights?tab=themes')} size="small" variant="text">
-            Manage
-          </Button>
-        }
-        description="Lighting, the 9.2″ screen, the cooler, the fans, the keyboard and the mic in one go."
-        title="Themes"
-      />
-      {error && <Banner title={error} tone="danger" />}
-      {feedback}
-      <OptionGrid min="13rem">
-        {lighting.themes.map((theme) => {
-          const active = theme.Id === lighting.activeTheme;
-          return (
-            <button aria-pressed={active} className="profile-card text-left disabled:opacity-55" data-active={active} data-fav={fav.theme(theme.Id)} disabled={!lighting.available || busy} key={theme.Id} onClick={() => apply(theme)} type="button">
-              <ThemePreview templates={templates} theme={theme} />
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-small">{theme.Name}</span>
-                {active && <Badge tone="accent">Active</Badge>}
-              </span>
-            </button>
-          );
-        })}
-      </OptionGrid>
-    </section>
-  );
-}

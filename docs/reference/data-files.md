@@ -30,7 +30,7 @@ The data folder `%LOCALAPPDATA%\Stagehand` holds every file Stagehand writes exc
 
 ## Backup archive
 
-**Settings**, **Advanced** (backup and restore) writes a `.zip` named `Stagehand backup <yyyy-MM-dd>.zip`.
+**Settings**, **Backup** writes a `.zip` named `Stagehand backup <yyyy-MM-dd>.zip`.
 
 | Entry | Content |
 | :--- | :--- |

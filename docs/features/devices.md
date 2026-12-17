@@ -4,7 +4,7 @@ Devices are the peripherals and audio endpoints Stagehand controls besides the c
 
 ## Keyboard
 
-Stagehand talks to one VIA-compatible keyboard over USB (a 6 by 15 key matrix with one encoder), identified by its USB vendor and product id in `ViaKeyboard.Models`. The keyboard must be connected by cable. **Diagnostics** reports `Connected by cable` or `Not found`. The **Keyboard** tab on **Settings** appears only when a keyboard is found.
+Stagehand talks to one VIA-compatible keyboard over USB (a 6 by 15 key matrix with one encoder), identified by its USB vendor and product id in `ViaKeyboard.Models`. The keyboard must be connected by cable. **Diagnostics** reports `Connected by cable` or `Not found`. The **Keyboard** page appears in the sidebar only when a keyboard is found.
 
 | Feature | Description |
 | :--- | :--- |
@@ -19,7 +19,7 @@ The keyboard setting block is `KeyboardLight`; see [Configuration](../configurat
 
 ## Microphone
 
-Stagehand controls a Fifine USB microphone over HID. Gain is supported on two USB ids; lighting only on the AM8 Pro model (`HasLights`). The **Microphone** tab on **Settings** shows `Microphone not found` when none is attached.
+Stagehand controls a Fifine USB microphone over HID. Gain is supported on two USB ids; lighting only on the AM8 Pro model (`HasLights`). The **Microphone** page shows `Microphone not found` when none is attached.
 
 | Feature | Setting | Description |
 | :--- | :--- | :--- |

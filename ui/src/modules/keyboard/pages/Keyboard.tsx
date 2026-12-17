@@ -1,4 +1,4 @@
-import { Badge, Banner, Button, Checkbox, ColorSwatches, IconButton, Kbd, Note, OptionGrid, OptionTile, Row, Section, SegmentedControl, Select, TextField, Toggle } from '../../../shared/components/ui/index.ts';
+import { Badge, Banner, Button, Checkbox, ColorSwatches, IconButton, Kbd, Note, OptionGrid, OptionTile, PageHeader, Row, Section, SegmentedControl, Select, TextField, Toggle } from '../../../shared/components/ui/index.ts';
 import { Fragment, useEffect, useState } from 'react';
 import { host, type KeyboardLight, type KeyboardState } from '../../../shared/bridge/bridge.ts';
 import { Range } from '../../../shared/components/Controls.tsx';
@@ -251,7 +251,16 @@ function Macros({ state }: { state: KeyboardState }) {
   );
 }
 
-export function KeyboardSettings() {
+export function Keyboard() {
+  return (
+    <div className="grid gap-6">
+      <PageHeader title="Keyboard">Lighting, keymap and macros.</PageHeader>
+      <KeyboardSettings />
+    </div>
+  );
+}
+
+function KeyboardSettings() {
   const [state, setState] = useState<KeyboardState | null>(null);
   const [restores, setRestores] = useState(0);
   const [error, setError] = useState('');

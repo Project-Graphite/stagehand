@@ -1,1 +1,1 @@
-export { KeyboardSettings } from './pages/Keyboard.tsx';
+export { Keyboard } from './pages/Keyboard.tsx';

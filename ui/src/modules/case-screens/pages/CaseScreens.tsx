@@ -6,6 +6,7 @@ import { DeviceMissing } from '../../../shared/components/DeviceMissing.tsx';
 import { ScreenPicker, type Choice } from '../../../shared/components/ScreenPicker.tsx';
 import { ScreenPreview } from '../components/ScreenPreview.tsx';
 import { templateLabel } from '../../../shared/utils/format.ts';
+import { useHashTab } from '../../../shared/utils/hash.ts';
 import { useLive } from '../../../shared/store/store.tsx';
 
 const converting = 'Waiting for L-Connect to convert the file. A video can take a minute or more.';
@@ -237,7 +238,7 @@ export function CaseScreens() {
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
   const [working, setWorking] = useState('');
-  const [tab, setTab] = useState<'fans' | 'cooler'>('fans');
+  const [tab = 'fans', setTab] = useHashTab(['fans', 'cooler'] as const);
   const busy = useRef(false);
 
   const load = useCallback(() => {

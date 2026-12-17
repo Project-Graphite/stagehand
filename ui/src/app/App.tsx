@@ -1,17 +1,21 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { FavouriteMenu } from './FavouriteMenu.tsx';
 import { HistoryMenu, UndoToast } from './History.tsx';
+import { Search } from '../modules/search/index.ts';
 import { UpdateBanner } from '../modules/update/index.ts';
 import { AppShell, Badge, Banner, Button, type IconName } from '../shared/components/ui/index.ts';
+import type { AppInfo } from '../shared/bridge/bridge.ts';
 import { useStore } from '../shared/store/store.tsx';
 
 const named = (load: () => Promise<Record<string, ComponentType>>, name: string) => lazy(() => load().then((module) => ({ default: module[name]! })));
 
-const pages: { id: string; label: string; icon: IconName; Page: ComponentType }[] = [
+const pages: { id: string; label: string; icon: IconName; Page: ComponentType; shown?: (app: AppInfo) => boolean }[] = [
   { id: 'home', label: 'Home', icon: 'home', Page: named(() => import('../modules/home/index.ts'), 'Home') },
-  { id: 'screen', label: 'Screen', icon: 'monitor', Page: named(() => import('../modules/screen/index.ts'), 'Screen') },
-  { id: 'lights', label: 'Lights', icon: 'sparkles', Page: named(() => import('../modules/lights/index.ts'), 'Lights') },
+  { id: 'screen', label: 'Case screen', icon: 'monitor', Page: named(() => import('../modules/screen/index.ts'), 'Screen') },
+  { id: 'lights', label: 'Lighting', icon: 'sparkles', Page: named(() => import('../modules/lights/index.ts'), 'Lights') },
   { id: 'case-screens', label: 'Fans and cooler', icon: 'panel', Page: named(() => import('../modules/case-screens/index.ts'), 'CaseScreens') },
+  { id: 'keyboard', label: 'Keyboard', icon: 'keyboard', Page: named(() => import('../modules/keyboard/index.ts'), 'Keyboard'), shown: (app) => !!app.keyboard },
+  { id: 'microphone', label: 'Microphone', icon: 'mic', Page: named(() => import('../modules/microphone/index.ts'), 'Microphone') },
   { id: 'automations', label: 'Automations', icon: 'repeat', Page: named(() => import('../modules/automations/index.ts'), 'Automations') },
   { id: 'settings', label: 'Settings', icon: 'settings', Page: named(() => import('../modules/settings/index.ts'), 'Preferences') },
 ];
@@ -46,6 +50,7 @@ export function App() {
     <AppShell
       actions={
         <div className="flex items-center gap-2">
+          <Search />
           <HistoryMenu />
           {app.lyricsScreen ? <Badge tone="live">Showing on {app.lyricsScreen.name}</Badge> : <Badge tone="wip">No lyrics screen</Badge>}
         </div>
@@ -56,7 +61,7 @@ export function App() {
           Stagehand
         </>
       }
-      items={pages.map((item) => ({ active: item.id === page.id, href: `#/${item.id}`, icon: item.icon, id: item.id, label: item.label }))}
+      items={pages.filter((item) => !item.shown || item.shown(app)).map((item) => ({ active: item.id === page.id, href: `#/${item.id}`, icon: item.icon, id: item.id, label: item.label }))}
     >
       <div className="mx-auto w-full max-w-default">
         <UpdateBanner />

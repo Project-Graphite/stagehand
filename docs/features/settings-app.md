@@ -8,10 +8,12 @@ Opening `Stagehand.exe` without arguments starts the settings app and, if it is 
 
 | Page | Contents |
 | :--- | :--- |
-| `Home` | The lights and screens switches, music-synced lighting, the case screen scene picker, the sleep timer, the now-playing card with per-song lyrics timing, and PC stats (CPU, GPU, VRAM, RAM) |
-| `Screen` | Background and scenes, see [Case screen](case-screen.md) |
-| `Lights` | Profiles, themes, music sync and ambient lighting, see [Lighting](lighting.md) |
+| `Home` | Quick switches for the lights, the screens and music sync, the sleep timer, the now-playing card with per-song lyrics timing, the case screen scene picker, favourites and PC stats (CPU, GPU, VRAM, RAM) |
+| `Case screen` | Tabs `Scenes`, `Background` and `Lyrics look` under the live preview, see [Case screen](case-screen.md) |
+| `Lighting` | Tabs `Profiles`, `Themes`, `Music sync`, `Ambient` and `White correction`, see [Lighting](lighting.md) |
 | `Fans and cooler` | See [Fans and cooler](fans-and-cooler.md) |
+| `Keyboard` | See [Devices](devices.md); shown when a keyboard is found |
+| `Microphone` | See [Devices](devices.md) |
 | `Automations` | See [Automations](automations.md) |
 | `Settings` | Tabs below |
 
@@ -19,18 +21,15 @@ Opening `Stagehand.exe` without arguments starts the settings app and, if it is 
 
 | Tab | Contents |
 | :--- | :--- |
-| `General` | `Start with Windows`, `Tray icon`, lyrics screen options, `Lyrics timing`, sleep timer fade out |
+| `General` | `Start with Windows`, `Tray icon`, the lyrics screen (display, windows and mouse, `Lyrics timing`, `Keep Spotify patched`, `Repair Spotify now`), the sleep timer's fade out and what it turns off, and `Stop Stagehand` |
 | `Shortcuts` | Hotkeys for the switches and for everything off; shown when L-Connect 3 is available |
-| `Microphone` | See [Devices](devices.md) |
-| `Keyboard` | See [Devices](devices.md); shown when a keyboard is found |
-| `White correction` | See [Lighting](lighting.md) |
-| `Advanced` | Backup and restore |
+| `Backup` | Backup and restore |
 | `Diagnostics` | Checks, agent state, recent errors and the log |
 | `About` | Version and update check |
 
-## Settings search
+## Search
 
-The search box on **Settings** finds a setting by name or keyword and jumps to its tab.
+The search box in the header (`Ctrl+F`) finds a setting on any page by name or keyword, opens its page and tab, and highlights it.
 
 ## Undo and revert
 
@@ -46,7 +45,7 @@ Dragging a colour or slider previews it on the hardware before it is saved; the 
 
 ## Backup and restore
 
-**Settings**, **Advanced** backs up settings, scenes, lighting profiles and themes, automation rules and saved keymaps in one `.zip`. Restore shows what would change in each part before writing anything, and restores only the parts that are ticked. The archive layout is in [Data files](../reference/data-files.md).
+**Settings**, **Backup** backs up settings, scenes, lighting profiles and themes, automation rules and saved keymaps in one `.zip`. Restore shows what would change in each part before writing anything, and restores only the parts that are ticked. The archive layout is in [Data files](../reference/data-files.md).
 
 ## Diagnostics
 

@@ -21,7 +21,7 @@ The extension reads the lyrics Spicy Lyrics keeps in Spotify's cache storage (`S
 
 ## Keeping Spotify patched
 
-A Spotify update replaces the patched client and unloads the extension. While `KeepSpotifyPatched` is on (**Settings**, **Advanced**, **Keep Spotify patched**, on by default), the agent checks once a minute, when Spotify is installed, and repairs what is missing.
+A Spotify update replaces the patched client and unloads the extension. While `KeepSpotifyPatched` is on (**Settings**, **General**, **Keep Spotify patched**, on by default), the agent checks once a minute, when Spotify is installed, and repairs what is missing.
 
 | Missing | What the agent does |
 | :--- | :--- |
@@ -30,7 +30,7 @@ A Spotify update replaces the patched client and unloads the extension. While `K
 | The Stagehand extension, or a different copy of it | Writes the copy built into Stagehand to `%APPDATA%\spicetify\Extensions\stagehand.js` and adds it to `extensions` |
 | The patch, after a Spotify update (`Spotify\Apps\xpui.spa` is back) | Runs `spicetify -q backup apply`; if that fails, `spicetify -q upgrade`, which updates Spicetify and patches again |
 
-**Settings**, **Advanced**, **Repair Spotify now** runs the same steps on demand, whether or not the switch is on: it installs what is missing, then patches Spotify again from a fresh backup (`spicetify -q restore backup apply`, or `backup apply` after an update) right away, even while music plays, falling back to `spicetify -q upgrade`. Only one run, automatic or manual, patches at a time.
+**Settings**, **General**, **Repair Spotify now** runs the same steps on demand, whether or not the switch is on: it installs what is missing, then patches Spotify again from a fresh backup (`spicetify -q restore backup apply`, or `backup apply` after an update) right away, even while music plays, falling back to `spicetify -q upgrade`. Only one run, automatic or manual, patches at a time.
 
 Applying restarts Spotify, so the agent waits until Spotify is not playing. When Spotify is closed it patches without starting it (`-n`). After a failure it waits 30 minutes before trying again. Every step is logged with the prefix `spicetify:`, and **Diagnostics** shows the state as the `Spicetify` check.
 
@@ -65,12 +65,12 @@ For Spotify the playback clock follows Spotify's own position, which the extensi
 
 | Control | Location | Effect |
 | :--- | :--- | :--- |
-| `LyricOffsetSeconds` | **Settings**, **Lyrics screen**, **Lyrics timing** | Global offset, -1 to 1.5 s in steps of 0.05, default 0.1 |
+| `LyricOffsetSeconds` | **Settings**, **General**, **Lyrics timing** | Global offset, -1 to 1.5 s in steps of 0.05, default 0.1 |
 | Per-song nudge | **Home**, now-playing card, `Lyrics timing for this song`, shown while synced lyrics play | Steps of 0.1 s, stored per track in `nudges.json` |
 
 ## Appearance
 
-The **Screen** page, **Lyrics** section sets size, alignment, font, highlight (`Lines` or `Words`), colours, glow, line spacing, number of visible lines and animation. See [Configuration](../configuration.md) for the setting names.
+The **Case screen** page, **Lyrics look** tab sets size, alignment, font, highlight (`Lines` or `Words`), colours, glow, line spacing, number of visible lines and animation. See [Configuration](../configuration.md) for the setting names.
 
 `RomanizeMode` shows romanised text for Japanese and Korean lyrics: `Off`, `Below` (under each line) or `Only`. Japanese readings use the dictionary in `assets/kanji-readings.gz`, derived from JMdict.
 
