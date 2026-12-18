@@ -9,9 +9,9 @@ namespace Stagehand
 {
     static class TriggerTypes
     {
-        public const string Time = "time", Game = "game", AppRunning = "appRunning", AppFocused = "appFocused", MusicPlaying = "musicPlaying", MusicStopped = "musicStopped", Idle = "idle", GpuHot = "gpuHot", Locked = "locked";
+        public const string Time = "time", Game = "game", AppRunning = "appRunning", AppFocused = "appFocused", MusicPlaying = "musicPlaying", MusicStopped = "musicStopped", Idle = "idle", GpuHot = "gpuHot", Locked = "locked", AgentWorking = "agentWorking", AgentWaiting = "agentWaiting";
 
-        public static readonly HashSet<string> All = new HashSet<string> { Time, Game, AppRunning, AppFocused, MusicPlaying, MusicStopped, Idle, GpuHot, Locked };
+        public static readonly HashSet<string> All = new HashSet<string> { Time, Game, AppRunning, AppFocused, MusicPlaying, MusicStopped, Idle, GpuHot, Locked, AgentWorking, AgentWaiting };
     }
 
     static class ActionTypes
@@ -217,7 +217,7 @@ namespace Stagehand
     sealed class TriggerState
     {
         public TimeSpan Time;
-        public bool Game, Locked, MusicPlaying;
+        public bool Game, Locked, MusicPlaying, AgentWorking, AgentWaiting;
         public double IdleMinutes;
         public double? GpuTemperature;
         public string Focused = "";
@@ -340,6 +340,8 @@ namespace Stagehand
                 case TriggerTypes.Idle: return state.IdleMinutes >= trigger.Number;
                 case TriggerTypes.GpuHot: return state.GpuTemperature.HasValue && (active ? state.GpuTemperature > trigger.Number - GpuEase : state.GpuTemperature >= trigger.Number);
                 case TriggerTypes.Locked: return state.Locked;
+                case TriggerTypes.AgentWorking: return state.AgentWorking;
+                case TriggerTypes.AgentWaiting: return state.AgentWaiting;
                 default: throw new InvalidOperationException("Unknown trigger " + trigger.Type);
             }
         }

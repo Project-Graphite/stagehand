@@ -12,6 +12,8 @@ export const triggerChoices: { value: TriggerType; label: string; icon: IconName
   { value: 'idle', label: 'The PC has been idle', icon: 'power' },
   { value: 'gpuHot', label: 'The graphics card is hot', icon: 'cpu' },
   { value: 'locked', label: 'The PC is locked', icon: 'info' },
+  { value: 'agentWorking', label: 'A coding agent is working', icon: 'terminal' },
+  { value: 'agentWaiting', label: 'A coding agent is waiting for you', icon: 'terminal' },
 ];
 
 export const actionChoices: { value: ActionType; label: string; channel: string; icon: IconName }[] = [
@@ -75,6 +77,10 @@ function describeTrigger(trigger: RuleTrigger): string {
       return `while the GPU is above ${trigger.Number} °C`;
     case 'locked':
       return 'while the PC is locked';
+    case 'agentWorking':
+      return 'while Claude Code or Codex works';
+    case 'agentWaiting':
+      return 'while Claude Code or Codex waits for you';
   }
 }
 

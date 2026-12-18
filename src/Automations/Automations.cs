@@ -17,7 +17,7 @@ namespace Stagehand
         [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint Size, Time; }
         [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
 
-        const double RetrySeconds = 20, ProcessScanSeconds = 3, VolumeTolerance = 0.02;
+        const double RetrySeconds = 20, ProcessScanSeconds = 3, AgentScanSeconds = 5, VolumeTolerance = 0.02;
         readonly Settings settings;
         readonly LyricsWindow window;
         readonly Gaming gaming;
@@ -29,8 +29,9 @@ namespace Stagehand
         AutomationRules rules = AutomationRules.Load();
         readonly RuleSwitch lights = new RuleSwitch(), screens = new RuleSwitch();
         readonly LookTracker look = new LookTracker();
+        readonly AgentMonitor agents = new AgentMonitor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         bool busy, locked;
-        DateTime retryAt = DateTime.MinValue, processesScannedAt = DateTime.MinValue;
+        DateTime retryAt = DateTime.MinValue, processesScannedAt = DateTime.MinValue, agentsScannedAt = DateTime.MinValue;
         string publishedKey = "", volumeApp;
         double volumeBefore, volumeSet;
 
@@ -113,6 +114,7 @@ namespace Stagehand
             busy = true;
             try
             {
+                await ScanAgents();
                 var decision = evaluator.Evaluate(rules.Rules, Sample(), DateTime.UtcNow);
                 Publish(decision);
                 var scene = decision.Scene != "" || !IsTheme(decision.Look) ? decision.Scene : LightingProfiles.Load().Themes.FirstOrDefault(theme => theme.Id == LookId(decision.Look) && theme.ChangesCaseScreen && theme.Screen == "Stagehand")?.Scene ?? "";
@@ -134,6 +136,20 @@ namespace Stagehand
             {
                 busy = false;
             }
+        }
+
+        async Task ScanAgents()
+        {
+            if (!Uses(TriggerTypes.AgentWorking) && !Uses(TriggerTypes.AgentWaiting))
+            {
+                state.AgentWorking = state.AgentWaiting = false;
+                return;
+            }
+            if ((DateTime.UtcNow - agentsScannedAt).TotalSeconds < AgentScanSeconds) return;
+            agentsScannedAt = DateTime.UtcNow;
+            var sessions = await Task.Run(() => agents.Read(true, true, int.MaxValue));
+            state.AgentWorking = sessions.Any(session => !session.Waiting);
+            state.AgentWaiting = sessions.Any(session => session.Waiting);
         }
 
         void Publish(RuleDecision decision)

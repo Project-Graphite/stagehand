@@ -541,7 +541,7 @@ export interface SleepState {
   until: string | null;
 }
 
-export type TriggerType = 'time' | 'game' | 'appRunning' | 'appFocused' | 'musicPlaying' | 'musicStopped' | 'idle' | 'gpuHot' | 'locked';
+export type TriggerType = 'time' | 'game' | 'appRunning' | 'appFocused' | 'musicPlaying' | 'musicStopped' | 'idle' | 'gpuHot' | 'locked' | 'agentWorking' | 'agentWaiting';
 export type ActionType = 'scene' | 'profile' | 'theme' | 'lightsOff' | 'screensOff' | 'colour' | 'pulseRed' | 'volume' | 'keyboardEffect' | 'micMode';
 
 export interface RuleTrigger {
