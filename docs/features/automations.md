@@ -29,6 +29,8 @@ Night mode, Heat alert and Game mode exist as starting rules.
 | `idle` | The PC has been idle | `Number`, 1 to 600 minutes |
 | `gpuHot` | GPU temperature is above a limit | `Number`, 40 to 110 degrees Celsius |
 | `locked` | The PC is locked | None |
+| `agentWorking` | A Claude Code or Codex session active in the last 30 minutes is working, checked every 5 seconds | None |
+| `agentWaiting` | A Claude Code or Codex session active in the last 30 minutes is waiting for you | None |
 
 Game detection treats exclusive full-screen as a game. A borderless full-screen window counts as a game unless it is the music player's own, and, when a GPU is present, only while GPU load is at least 30 percent. A program name is entered without `.exe`.
 

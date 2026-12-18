@@ -16,6 +16,8 @@ Each row ties a symptom to a cause in the code. **Settings**, **Diagnostics** sh
 | `Microphone not found` | No supported Fifine microphone is attached | Attach a supported model; **Diagnostics** shows `Not found` for it |
 | GPU tiles are missing, or the heat alert never fires | No NVIDIA card; readings come from NVML | No resolution; the GPU tiles and `gpuHot` trigger need an NVIDIA card |
 | Weather shows nothing | No city is chosen, or Open-Meteo is unreachable | Choose a city on the **Case screen** page's weather setup and check the network |
+| FPS reads **needs permission** | You are not an administrator or in Performance Log Users | Choose **Allow FPS measuring** in the FPS module's options, then sign out of Windows and back in |
+| FPS reads **nothing measured** | The app in front draws with Vulkan or OpenGL, or isn't drawing | Bring the game to the front; Vulkan and OpenGL games count only when they present through DirectX |
 | Wallpaper Engine background does not show | Wallpaper Engine is not running or its project was not found | Start Wallpaper Engine and pick the wallpaper again |
 | Update check says offline | `api.github.com` was unreachable (10 second timeout) | Retry with `Check for updates` under **About** |
 | Settings unreadable after a crash | A data file was truncated | Stagehand loads the `.bak` copy automatically and logs `<file> is unreadable, using its backup`. Restore a backup archive if both are lost |
