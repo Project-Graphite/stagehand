@@ -232,7 +232,8 @@ namespace Stagehand
             meters[0].Set(Speed(reading.DownMbps), "Mbit/s", null, null, ink);
             meters[1].Set(Speed(reading.UpMbps), "Mbit/s", null, null, ink);
             var ping = reading.PingMs;
-            meters[2].Set(ping.HasValue ? ping.Value.ToString("0") : "—", ping.HasValue ? "ms" : "no reply", null, null, ping >= 200 ? Graphite.Hot : ping >= 100 ? Graphite.Wip : ink);
+            var loss = reading.LossPercent.HasValue ? "  ·  " + reading.LossPercent.Value.ToString("0") + "% loss" : "";
+            meters[2].Set(ping.HasValue ? ping.Value.ToString("0") : "—", (ping.HasValue ? "ms" : "no reply") + loss, null, null, ping >= 200 ? Graphite.Hot : ping >= 100 ? Graphite.Wip : ink);
             for (var i = 0; i < meters.Length; i++) meters[i].Root.Visibility = enabled[i] ? Visibility.Visible : Visibility.Collapsed;
         }
 

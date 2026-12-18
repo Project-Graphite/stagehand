@@ -49,7 +49,7 @@ function NetworkOptions({ options, set }: { options: SceneOptions; set: Patch })
     <>
       <SwitchField checked={options.NetworkDown} label="Download" onChange={(NetworkDown) => set({ NetworkDown })} />
       <SwitchField checked={options.NetworkUp} label="Upload" onChange={(NetworkUp) => set({ NetworkUp })} />
-      <SwitchField checked={options.NetworkPing} hint="To 1.1.1.1 every 5 seconds" label="Ping" onChange={(NetworkPing) => set({ NetworkPing })} />
+      <SwitchField checked={options.NetworkPing} hint="To 1.1.1.1 every 5 seconds, with packet loss over the last minute" label="Ping" onChange={(NetworkPing) => set({ NetworkPing })} />
       <SwitchField checked={options.NetworkHistory} hint="The last minute as a graph" label="History graph" onChange={(NetworkHistory) => set({ NetworkHistory })} />
     </>
   );

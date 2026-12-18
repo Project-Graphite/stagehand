@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Threading.Tasks;
@@ -7,13 +8,15 @@ namespace Stagehand
 {
     sealed class NetworkReading
     {
-        public double? DownMbps, UpMbps, PingMs;
+        public double? DownMbps, UpMbps, PingMs, LossPercent;
     }
 
     sealed class NetworkMonitor
     {
         const string PingTarget = "1.1.1.1";
         static readonly TimeSpan PingEvery = TimeSpan.FromSeconds(5);
+        const int LossWindow = 12;
+        readonly Queue<bool> replies = new Queue<bool>();
         long received, sent;
         DateTime countedAt = DateTime.MinValue, pingedAt = DateTime.MinValue;
         double? pingMs;
@@ -21,7 +24,7 @@ namespace Stagehand
 
         public NetworkReading Read()
         {
-            var reading = new NetworkReading { PingMs = pingMs };
+            var reading = new NetworkReading { PingMs = pingMs, LossPercent = replies.Count == 0 ? (double?)null : 100.0 * replies.Count(reply => !reply) / replies.Count };
             var adapters = NetworkInterface.GetAllNetworkInterfaces().Where(adapter =>
                 adapter.OperationalStatus == OperationalStatus.Up
                 && adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback
@@ -66,6 +69,8 @@ namespace Stagehand
             {
                 pinging = false;
             }
+            replies.Enqueue(pingMs.HasValue);
+            if (replies.Count > LossWindow) replies.Dequeue();
         }
     }
 }
