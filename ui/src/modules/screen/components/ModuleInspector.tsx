@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Scene, SceneOptions, WidgetAlign, WidgetPlacement } from '../../../shared/bridge/bridge.ts';
+import { host, type Scene, type SceneOptions, type WidgetAlign, type WidgetPlacement } from '../../../shared/bridge/bridge.ts';
 import { baseHeight, baseWidth, widgetIcons } from '../../../shared/utils/scenes.ts';
 import { useStore } from '../../../shared/store/store.tsx';
 import { ChoiceField, Field, percent, pixels, SliderField, SwitchField } from './Field.tsx';
-import { Button, Icon, IconButton, SegmentedControl, type IconName } from '../../../shared/components/ui/index.ts';
+import { Button, Icon, IconButton, Note, SegmentedControl, type IconName } from '../../../shared/components/ui/index.ts';
 import { WeatherSetup } from './WeatherSetup.tsx';
 
 type Patch = (patch: Partial<SceneOptions>) => void;
@@ -98,6 +98,29 @@ function AgentsOptions({ options, set }: { options: SceneOptions; set: Patch }) 
   );
 }
 
+function FpsOptions({ options, set }: { options: SceneOptions; set: Patch }) {
+  const { app } = useStore();
+  const [asked, setAsked] = useState<boolean | null>(null);
+  return (
+    <>
+      <SwitchField checked={options.FpsLows} hint="From the slowest frames of the last 30 seconds" label="1% and 0.1% lows" onChange={(FpsLows) => set({ FpsLows })} />
+      <SwitchField checked={options.FpsFrameTime} label="Frame time" onChange={(FpsFrameTime) => set({ FpsFrameTime })} />
+      <SwitchField checked={options.FpsHistory} hint="The last minute as a graph" label="History graph" onChange={(FpsHistory) => set({ FpsHistory })} />
+      {!app.fpsAllowed && (
+        <div className="grid gap-2 pt-3">
+          <Note>{asked ? 'Allowed. Sign out of Windows and back in, and FPS starts.' : 'Measuring frames needs one-time permission: Windows adds you to the Performance Log Users group. It asks for an administrator first.'}</Note>
+          {!asked && (
+            <Button onClick={async () => setAsked(await host.call('fps.allow'))} size="small" variant="secondary">
+              Allow FPS measuring
+            </Button>
+          )}
+          {asked === false && <p className="text-small text-muted">Windows didn't add you. Try again, and choose Yes when it asks.</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
 const horizontalAligns: { value: Exclude<WidgetAlign, ''>; label: string; icon: IconName }[] = [
   { value: 'Start', label: 'Left', icon: 'align-left' },
   { value: 'Center', label: 'Centre', icon: 'align-center' },
@@ -158,6 +181,7 @@ const lyricSizes: { value: Scene['LyricSize']; label: string }[] = [
 const notes: Record<string, string> = {
   lyrics: 'Colours, spacing and animation are under Lyrics look, and apply in every scene.',
   songline: 'Shows the song and its current line in one row.',
+  fps: 'Frames of the app in front, from DirectX 9 to 12. Vulkan and OpenGL games count only when they present through DirectX.',
   agents: 'Your three most recent sessions from the last half hour, and whether each is working or waiting for you.',
 };
 
@@ -191,6 +215,7 @@ export function ModuleInspector({ scene, item, onPlacement, onRemove, onOptions,
       {widget === 'details' && <DetailsOptions options={options} set={onOptions} />}
       {widget === 'weather' && <WeatherOptions options={options} set={onOptions} />}
       {widget === 'agents' && <AgentsOptions options={options} set={onOptions} />}
+      {widget === 'fps' && <FpsOptions options={options} set={onOptions} />}
 
       <Group title="Size and position">
         <div className="grid grid-cols-2 gap-2 pb-2">

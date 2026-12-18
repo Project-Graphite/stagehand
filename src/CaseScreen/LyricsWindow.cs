@@ -323,6 +323,15 @@ namespace Stagehand
         readonly NetworkMonitor network = new NetworkMonitor();
         readonly DispatcherTimer networkTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         NetworkReading lastNetwork;
+        readonly Meter[] fpsTileMeters = Meters.CreateFrames(HudLook);
+        readonly System.Windows.Controls.Primitives.UniformGrid fpsTiles = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Center };
+        readonly FitBox fpsTilesHost = new FitBox();
+        readonly Border fpsPanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        readonly FitBox fpsPanelHost = new FitBox { Padding = 16 };
+        readonly Meter[] fpsMeters = Meters.CreateFrames(PanelLook);
+        readonly FrameMonitor frames = new FrameMonitor();
+        readonly DispatcherTimer framesTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        FrameReading lastFrames = new FrameReading();
         readonly StackPanel weatherHours = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
         readonly FitBox clockTileHost = new FitBox();
         readonly TextBlock clockTime = Graphite.Text(150, Graphite.Ink, FontWeights.Light), clockDay = Graphite.Text(34, Graphite.Ink, FontWeights.SemiBold), clockDate = Graphite.Text(26, Graphite.Muted, FontWeights.Normal);
@@ -435,6 +444,14 @@ namespace Stagehand
                 ShowNetwork();
             };
             weather.Changed += UpdateWeather;
+            framesTick.Tick += (s, e) =>
+            {
+                lastFrames = frames.Read();
+                Meters.Record(fpsTileMeters, lastFrames);
+                Meters.Record(fpsMeters, lastFrames);
+                ShowFrames();
+            };
+            Dispatcher.ShutdownStarted += (s, e) => frames.Stop();
             agentsTick.Tick += (s, e) => RefreshAgents();
             styleTick.Tick += (s, e) => StyleFrame();
             IsVisibleChanged += (s, e) => UpdateStyleMotion();
@@ -593,6 +610,15 @@ namespace Stagehand
             var enabled = new[] { options.NetworkDown, options.NetworkUp, options.NetworkPing };
             Meters.Show(netTileMeters, lastNetwork ?? new NetworkReading(), enabled, Ink);
             Meters.Show(netMeters, lastNetwork ?? new NetworkReading(), enabled, Ink);
+        }
+
+        void ShowFrames()
+        {
+            var options = Options;
+            var enabled = new[] { true, options.FpsLows, options.FpsLows, options.FpsFrameTime };
+            var problem = frames.Status == FrameStatus.NeedsPermission ? "needs permission" : frames.Status == FrameStatus.Failed ? "can't measure" : null;
+            Meters.Show(fpsTileMeters, lastFrames, problem, enabled, Ink);
+            Meters.Show(fpsMeters, lastFrames, problem, enabled, Ink);
         }
 
         public NowPlayingWatcher Player => watcher;
@@ -759,6 +785,14 @@ namespace Stagehand
             Align(net, netPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
             PlaceFitted(netPanelHost, netInTiles ? null : net, 1);
 
+            var fps = PlacementOf(SceneWidgets.Fps);
+            var fpsInTiles = fps != null && fps.Width / fps.Height >= 1.8;
+            foreach (var meter in fpsMeters.Concat(fpsTileMeters)) meter.History = options.FpsHistory;
+            ShowFrames();
+            PlaceFitted(fpsTilesHost, fpsInTiles ? fps : null, 1);
+            Align(fps, fpsPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
+            PlaceFitted(fpsPanelHost, fpsInTiles ? null : fps, 1);
+
             var clock = PlacementOf(SceneWidgets.Clock);
             var clockInTile = clock != null && clock.Tile;
             PlaceFitted(clockTileHost, clockInTile ? clock : null, 1);
@@ -819,8 +853,9 @@ namespace Stagehand
             BuildStats();
             BuildMeterPanel(pcMeters, pcPanel, pcPanelHost, pcTileMeters, pcTiles, pcTilesHost);
             BuildMeterPanel(netMeters, netPanel, netPanelHost, netTileMeters, netTiles, netTilesHost);
+            BuildMeterPanel(fpsMeters, fpsPanel, fpsPanelHost, fpsTileMeters, fpsTiles, fpsTilesHost);
             BuildAgents();
-            foreach (var host in new[] { detailsHost, pcPanelHost, pcTilesHost, netPanelHost, netTilesHost, clockTileHost, clockHost, weatherHost, agentsHost, songLineHost })
+            foreach (var host in new[] { detailsHost, pcPanelHost, pcTilesHost, netPanelHost, netTilesHost, fpsPanelHost, fpsTilesHost, clockTileHost, clockHost, weatherHost, agentsHost, songLineHost })
             {
                 host.IsHitTestVisible = false;
                 widgetLayer.Children.Add(host);
@@ -835,7 +870,8 @@ namespace Stagehand
                 [SceneWidgets.Pc] = new FrameworkElement[] { pcPanelHost, pcTilesHost },
                 [SceneWidgets.Network] = new FrameworkElement[] { netPanelHost, netTilesHost },
                 [SceneWidgets.Weather] = new FrameworkElement[] { weatherHost },
-                [SceneWidgets.Agents] = new FrameworkElement[] { agentsHost }
+                [SceneWidgets.Agents] = new FrameworkElement[] { agentsHost },
+                [SceneWidgets.Fps] = new FrameworkElement[] { fpsPanelHost, fpsTilesHost }
             };
 
             content.Children.Add(mediaLayer);
@@ -1245,7 +1281,10 @@ namespace Stagehand
             clockTick.IsEnabled = shown.Uses(SceneWidgets.Clock);
             networkTick.IsEnabled = shown.Uses(SceneWidgets.Network);
             agentsTick.IsEnabled = shown.Uses(SceneWidgets.Agents);
-            if (agentsTick.IsEnabled) RefreshAgents();
+            if (shown.Uses(SceneWidgets.Fps)) frames.Start();
+            else frames.Stop();
+            framesTick.IsEnabled = shown.Uses(SceneWidgets.Fps);
+            ShowFrames();            if (agentsTick.IsEnabled) RefreshAgents();
             if (shown.Uses(SceneWidgets.Weather) && !string.IsNullOrEmpty(settings.WeatherCity)) weather.Start(settings.WeatherLatitude, settings.WeatherLongitude);
             else weather.Stop();
             UpdateWeather();

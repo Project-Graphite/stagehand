@@ -30,6 +30,9 @@ const defaultSceneOptions: SceneOptions = {
   WeatherHourly: true,
   AgentsClaude: true,
   AgentsCodex: true,
+  FpsLows: true,
+  FpsFrameTime: true,
+  FpsHistory: true,
 };
 
 export const blankScene = (patch: Partial<Scene>): Scene => ({
@@ -79,6 +82,7 @@ export const widgetIcons: Record<string, IconName> = {
   network: 'wifi',
   weather: 'cloud',
   agents: 'terminal',
+  fps: 'gauge',
 };
 
 export const baseWidth = 1920;
@@ -158,6 +162,7 @@ const startingSizes: Record<string, [number, number]> = {
   network: [840, 300],
   weather: [520, 400],
   agents: [640, 380],
+  fps: [1100, 300],
 };
 
 export function newPlacement(widget: string): WidgetPlacement {

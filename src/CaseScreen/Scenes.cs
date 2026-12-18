@@ -61,6 +61,9 @@ namespace Stagehand
         public bool WeatherHourly = true;
         public bool AgentsClaude = true;
         public bool AgentsCodex = true;
+        public bool FpsLows = true;
+        public bool FpsFrameTime = true;
+        public bool FpsHistory = true;
     }
 
     sealed class Scene
@@ -142,7 +145,7 @@ namespace Stagehand
 
     static class SceneWidgets
     {
-        public const string Lyrics = "lyrics", Cover = "cover", Details = "details", SongLine = "songline", Clock = "clock", Pc = "pc", Network = "network", Weather = "weather", Agents = "agents";
+        public const string Lyrics = "lyrics", Cover = "cover", Details = "details", SongLine = "songline", Clock = "clock", Pc = "pc", Network = "network", Weather = "weather", Agents = "agents", Fps = "fps";
 
         public static readonly KeyValuePair<string, string>[] All =
         {
@@ -154,7 +157,8 @@ namespace Stagehand
             new KeyValuePair<string, string>(Pc, "PC stats"),
             new KeyValuePair<string, string>(Network, "Network"),
             new KeyValuePair<string, string>(Weather, "Weather"),
-            new KeyValuePair<string, string>(Agents, "Coding agents")
+            new KeyValuePair<string, string>(Agents, "Coding agents"),
+            new KeyValuePair<string, string>(Fps, "FPS")
         };
     }
 

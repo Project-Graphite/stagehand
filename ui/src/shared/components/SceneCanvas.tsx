@@ -176,6 +176,10 @@ function Glyph({ item, scene, colours: { ink, accent } }: { item: WidgetPlacemen
     const metrics = [options.NetworkDown, options.NetworkUp, options.NetworkPing].filter(Boolean).length;
     return <MeterGroup compact={false} details history={options.NetworkHistory} ink={ink} item={item} metrics={metrics} tiles={item.Width / item.Height >= 1.8} />;
   }
+  if (widget === 'fps') {
+    const metrics = 1 + (options.FpsLows ? 2 : 0) + (options.FpsFrameTime ? 1 : 0);
+    return <MeterGroup compact={false} details history={options.FpsHistory} ink={ink} item={item} metrics={metrics} tiles={item.Width / item.Height >= 1.8} />;
+  }
   if (widget === 'weather') {
     return (
       <Fitted item={item} max={1.6} natural={carded({ width: options.WeatherHourly ? 480 : 340, height: 25 + 160 + (options.WeatherCondition ? 46 : 0) + (options.WeatherRange ? 35 : 0) + (options.WeatherHourly ? 89 : 0) })} padding={32}>

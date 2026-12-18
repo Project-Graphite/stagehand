@@ -346,6 +346,7 @@ namespace Stagehand
                 case "spicetify.repair":
                     var repaired = await Spicetify.RepairAsync();
                     return new Dictionary<string, object> { ["ok"] = repaired.Key, ["detail"] = repaired.Value };
+                case "fps.allow": return await Task.Run(() => FrameMonitor.Allow());
                 case "app.stop":
                     Program.StopAgent();
                     Close();
@@ -395,7 +396,8 @@ namespace Stagehand
                 ["hasMic"] = hasMic,
                 ["micLights"] = micLights,
                 ["micGainDb"] = micGain,
-                ["keyboard"] = Hid.Paths().Any(ViaKeyboard.Matches)
+                ["keyboard"] = Hid.Paths().Any(ViaKeyboard.Matches),
+                ["fpsAllowed"] = FrameMonitor.Allowed
             };
         }
 

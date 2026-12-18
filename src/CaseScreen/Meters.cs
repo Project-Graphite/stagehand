@@ -154,6 +154,31 @@ namespace Stagehand
             return meters;
         }
 
+        public static Meter[] CreateFrames(MeterLook look)
+        {
+            var meters = new[] { new Meter("FPS", look), new Meter("1% LOW", look), new Meter("0.1% LOW", look), new Meter("FRAME TIME", look) };
+            foreach (var meter in meters) meter.Graph.Ceiling = null;
+            return meters;
+        }
+
+        public static void Record(Meter[] meters, FrameReading reading)
+        {
+            meters[0].Graph.Push(reading.Fps);
+            meters[1].Graph.Push(reading.LowOne);
+            meters[2].Graph.Push(reading.LowTenth);
+            meters[3].Graph.Push(reading.FrameMs);
+        }
+
+        public static void Show(Meter[] meters, FrameReading reading, string problem, bool[] enabled, Color ink)
+        {
+            string Rate(double? fps) => fps?.ToString("0") ?? "—";
+            meters[0].Set(Rate(reading.Fps), problem ?? (reading.Fps.HasValue ? "fps" : "nothing measured"), reading.App, null, ink);
+            meters[1].Set(Rate(reading.LowOne), "fps", null, null, ink);
+            meters[2].Set(Rate(reading.LowTenth), "fps", null, null, ink);
+            meters[3].Set(reading.FrameMs?.ToString("0.0") ?? "—", "ms", null, null, ink);
+            for (var i = 0; i < meters.Length; i++) meters[i].Root.Visibility = enabled[i] ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         public static void Record(Meter[] meters, HardwareReading reading)
         {
             meters[0].Graph.Push(reading.CpuLoad / 100);

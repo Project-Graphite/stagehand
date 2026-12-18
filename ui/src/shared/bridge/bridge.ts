@@ -100,6 +100,9 @@ export interface SceneOptions {
   WeatherHourly: boolean;
   AgentsClaude: boolean;
   AgentsCodex: boolean;
+  FpsLows: boolean;
+  FpsFrameTime: boolean;
+  FpsHistory: boolean;
 }
 
 export interface Scene {
@@ -270,6 +273,7 @@ export interface AppInfo {
   hasMic: boolean;
   micLights: boolean;
   keyboard: boolean;
+  fpsAllowed: boolean;
 }
 
 export interface AmbientPreview {
@@ -689,6 +693,7 @@ export interface HostMethods {
   'diagnostics.openLogFolder': [void, void];
   'update.check': [{ force: boolean }, UpdateInfo];
   'spicetify.repair': [void, { ok: boolean; detail: string }];
+  'fps.allow': [void, boolean];
 }
 
 type Method = keyof HostMethods;
