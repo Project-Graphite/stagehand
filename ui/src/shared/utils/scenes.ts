@@ -33,6 +33,7 @@ const defaultSceneOptions: SceneOptions = {
   FpsLows: true,
   FpsFrameTime: true,
   FpsHistory: true,
+  DrivesSpeed: true,
 };
 
 export const blankScene = (patch: Partial<Scene>): Scene => ({
@@ -83,6 +84,7 @@ export const widgetIcons: Record<string, IconName> = {
   weather: 'cloud',
   agents: 'terminal',
   fps: 'gauge',
+  drives: 'drive',
 };
 
 export const baseWidth = 1920;
@@ -163,6 +165,7 @@ const startingSizes: Record<string, [number, number]> = {
   weather: [520, 400],
   agents: [640, 380],
   fps: [1100, 300],
+  drives: [1100, 300],
 };
 
 export function newPlacement(widget: string): WidgetPlacement {

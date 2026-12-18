@@ -332,7 +332,15 @@ namespace Stagehand
         readonly FrameMonitor frames = new FrameMonitor();
         readonly DispatcherTimer framesTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         FrameReading lastFrames = new FrameReading();
-        readonly StackPanel weatherHours = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
+        readonly Meter[] driveTileMeters = Meters.CreateDrives(HudLook);
+        readonly System.Windows.Controls.Primitives.UniformGrid driveTiles = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Center };
+        readonly FitBox driveTilesHost = new FitBox();
+        readonly Border drivePanel = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        readonly FitBox drivePanelHost = new FitBox { Padding = 16 };
+        readonly Meter[] driveMeters = Meters.CreateDrives(PanelLook);
+        readonly DriveMonitor drives = new DriveMonitor();
+        readonly DispatcherTimer drivesTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        DriveReading lastDrives = new DriveReading();        readonly StackPanel weatherHours = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
         readonly FitBox clockTileHost = new FitBox();
         readonly TextBlock clockTime = Graphite.Text(150, Graphite.Ink, FontWeights.Light), clockDay = Graphite.Text(34, Graphite.Ink, FontWeights.SemiBold), clockDate = Graphite.Text(26, Graphite.Muted, FontWeights.Normal);
         readonly StackPanel clockBare = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = TextShadow() };
@@ -452,7 +460,7 @@ namespace Stagehand
                 ShowFrames();
             };
             Dispatcher.ShutdownStarted += (s, e) => frames.Stop();
-            agentsTick.Tick += (s, e) => RefreshAgents();
+            drivesTick.Tick += (s, e) => RefreshDrives();            agentsTick.Tick += (s, e) => RefreshAgents();
             styleTick.Tick += (s, e) => StyleFrame();
             IsVisibleChanged += (s, e) => UpdateStyleMotion();
             ApplySettings();
@@ -619,6 +627,20 @@ namespace Stagehand
             var problem = frames.Status == FrameStatus.NeedsPermission ? "needs permission" : frames.Status == FrameStatus.Failed ? "can't measure" : null;
             Meters.Show(fpsTileMeters, lastFrames, problem, enabled, Ink);
             Meters.Show(fpsMeters, lastFrames, problem, enabled, Ink);
+        }
+
+        void RefreshDrives()
+        {
+            lastDrives = drives.Read();
+            Meters.Record(driveTileMeters, lastDrives);
+            Meters.Record(driveMeters, lastDrives);
+            ShowDrives();
+        }
+
+        void ShowDrives()
+        {
+            Meters.Show(driveTileMeters, lastDrives, Options.DrivesSpeed, Ink);
+            Meters.Show(driveMeters, lastDrives, Options.DrivesSpeed, Ink);
         }
 
         public NowPlayingWatcher Player => watcher;
@@ -793,6 +815,12 @@ namespace Stagehand
             Align(fps, fpsPanel, HorizontalAlignment.Center, VerticalAlignment.Center);
             PlaceFitted(fpsPanelHost, fpsInTiles ? null : fps, 1);
 
+            var drive = PlacementOf(SceneWidgets.Drives);
+            var drivesInTiles = drive != null && drive.Width / drive.Height >= 1.8;
+            ShowDrives();
+            PlaceFitted(driveTilesHost, drivesInTiles ? drive : null, 1);
+            Align(drive, drivePanel, HorizontalAlignment.Center, VerticalAlignment.Center);
+            PlaceFitted(drivePanelHost, drivesInTiles ? null : drive, 1);
             var clock = PlacementOf(SceneWidgets.Clock);
             var clockInTile = clock != null && clock.Tile;
             PlaceFitted(clockTileHost, clockInTile ? clock : null, 1);
@@ -854,8 +882,9 @@ namespace Stagehand
             BuildMeterPanel(pcMeters, pcPanel, pcPanelHost, pcTileMeters, pcTiles, pcTilesHost);
             BuildMeterPanel(netMeters, netPanel, netPanelHost, netTileMeters, netTiles, netTilesHost);
             BuildMeterPanel(fpsMeters, fpsPanel, fpsPanelHost, fpsTileMeters, fpsTiles, fpsTilesHost);
+            BuildMeterPanel(driveMeters, drivePanel, drivePanelHost, driveTileMeters, driveTiles, driveTilesHost);
             BuildAgents();
-            foreach (var host in new[] { detailsHost, pcPanelHost, pcTilesHost, netPanelHost, netTilesHost, fpsPanelHost, fpsTilesHost, clockTileHost, clockHost, weatherHost, agentsHost, songLineHost })
+            foreach (var host in new[] { detailsHost, pcPanelHost, pcTilesHost, netPanelHost, netTilesHost, fpsPanelHost, fpsTilesHost, drivePanelHost, driveTilesHost, clockTileHost, clockHost, weatherHost, agentsHost, songLineHost })
             {
                 host.IsHitTestVisible = false;
                 widgetLayer.Children.Add(host);
@@ -871,7 +900,8 @@ namespace Stagehand
                 [SceneWidgets.Network] = new FrameworkElement[] { netPanelHost, netTilesHost },
                 [SceneWidgets.Weather] = new FrameworkElement[] { weatherHost },
                 [SceneWidgets.Agents] = new FrameworkElement[] { agentsHost },
-                [SceneWidgets.Fps] = new FrameworkElement[] { fpsPanelHost, fpsTilesHost }
+                [SceneWidgets.Fps] = new FrameworkElement[] { fpsPanelHost, fpsTilesHost },
+                [SceneWidgets.Drives] = new FrameworkElement[] { drivePanelHost, driveTilesHost }
             };
 
             content.Children.Add(mediaLayer);
@@ -1284,6 +1314,8 @@ namespace Stagehand
             if (shown.Uses(SceneWidgets.Fps)) frames.Start();
             else frames.Stop();
             framesTick.IsEnabled = shown.Uses(SceneWidgets.Fps);
+            drivesTick.IsEnabled = shown.Uses(SceneWidgets.Drives);
+            if (drivesTick.IsEnabled) RefreshDrives();
             ShowFrames();            if (agentsTick.IsEnabled) RefreshAgents();
             if (shown.Uses(SceneWidgets.Weather) && !string.IsNullOrEmpty(settings.WeatherCity)) weather.Start(settings.WeatherLatitude, settings.WeatherLongitude);
             else weather.Stop();

@@ -179,6 +179,39 @@ namespace Stagehand
             for (var i = 0; i < meters.Length; i++) meters[i].Root.Visibility = enabled[i] ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        public static Meter[] CreateDrives(MeterLook look)
+        {
+            var meters = Enumerable.Range(0, DriveMonitor.MaxDrives).Select(i => new Meter("", look)).Concat(new[] { new Meter("READ", look), new Meter("WRITE", look) }).ToArray();
+            foreach (var meter in meters.Skip(DriveMonitor.MaxDrives))
+            {
+                meter.Graph.Ceiling = null;
+                meter.History = true;
+            }
+            return meters;
+        }
+
+        public static void Record(Meter[] meters, DriveReading reading)
+        {
+            meters[DriveMonitor.MaxDrives].Graph.Push(reading.ReadMBps);
+            meters[DriveMonitor.MaxDrives + 1].Graph.Push(reading.WriteMBps);
+        }
+
+        public static void Show(Meter[] meters, DriveReading reading, bool speed, Color ink)
+        {
+            for (var i = 0; i < DriveMonitor.MaxDrives; i++)
+            {
+                var drive = i < reading.Drives.Count ? reading.Drives[i] : null;
+                meters[i].Root.Visibility = drive == null ? Visibility.Collapsed : Visibility.Visible;
+                if (drive == null) continue;
+                var used = drive.TotalGb > 0 ? drive.UsedGb / drive.TotalGb : 0;
+                meters[i].Label.Text = drive.Name;
+                meters[i].Set((used * 100).ToString("0") + "%", (drive.TotalGb - drive.UsedGb).ToString("0") + " GB free", null, used, used >= 0.9 ? Graphite.Hot : ink);
+            }
+            meters[DriveMonitor.MaxDrives].Set(Speed(reading.ReadMBps), "MB/s", null, null, ink);
+            meters[DriveMonitor.MaxDrives + 1].Set(Speed(reading.WriteMBps), "MB/s", null, null, ink);
+            meters[DriveMonitor.MaxDrives].Root.Visibility = meters[DriveMonitor.MaxDrives + 1].Root.Visibility = speed ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         public static void Record(Meter[] meters, HardwareReading reading)
         {
             meters[0].Graph.Push(reading.CpuLoad / 100);

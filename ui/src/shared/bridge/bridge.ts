@@ -103,6 +103,7 @@ export interface SceneOptions {
   FpsLows: boolean;
   FpsFrameTime: boolean;
   FpsHistory: boolean;
+  DrivesSpeed: boolean;
 }
 
 export interface Scene {

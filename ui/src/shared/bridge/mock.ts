@@ -328,6 +328,7 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
         { id: 'weather', label: 'Weather' },
       { id: 'agents', label: 'Coding agents' },
       { id: 'fps', label: 'FPS' },
+      { id: 'drives', label: 'Drives' },
       ],
       lyricsScreen: { name: 'DISPLAY9', width: 1920, height: 464 },
       gpuName: 'NVIDIA GeForce RTX 5080',

@@ -121,6 +121,10 @@ function FpsOptions({ options, set }: { options: SceneOptions; set: Patch }) {
   );
 }
 
+function DrivesOptions({ options, set }: { options: SceneOptions; set: Patch }) {
+  return <SwitchField checked={options.DrivesSpeed} hint="Read and write across all drives, as graphs" label="Speed" onChange={(DrivesSpeed) => set({ DrivesSpeed })} />;
+}
+
 const horizontalAligns: { value: Exclude<WidgetAlign, ''>; label: string; icon: IconName }[] = [
   { value: 'Start', label: 'Left', icon: 'align-left' },
   { value: 'Center', label: 'Centre', icon: 'align-center' },
@@ -182,6 +186,7 @@ const notes: Record<string, string> = {
   lyrics: 'Colours, spacing and animation are under Lyrics look, and apply in every scene.',
   songline: 'Shows the song and its current line in one row.',
   fps: 'Frames of the app in front, from DirectX 9 to 12. Vulkan and OpenGL games count only when they present through DirectX.',
+  drives: 'How full each fixed drive is, up to four. A drive over 90% full turns red.',
   agents: 'Your three most recent sessions from the last half hour, and whether each is working or waiting for you.',
 };
 
@@ -216,6 +221,7 @@ export function ModuleInspector({ scene, item, onPlacement, onRemove, onOptions,
       {widget === 'weather' && <WeatherOptions options={options} set={onOptions} />}
       {widget === 'agents' && <AgentsOptions options={options} set={onOptions} />}
       {widget === 'fps' && <FpsOptions options={options} set={onOptions} />}
+      {widget === 'drives' && <DrivesOptions options={options} set={onOptions} />}
 
       <Group title="Size and position">
         <div className="grid grid-cols-2 gap-2 pb-2">
