@@ -8,7 +8,7 @@ namespace Stagehand
     static class SpotifyRequests
     {
         static readonly TimeSpan Patience = TimeSpan.FromSeconds(12);
-        static readonly TimeSpan Hold = TimeSpan.FromSeconds(25);
+        static readonly TimeSpan Hold = TimeSpan.FromSeconds(4);
         static readonly object Gate = new object();
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         static readonly List<Dictionary<string, object>> Queued = new List<Dictionary<string, object>>();

@@ -15,6 +15,7 @@ namespace Stagehand
         [DllImport("user32.dll")] static extern IntPtr RegisterPowerSettingNotification(IntPtr window, ref Guid setting, int flags);
         [DllImport("user32.dll")] static extern bool UnregisterPowerSettingNotification(IntPtr notification);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
 
         [StructLayout(LayoutKind.Sequential)] struct RawInputDevice { public ushort UsagePage, Usage; public uint Flags; public IntPtr Target; }
         [StructLayout(LayoutKind.Sequential)] struct RawInputHeader { public uint Type, Size; public IntPtr Device, WParam; }
@@ -44,6 +45,12 @@ namespace Stagehand
             {
                 off.Close();
             }
+        }
+
+        public static void Wake()
+        {
+            mouse_event(1, 1, 0, 0, UIntPtr.Zero);
+            mouse_event(1, -1, 0, 0, UIntPtr.Zero);
         }
 
         MonitorsOff()

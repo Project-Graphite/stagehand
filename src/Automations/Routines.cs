@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -61,11 +62,16 @@ namespace Stagehand
         string fadingApp;
         double? volumeBefore;
         bool ticking, switching;
+        volatile bool dark;
+        TaskCompletionSource<string> pressed;
+        static Routines running;
+        static readonly string[] Shortcuts = { "lights", "screens", "everything" };
 
         public Routines(Settings settings, LyricsWindow window)
         {
             this.settings = settings;
             this.window = window;
+            running = this;
             Settings.WatchDataFile(SleepTimer.FileName, window.Dispatcher, () =>
             {
                 sleep = SleepTimer.Load();
@@ -142,35 +148,73 @@ namespace Stagehand
         {
             if (message != 0x0312) return IntPtr.Zero;
             handled = true;
-            RunShortcut(wParam.ToInt32());
+            RunShortcut(Shortcuts[wParam.ToInt32() - 1]);
             return IntPtr.Zero;
         }
 
-        async void RunShortcut(int id)
+        async void RunShortcut(string name)
         {
             if (switching) return;
             switching = true;
             try
             {
                 var switches = CaseSwitches.Load();
-                if (id == 1) await switches.SetLightsOffAsync(!switches.LightsOff, settings.LightsExcluded);
-                else if (id == 2) await switches.SetScreensOffAsync(!switches.ScreensOff, settings.ScreensExcluded);
+                if (name == "lights") await switches.SetLightsOffAsync(!switches.LightsOff, settings.LightsExcluded);
+                else if (name == "screens") await switches.SetScreensOffAsync(!switches.ScreensOff, settings.ScreensExcluded);
                 else await AllOff(switches);
+                pressed?.TrySetResult(null);
             }
             catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException || error is InvalidOperationException || error is IOException)
             {
                 Log.Write("shortcut: " + error.Message);
+                pressed?.TrySetResult(error.Message);
             }
             finally
             {
-                switching = false;
+                switching = dark = false;
+                pressed = null;
             }
+        }
+
+        async Task<Dictionary<string, object>> PressAsync(string name)
+        {
+            if (dark)
+            {
+                MonitorsOff.Wake();
+                for (var attempt = 0; attempt < 40 && dark; attempt++) await Task.Delay(250);
+                return dark ? Answer("Error", "The PC stayed dark") : Answer("Say", "Everything is back on");
+            }
+            if (switching) return Answer("Error", "Stagehand is still switching");
+            var outcome = pressed = new TaskCompletionSource<string>();
+            RunShortcut(name);
+            var problem = await outcome.Task;
+            if (problem != null) return Answer("Error", problem);
+            var switches = CaseSwitches.Load();
+            return Answer("Say", name == "lights" ? "The lights are " + (switches.LightsOff ? "off" : "on")
+                : name == "screens" ? "The screens are " + (switches.ScreensOff ? "off" : "on")
+                : switches.LightsOff && switches.ScreensOff ? "Everything is off until you touch the PC" : "The monitors are off, but the case did not answer");
+        }
+
+        static Dictionary<string, object> Answer(string key, string text) => new Dictionary<string, object> { [key] = text };
+
+        public static Task<Dictionary<string, object>> Press(string name)
+        {
+            if (!Shortcuts.Contains(name)) throw new ArgumentException("Unknown shortcut " + name);
+            return running.window.Dispatcher.InvokeAsync(() => running.PressAsync(name)).Task.Unwrap();
+        }
+
+        public static Dictionary<string, object> State()
+        {
+            var switches = CaseSwitches.Load();
+            return new Dictionary<string, object> { ["Lights"] = !switches.LightsOff, ["Screens"] = !switches.ScreensOff, ["EverythingOff"] = running?.dark == true };
         }
 
         async Task AllOff(CaseSwitches before)
         {
             await SwitchForAllOff(switches => switches.SetLightsOffAsync(true, settings.LightsExcluded));
             await SwitchForAllOff(switches => switches.SetScreensOffAsync(true, settings.ScreensExcluded));
+            dark = true;
+            pressed?.TrySetResult(null);
             await MonitorsOff.UntilWokenAsync();
             if (!before.LightsOff) await SwitchForAllOff(switches => switches.SetLightsOffAsync(false, settings.LightsExcluded));
             if (!before.ScreensOff) await SwitchForAllOff(switches => switches.SetScreensOffAsync(false, settings.ScreensExcluded));

@@ -101,6 +101,13 @@ namespace Stagehand
                     SpotifyRequests.Ask(Body(request), Later(context.Response));
                     deferred = true;
                 }
+                else if (request.HttpMethod == "GET" && fromStagehand && path == "/shortcuts") Reply(context.Response, new JavaScriptSerializer().Serialize(Routines.State()));
+                else if (request.HttpMethod == "POST" && fromStagehand && path == "/shortcut")
+                {
+                    var answer = Later(context.Response);
+                    Routines.Press(Body(request)).ContinueWith(done => answer(new JavaScriptSerializer().Serialize(done.IsFaulted ? new Dictionary<string, object> { ["Error"] = done.Exception.GetBaseException().Message } : done.Result)));
+                    deferred = true;
+                }
                 else if (request.HttpMethod == "POST" && fromStagehand && path == "/preview")
                 {
                     LivePreview.Apply(Body(request));

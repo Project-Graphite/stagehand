@@ -41,6 +41,20 @@ namespace Stagehand.Tests
                 var state = SpotifyRemote.Current();
                 Check.True(state.Contains("\"SavedIn\":[\"Rain\",\"Trash Taste\"]"), state);
             });
+
+            Runner.Add("remote: only Stagehand's own shortcuts can be pressed", () =>
+            {
+                var refused = false;
+                try
+                {
+                    Routines.Press("shutdown");
+                }
+                catch (System.ArgumentException)
+                {
+                    refused = true;
+                }
+                Check.True(refused, "an unknown shortcut was accepted");
+            });
         }
     }
 }
