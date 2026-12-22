@@ -9,6 +9,8 @@ namespace Stagehand
         public string Title = "";
         public string Artist = "";
         public string Cover = "";
+        public string Uri = "";
+        public string Uid = "";
     }
 
     sealed class SpotifyRemote
@@ -27,6 +29,9 @@ namespace Stagehand
         public bool Playing = false;
         public double Position = 0;
         public double At = 0;
+        public int Api = 0;
+        public string Uri = "";
+        public double Volume = 0;
         public List<SpotifyQueued> Queue = new List<SpotifyQueued>();
 
         public static double? PositionSeconds(TrackInfo track)

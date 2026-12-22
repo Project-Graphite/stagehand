@@ -42,6 +42,7 @@ namespace Stagehand.Tests
             LyricsTests.Register();
             AgentTests.Register();
             FrameTests.Register();
+            RemoteTests.Register();
             var failed = 0;
             foreach (var test in Cases)
             {

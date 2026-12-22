@@ -66,6 +66,7 @@ namespace Stagehand
             var fromSpotify = request.Headers["Origin"] == "https://xpui.app.spotify.com";
             var fromStagehand = request.Headers["Origin"] == null;
             var path = request.Url.AbsolutePath;
+            var deferred = false;
             context.Response.StatusCode = 404;
             try
             {
@@ -84,6 +85,22 @@ namespace Stagehand
                     Reply(context.Response, SpotifyRemote.Accept(Body(request), held));
                 }
                 else if (request.HttpMethod == "GET" && fromStagehand && path == "/spotify-remote") Reply(context.Response, SpotifyRemote.Current());
+                else if (request.HttpMethod == "GET" && fromSpotify && path == "/spotify-requests")
+                {
+                    context.Response.AddHeader("Access-Control-Allow-Origin", "https://xpui.app.spotify.com");
+                    SpotifyRequests.Poll(Later(context.Response));
+                    deferred = true;
+                }
+                else if (request.HttpMethod == "POST" && fromSpotify && path == "/spotify-result")
+                {
+                    SpotifyRequests.Result(Body(request));
+                    context.Response.StatusCode = 204;
+                }
+                else if (request.HttpMethod == "POST" && fromStagehand && path == "/spotify-request")
+                {
+                    SpotifyRequests.Ask(Body(request), Later(context.Response));
+                    deferred = true;
+                }
                 else if (request.HttpMethod == "POST" && fromStagehand && path == "/preview")
                 {
                     LivePreview.Apply(Body(request));
@@ -101,9 +118,23 @@ namespace Stagehand
             }
             finally
             {
-                context.Response.Close();
+                if (!deferred) context.Response.Close();
             }
         }
+
+        static Action<string> Later(HttpListenerResponse response) => json =>
+        {
+            try
+            {
+                Reply(response, json);
+                response.Close();
+            }
+            catch (Exception error) when (error is HttpListenerException || error is IOException || error is InvalidOperationException)
+            {
+                Log.Write("spotify request: " + error.Message);
+                response.Abort();
+            }
+        };
 
         static string Body(HttpListenerRequest request)
         {
