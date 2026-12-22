@@ -314,7 +314,7 @@
     },
     saved: async ({ Uri, Text = "", Offset = 0 }) => {
       const { items, totalLength } = await playlistsAround(Uri, { textFilter: Text, offset: Offset });
-      const songs = (count = 0) => (count === 1 ? "1 song" : `${count} songs`);
+      const songs = count => (count ? `${count} ${count === 1 ? "song" : "songs"}` : "");
       return paged(items.map(entry => ({ ...listed("playlist", entry.uri, entry.name, songs(entry.trackCount), picture(entry.images)), Active: entry.hasCuratedItems })), Offset, totalLength);
     },
     save: async ({ Uri, Context, On }) => {
