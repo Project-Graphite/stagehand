@@ -34,6 +34,13 @@ namespace Stagehand.Tests
                 var state = SpotifyRemote.Current();
                 Check.True(state.Contains("\"Api\":2") && state.Contains("\"Uid\":\"u\"") && state.Contains("\"Volume\":40"), state);
             });
+
+            Runner.Add("remote: the state names the playlists the song is in", () =>
+            {
+                SpotifyRemote.Accept("{\"Title\":\"One\",\"Artist\":\"Two\",\"Api\":3,\"SavedIn\":[\"Rain\",\"Trash Taste\"]}", null);
+                var state = SpotifyRemote.Current();
+                Check.True(state.Contains("\"SavedIn\":[\"Rain\",\"Trash Taste\"]"), state);
+            });
         }
     }
 }

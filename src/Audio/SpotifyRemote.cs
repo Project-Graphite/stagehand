@@ -32,6 +32,7 @@ namespace Stagehand
         public int Api = 0;
         public string Uri = "";
         public double Volume = 0;
+        public List<string> SavedIn = new List<string>();
         public List<SpotifyQueued> Queue = new List<SpotifyQueued>();
 
         public static double? PositionSeconds(TrackInfo track)

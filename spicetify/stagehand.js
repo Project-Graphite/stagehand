@@ -88,6 +88,7 @@
   let freshRun = 0;
   let onState = false;
   let sent = null;
+  let saved = { names: [] };
 
   const sample = async () => {
     const asked = Date.now();
@@ -119,8 +120,9 @@
       Position: held.position,
       At: held.at,
       Liked: Spicetify.Player.getHeart(),
-      Api: 2,
+      Api: 3,
       Uri: item.uri,
+      SavedIn: saved.uri === item.uri ? saved.names : [],
       Volume: Math.round(Math.max(0, Spicetify.Player.getVolume()) * 100),
       Queue: (Spicetify.Queue?.nextTracks ?? [])
         .map(entry => entry.contextTrack)
@@ -211,6 +213,20 @@
     }
   };
 
+  const playlistsAround = async (uri, wanted) => {
+    const body = await platform.CurationAPI.getCurationContexts({ curatedItemUri: uri, flatten: true, offset: 0, limit: page, ...wanted });
+    return { ...body, items: body.items.filter(entry => entry?.type === "playlist") };
+  };
+  const holding = async uri => (await playlistsAround(uri, { curationStateFilter: 1 })).items;
+  const isLiked = uri => uri.includes(":collection");
+
+  const findSaved = async () => {
+    const uri = playingItem()?.uri;
+    if (!uri?.startsWith("spotify:track:")) return;
+    saved = { uri, names: (await holding(uri)).filter(entry => !isLiked(entry.uri)).map(entry => entry.name) };
+    syncRemote();
+  };
+
   const queued = async () => {
     const { queued: added = [], nextUp = [] } = await platform.PlayerAPI.getQueue();
     return [...added, ...nextUp].filter(track => track.uri?.startsWith("spotify:track:"));
@@ -236,7 +252,7 @@
     artists: library("artist"),
     liked,
     recent: async () => ({ Items: (await platform.PlayHistoryAPI.getContents()).items.filter(entry => entry.uri.startsWith("spotify:track:")).map(song) }),
-    open: ({ Uri, Offset = 0 }) => (Uri.includes(":collection") ? liked({ Offset }) : opened[Uri.split(":").at(-2)](Uri, Offset)),
+    open: ({ Uri, Offset = 0 }) => (isLiked(Uri) ? liked({ Offset }) : opened[Uri.split(":").at(-2)](Uri, Offset)),
     search: async ({ Text }) => {
       const { searchV2: result } = await graph("searchDesktop", {
         searchTerm: Text,
@@ -296,6 +312,23 @@
       await playUri(body.mediaItems[0].uri);
       return said("Radio started");
     },
+    saved: async ({ Uri, Text = "", Offset = 0 }) => {
+      const { items, totalLength } = await playlistsAround(Uri, { textFilter: Text, offset: Offset });
+      const songs = count => (count === undefined ? "" : count === 1 ? "1 song" : `${count} songs`);
+      return paged(items.map(entry => ({ ...listed("playlist", entry.uri, entry.name, songs(entry.trackCount), picture(entry.images)), Active: entry.hasCuratedItems })), Offset, totalLength);
+    },
+    save: async ({ Uri, Context, On }) => {
+      await platform.CurationAPI.curateItems(Uri, On ? [Context] : [], On ? [] : [Context]);
+      await until(async () => (await holding(Uri)).some(entry => entry.uri === Context) === On, On ? "Spotify did not add it" : "Spotify did not remove it");
+      const name = isLiked(Context) ? "Liked songs" : (await platform.PlaylistAPI.getMetadata(Context)).name;
+      await findSaved();
+      return said(On ? `Added to ${name}` : `Removed from ${name}`);
+    },
+    create: async ({ Text, Uri }) => {
+      const created = await platform.RootlistAPI.createPlaylist(Text, { before: "start" });
+      if (!created) throw new Error("Spotify did not create the playlist");
+      return requests.save({ Uri, Context: created, On: true });
+    },
     volume: async ({ Value }) => {
       Spicetify.Player.setVolume(Value / 100);
       return {};
@@ -342,8 +375,11 @@
   };
 
   Spicetify.Player.addEventListener("songchange", load);
+  Spicetify.Player.addEventListener("songchange", findSaved);
+  platform.PlaylistAPI.getEvents().addListener("operation_complete", () => setTimeout(findSaved, 1000));
   setInterval(syncRemote, 1000);
   load();
+  findSaved();
   follow();
   listen();
 })();
