@@ -72,7 +72,30 @@ namespace Stagehand
         public static AutomationRules Load()
         {
             if (File.Exists(FilePath)) return DataFile.Read(FilePath, text => new JavaScriptSerializer().Deserialize<AutomationRules>(text));
-            var rules = Migrate(File.Exists(Settings.FilePath) ? DataFile.Read(Settings.FilePath, text => new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text)) : new Dictionary<string, object>());
+            var rules = new AutomationRules
+            {
+                Rules = new List<AutomationRule>
+                {
+                    new AutomationRule
+                    {
+                        Id = "night", Name = "Night mode", Enabled = false,
+                        Triggers = new List<RuleTrigger> { new RuleTrigger { Type = TriggerTypes.Time, Start = "01:00", End = "09:00" } },
+                        Actions = new List<RuleAction> { new RuleAction { Type = ActionTypes.LightsOff }, new RuleAction { Type = ActionTypes.ScreensOff } }
+                    },
+                    new AutomationRule
+                    {
+                        Id = "heat", Name = "Heat alert", Enabled = false,
+                        Triggers = new List<RuleTrigger> { new RuleTrigger { Type = TriggerTypes.GpuHot, Number = 85 } },
+                        Actions = new List<RuleAction> { new RuleAction { Type = ActionTypes.PulseRed } }
+                    },
+                    new AutomationRule
+                    {
+                        Id = "game", Name = "Game mode", Enabled = false,
+                        Triggers = new List<RuleTrigger> { new RuleTrigger { Type = TriggerTypes.Game } },
+                        Actions = new List<RuleAction> { new RuleAction { Type = ActionTypes.Scene, Value = "game" }, new RuleAction { Type = ActionTypes.Colour, Value = "#9B3DFF" } }
+                    }
+                }
+            };
             rules.Save();
             return rules;
         }
@@ -173,44 +196,6 @@ namespace Stagehand
             {
                 throw new InvalidOperationException("That keyboard or mic setting isn't valid.");
             }
-        }
-
-        static AutomationRules Migrate(Dictionary<string, object> raw)
-        {
-            T Get<T>(string key, T fallback) => SceneMigration.Get(raw, key, fallback);
-            var night = Get("NightEnabled", false);
-            var heat = Get("HeatAlert", false);
-            var gameScene = Get("SceneGame", Get("GameMode", false) ? "game" : "");
-            var gameLighting = Get("GameLighting", false);
-            var game = gameScene != "" || gameLighting;
-            var gameActions = new List<RuleAction>();
-            if (gameScene != "" || !game) gameActions.Add(new RuleAction { Type = ActionTypes.Scene, Value = gameScene == "" ? "game" : gameScene });
-            if (gameLighting || !game) gameActions.Add(new RuleAction { Type = ActionTypes.Colour, Value = Get("GameColor", "#9B3DFF") });
-            var nightActions = new List<RuleAction>();
-            if (Get("NightLights", true)) nightActions.Add(new RuleAction { Type = ActionTypes.LightsOff });
-            if (Get("NightScreens", true)) nightActions.Add(new RuleAction { Type = ActionTypes.ScreensOff });
-            return new AutomationRules
-            {
-                Rules = new List<AutomationRule>
-                {
-                    new AutomationRule
-                    {
-                        Id = "night", Name = "Night mode", Enabled = night, Actions = nightActions,
-                        Triggers = new List<RuleTrigger> { new RuleTrigger { Type = TriggerTypes.Time, Start = Get("NightStart", "01:00"), End = Get("NightEnd", "09:00") } }
-                    },
-                    new AutomationRule
-                    {
-                        Id = "heat", Name = "Heat alert", Enabled = heat,
-                        Triggers = new List<RuleTrigger> { new RuleTrigger { Type = TriggerTypes.GpuHot, Number = Get("HeatLimit", 85) } },
-                        Actions = new List<RuleAction> { new RuleAction { Type = ActionTypes.PulseRed } }
-                    },
-                    new AutomationRule
-                    {
-                        Id = "game", Name = "Game mode", Enabled = game, Actions = gameActions,
-                        Triggers = new List<RuleTrigger> { new RuleTrigger { Type = TriggerTypes.Game } }
-                    }
-                }
-            };
         }
     }
 

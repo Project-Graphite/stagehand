@@ -336,7 +336,7 @@ namespace Stagehand
                 var available = sampler.Grab(settings.AmbientDisplay);
                 var result = new Dictionary<string, object> { ["monitors"] = ScreenSampler.Monitors(), ["available"] = available };
                 if (!available) return result;
-                var crop = settings.AmbientBlackBars ? AmbientBars.Detect(sampler.Pixels) : AmbientCrop.Full;
+                var crop = AmbientBars.Detect(sampler.Pixels);
                 List<string> Strip(AmbientEdge edge, int leds)
                 {
                     var field = new AmbientField(new[] { leds }, new[] { false });
@@ -399,9 +399,8 @@ namespace Stagehand
             if (sampler.Grab(settings.AmbientDisplay))
             {
                 failedSince = -1;
-                var fps = Math.Max(5, Math.Min(60, settings.AmbientFps));
-                nextGrab = now + 1.0 / fps;
-                var crop = settings.AmbientBlackBars ? bars.Observe(sampler.Pixels, fps) : AmbientCrop.Full;
+                nextGrab = now + 1.0 / 30;
+                var crop = bars.Observe(sampler.Pixels, 30);
                 foreach (var pair in fields) pair.Value.Aim(sampler.Pixels, crop, AmbientZones.EdgeOf(pair.Key.Type), settings.AmbientSaturation);
                 whole.Aim(sampler.Pixels, crop, AmbientEdge.Screen, settings.AmbientSaturation);
                 return;

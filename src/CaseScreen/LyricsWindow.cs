@@ -1963,7 +1963,7 @@ namespace Stagehand
 
         void AnimateControls(double dt)
         {
-            var wanted = IsMouseOver && track != null && settings.HoverControls;
+            var wanted = IsMouseOver && track != null;
             if (wanted && (DateTime.UtcNow - volumeReadAt).TotalSeconds > 2 && Mouse.Captured == null)
             {
                 volumeReadAt = DateTime.UtcNow;
@@ -2032,8 +2032,8 @@ namespace Stagehand
                 {
                     foreach (var blob in cover.Blobs)
                     {
-                        blob.Item1.Angle = blob.Item3 * now * settings.CoverMotion * 1.6;
-                        blob.Item2.ScaleX = blob.Item2.ScaleY = 1 + 0.12 * Math.Sin(now * settings.CoverMotion * 0.21 + blob.Item4);
+                        blob.Item1.Angle = blob.Item3 * now * 1.6;
+                        blob.Item2.ScaleX = blob.Item2.ScaleY = 1 + 0.12 * Math.Sin(now * 0.21 + blob.Item4);
                     }
                 }
             }

@@ -87,7 +87,6 @@ export function Preferences() {
                 label="Keep the mouse off the lyrics screen"
                 onChange={(KeepMouseOff) => update({ KeepMouseOff })}
               />
-              {!settings.KeepMouseOff && <Toggle checked={settings.HoverControls} favourite={fav.setting('HoverControls')} description="Previous, play and next appear when the pointer is over the screen." label="Playback controls on hover" onChange={(HoverControls) => update({ HoverControls })} />}
               <Row favourite={fav.setting('LyricOffsetSeconds')} hint="Raise it if lines light up late, lower it if they run early." label="Lyrics timing">
                 <Range format={(value) => signed(value, 2, 's')} label="Lyrics timing" max={1.5} min={-1} onChange={(value) => update({ LyricOffsetSeconds: Math.round(value / 0.05) * 0.05 })} step={0.05} value={settings.LyricOffsetSeconds} />
               </Row>

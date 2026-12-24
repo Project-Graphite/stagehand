@@ -94,10 +94,6 @@ export function AmbientPanel() {
           <Row hint="The brightest the lights are allowed to get." label="Brightness cap">
             <Range format={(value) => `${Math.round(value * 100)}%`} label="Brightness cap" max={1} min={0.1} onChange={(AmbientBrightness) => update({ AmbientBrightness })} step={0.05} value={settings.AmbientBrightness} />
           </Row>
-          <Row hint="How often the screen is read. Higher is smoother and uses a little more of the processor." label="Update rate">
-            <Range format={(value) => `${value} per second`} label="Update rate" max={60} min={10} onChange={(AmbientFps) => update({ AmbientFps })} step={5} value={settings.AmbientFps} />
-          </Row>
-          <Toggle checked={settings.AmbientBlackBars} description="Skips the black bars above and below films, so they don't dim the lights." label="Ignore black bars" onChange={(AmbientBlackBars) => update({ AmbientBlackBars })} />
         </div>
       </div>
     </div>

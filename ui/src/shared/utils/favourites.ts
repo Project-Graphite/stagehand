@@ -29,7 +29,6 @@ export const settingDefs = {
   SleepScreens: toggle('Screens off after the sleep timer', 'power'),
   ShowTrayIcon: toggle('Tray icon', 'settings'),
   KeepMouseOff: toggle('Keep the mouse off the lyrics screen', 'monitor'),
-  HoverControls: toggle('Playback controls on hover', 'play'),
   KeepWindowsOff: toggle('Keep windows off the lyrics screen', 'monitor'),
   WeatherFahrenheit: toggle('Show °F instead of °C', 'cloud'),
   MicGainDb: { label: 'Microphone gain', icon: 'mic', control: 'range', min: -20, max: 12, step: 0.5, format: (value) => signed(value, 1, 'dB'), read: (settings, app) => settings.MicGainDb ?? app.micGainDb ?? 0, available: (app) => app.hasMic },

@@ -30,17 +30,15 @@ The wireless fans show a change about a second after it is sent, so they change 
 
 ## Ambient lighting
 
-Ambient lighting takes the case lights' colours from the edges of a monitor: the left side of the case from the left edge, the RAM from the right, the graphics card from the bottom and everything else from the whole picture.
+Ambient lighting takes the case lights' colours from the edges of a monitor: the left side of the case from the left edge, the RAM from the right, the graphics card from the bottom and everything else from the whole picture. The screen is read 30 times a second, and black bars above and below films are ignored.
 
 | Setting | Default | Description |
 | :--- | :--- | :--- |
 | `Ambient` | `false` | Light the case from the screen |
 | `AmbientDisplay` | empty | Monitor to sample |
-| `AmbientFps` | `30` | Update rate |
 | `AmbientSmoothing` | `0.25` | Smoothing |
 | `AmbientSaturation` | `1.3` | Saturation |
 | `AmbientBrightness` | `1` | Brightness cap |
-| `AmbientBlackBars` | `true` | Ignore black bars above and below films |
 
 ## White correction
 

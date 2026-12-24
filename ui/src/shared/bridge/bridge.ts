@@ -184,7 +184,6 @@ export interface Settings {
   KeyboardLight: KeyboardLight;
   WhitePreview: '' | 'Case' | 'Mic' | 'Keyboard' | 'KeyboardDim';
   Backdrop: Backdrop;
-  BackdropMigrated: boolean;
   TransitionSeconds: number;
   LyricActiveColor: string;
   LyricInactiveColor: string;
@@ -201,13 +200,9 @@ export interface Settings {
   MusicSyncFanEffect: number;
   Ambient: boolean;
   AmbientDisplay: string;
-  AmbientFps: number;
   AmbientSmoothing: number;
   AmbientSaturation: number;
   AmbientBrightness: number;
-  AmbientBlackBars: boolean;
-  CoverMotion: number;
-  HoverControls: boolean;
   KeepWindowsOff: boolean;
   SleepFadeSeconds: number;
   Favourites: string[];

@@ -4,7 +4,7 @@ Stagehand is a Windows tray application that runs a Lian Li case: time-synced ly
 
 It is built for one specific rig (a Lian Li case with the 9.2-inch screen, wireless fans and L-Connect 3), and defaults, device handling and the white calibration are set for that hardware. The source is open for adaptation.
 
-![Lyrics on the case screen](images/case-screen.png)
+![Lyrics on the case screen](../.images/case-screen.png)
 
 ## Capabilities
 

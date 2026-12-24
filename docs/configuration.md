@@ -43,7 +43,6 @@ Writes go to a temporary file and replace the original, which is kept as `<name>
 | `LyricAnimation` | number | `1` | Animation strength |
 | `LyricVisibleLines` | integer | `5` | Number of visible lines |
 | `RomanizeMode` | string | `Off` | `Off`, `Below` or `Only`, for Japanese and Korean |
-| `CoverMotion` | number | `1` | Motion of the cover widget |
 | `IdleAfterPauseSeconds` | integer | `20` | Seconds after pausing before the idle scene shows |
 
 ### Weather
@@ -61,7 +60,6 @@ Writes go to a temporary file and replace the original, which is kept as `<name>
 | :--- | :--- | :--- | :--- |
 | `Display` | string | empty | Windows device name of the case screen; empty selects an ultra-wide non-primary display |
 | `KeepMouseOff` | boolean | `true` | Keep the mouse pointer off the case screen |
-| `HoverControls` | boolean | `true` | Playback controls on hover; applies when `KeepMouseOff` is off |
 | `KeepWindowsOff` | boolean | `true` | Move other programs' windows off the case screen |
 | `ShowTrayIcon` | boolean | `true` | Show the tray icon |
 | `Favourites` | string list | empty | Items pinned to the favourites menu |
@@ -95,11 +93,9 @@ Writes go to a temporary file and replace the original, which is kept as `<name>
 | `MusicSyncFanEffect` | integer | `0` | Fan effect index |
 | `Ambient` | boolean | `false` | Light the case from the screen |
 | `AmbientDisplay` | string | empty | Monitor sampled for ambient lighting |
-| `AmbientFps` | integer | `30` | Update rate |
 | `AmbientSmoothing` | number | `0.25` | Smoothing |
 | `AmbientSaturation` | number | `1.3` | Saturation |
 | `AmbientBrightness` | number | `1` | Brightness cap |
-| `AmbientBlackBars` | boolean | `true` | Ignore black bars above and below films |
 
 ### White calibration and devices
 

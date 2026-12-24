@@ -142,7 +142,14 @@ namespace Stagehand
 
     sealed class Settings
     {
-        public List<Scene> Scenes = new List<Scene>();
+        public List<Scene> Scenes = new List<Scene>
+        {
+            new Scene { Id = "music", Name = "Music", UseSharedBackground = false, Widgets = new[] { SceneWidgets.Cover, SceneWidgets.Lyrics, SceneWidgets.Details } },
+            new Scene { Id = "idle", Name = "Idle", Background = "Plain", Layout = "BackgroundOnly", Dim = 0 },
+            new Scene { Id = "game", Name = "Gaming", Background = "Plain", Layout = "StatsHud", Widgets = SceneLayouts.Defaults(SceneLayouts.Find("StatsHud")) },
+            new Scene { Id = "clock", Name = "Big clock", Background = "Plain", Layout = "BigClock", Widgets = new[] { SceneWidgets.Clock }, Dim = 0 },
+            new Scene { Id = "clock-stats", Name = "Clock and stats", Background = "Plain", Layout = "ClockStats", Widgets = new[] { SceneWidgets.Clock, SceneWidgets.Pc }, Dim = 0 }
+        };
         public string SceneMusic = "music";
         public string SceneIdle = "idle";
         public string SceneOverride = "";
@@ -183,7 +190,6 @@ namespace Stagehand
         public KeyboardLight KeyboardLight = new KeyboardLight();
         public string WhitePreview = "";
         public Backdrop Backdrop = new Backdrop();
-        public bool BackdropMigrated = false;
         public double TransitionSeconds = 0.75;
         public string LyricActiveColor = "";
         public string LyricInactiveColor = "";
@@ -200,13 +206,9 @@ namespace Stagehand
         public int MusicSyncFanEffect = 0;
         public bool Ambient = false;
         public string AmbientDisplay = "";
-        public int AmbientFps = 30;
         public double AmbientSmoothing = 0.25;
         public double AmbientSaturation = 1.3;
         public double AmbientBrightness = 1;
-        public bool AmbientBlackBars = true;
-        public double CoverMotion = 1;
-        public bool HoverControls = true;
         public bool KeepWindowsOff = true;
         public int SleepFadeSeconds = 60;
         public List<string> Favourites = new List<string>();
@@ -228,15 +230,7 @@ namespace Stagehand
             return File.Exists(FilePath) ? DataFile.Read(FilePath, Parse) : Parse("{}");
         }
 
-        public static Settings Parse(string text)
-        {
-            var serializer = new JavaScriptSerializer();
-            var settings = serializer.Deserialize<Settings>(text);
-            if (settings.Scenes.Count == 0) SceneMigration.Apply(settings, serializer.Deserialize<Dictionary<string, object>>(text));
-            if (!settings.BackdropMigrated) BackdropMigration.Apply(settings);
-            LayoutMigration.Apply(settings, serializer.Deserialize<Dictionary<string, object>>(text));
-            return settings;
-        }
+        public static Settings Parse(string text) => new JavaScriptSerializer().Deserialize<Settings>(text);
 
         public Scene Resolve(Scene scene) => scene.UseSharedBackground ? scene.WithBackdrop(Backdrop) : scene;
 
