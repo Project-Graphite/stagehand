@@ -25,6 +25,8 @@ Both appear on **Home** and at the top of **Lighting**, and need L-Connect 3. `W
 
 Another app on this PC, such as Slate or Duet, can press the same shortcuts and read the switches over the [local HTTP interface](../reference/local-http.md).
 
+For [Lattice](https://github.com/Project-Graphite/lattice), copy `mods/lattice/stagehand` from this repository into `%LOCALAPPDATA%\Lattice\mods` and turn on **Stagehand** under **Your own** in **Customise**, **Mods**. Its search (`Ctrl+K`) then has **Case lights**, **Case screens** and **Everything off**.
+
 ## Everything off
 
 The `Everything off` hotkey (`HotkeyAllOff`) is for leaving the PC on overnight. It switches the lights and the screens off, then turns every monitor off. A real mouse move, click or key press turns the monitors back on and switches back on the lights and screens it switched off; a switch that was already off stays off.

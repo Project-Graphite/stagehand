@@ -1,0 +1,10 @@
+{
+  "name": "Stagehand",
+  "about": "Turn the case's lights and screens off and on from Lattice's search.",
+  "icon": "zap",
+  "commands": [
+    { "title": "Case lights", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "press.ps1", "lights"], "in": "quietly" },
+    { "title": "Case screens", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "press.ps1", "screens"], "in": "quietly" },
+    { "title": "Everything off", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "press.ps1", "everything"], "in": "quietly" }
+  ]
+}
