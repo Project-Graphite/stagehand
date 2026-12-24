@@ -29,6 +29,8 @@ namespace Stagehand
         readonly DispatcherTimer decide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         readonly DispatcherTimer giveUp = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         readonly IntPtr displayNotification;
+        static readonly DispatcherTimer viewing = new DispatcherTimer();
+        static MonitorsOff running;
         bool armed;
         int reblanks;
         string lastIgnored = "no input";
@@ -36,14 +38,15 @@ namespace Stagehand
         public static async Task UntilWokenAsync()
         {
             await Task.Delay(500);
-            var off = new MonitorsOff();
+            running = new MonitorsOff();
             try
             {
-                Log.Write("monitors off: " + await off.ended.Task);
+                Log.Write("monitors off: " + await running.ended.Task);
             }
             finally
             {
-                off.Close();
+                running.Close();
+                running = null;
             }
         }
 
@@ -51,7 +54,23 @@ namespace Stagehand
         {
             mouse_event(1, 1, 0, 0, UIntPtr.Zero);
             mouse_event(1, -1, 0, 0, UIntPtr.Zero);
+            running?.ended.TrySetResult("woken by another app");
         }
+
+        public static void View(TimeSpan time)
+        {
+            var viewed = viewing.IsEnabled;
+            viewing.Stop();
+            if (time > TimeSpan.Zero)
+            {
+                viewing.Interval = time;
+                viewing.Start();
+                running?.decide.Stop();
+            }
+            else if (viewed) running?.Blank();
+        }
+
+        public static bool Ignores(bool viewed, bool injected, bool empty) => empty || (viewed && injected);
 
         MonitorsOff()
         {
@@ -72,12 +91,19 @@ namespace Stagehand
                 lastIgnored = "no input";
                 Blank();
             };
+            viewing.Tick += OnViewingEnded;
             giveUp.Tick += (s, e) =>
             {
                 giveUp.Stop();
                 if (!armed) ended.TrySetResult("the monitors never turned off");
             };
-            giveUp.Start();
+            if (viewing.IsEnabled) armed = true;
+            else Blank();
+        }
+
+        void OnViewingEnded(object sender, EventArgs e)
+        {
+            viewing.Stop();
             Blank();
         }
 
@@ -87,10 +113,15 @@ namespace Stagehand
             new RawInputDevice { UsagePage = 1, Usage = 6, Flags = flags, Target = target }
         };
 
-        static void Blank() => PostMessage(new IntPtr(0xFFFF), 0x0112, new IntPtr(0xF170), new IntPtr(2));
+        void Blank()
+        {
+            if (!armed) giveUp.Start();
+            PostMessage(new IntPtr(0xFFFF), 0x0112, new IntPtr(0xF170), new IntPtr(2));
+        }
 
         void Close()
         {
+            viewing.Tick -= OnViewingEnded;
             decide.Stop();
             giveUp.Stop();
             RegisterRawInputDevices(InputDevices(RIDEV_REMOVE, IntPtr.Zero), 2, (uint)Marshal.SizeOf(typeof(RawInputDevice)));
@@ -108,7 +139,7 @@ namespace Stagehand
                     armed = true;
                     giveUp.Stop();
                 }
-                else if (armed) decide.Start();
+                else if (armed && !viewing.IsEnabled) decide.Start();
             }
             else if (message == WM_INPUT && armed) OnInput(lParam);
             return IntPtr.Zero;
@@ -124,14 +155,10 @@ namespace Stagehand
             {
                 if (GetRawInputData(input, 0x10000003, buffer, ref size, headerSize) != size) return;
                 var header = Marshal.PtrToStructure<RawInputHeader>(buffer);
-                if (header.Type == 0)
+                if (Ignores(viewing.IsEnabled, header.Device == IntPtr.Zero, header.Type == 0 && Empty(Marshal.PtrToStructure<RawMouse>(buffer + (int)headerSize))))
                 {
-                    var mouse = Marshal.PtrToStructure<RawMouse>(buffer + (int)headerSize);
-                    if (mouse.LastX == 0 && mouse.LastY == 0 && mouse.ButtonFlags == 0 && mouse.Flags == 0)
-                    {
-                        lastIgnored = "empty mouse report at " + DateTime.Now.ToString("HH:mm:ss.fff") + " from " + DeviceName(header.Device);
-                        return;
-                    }
+                    lastIgnored = "input at " + DateTime.Now.ToString("HH:mm:ss.fff") + " from " + DeviceName(header.Device);
+                    return;
                 }
                 decide.Stop();
                 ended.TrySetResult("woken by real input; " + reblanks + " ignored wake(s) re-blanked");
@@ -141,6 +168,8 @@ namespace Stagehand
                 Marshal.FreeHGlobal(buffer);
             }
         }
+
+        static bool Empty(RawMouse mouse) => mouse.LastX == 0 && mouse.LastY == 0 && mouse.ButtonFlags == 0 && mouse.Flags == 0;
 
         static string DeviceName(IntPtr device)
         {

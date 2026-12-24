@@ -55,6 +55,33 @@ namespace Stagehand.Tests
                 }
                 Check.True(refused, "an unknown shortcut was accepted");
             });
+
+            Runner.Add("remote: input sent by an app ends everything off only while nobody views the PC from elsewhere", () =>
+            {
+                Check.True(!MonitorsOff.Ignores(false, true, false), "input from an app was ignored without a viewer");
+                Check.True(MonitorsOff.Ignores(true, true, false), "input from an app counted as someone at the PC");
+                Check.True(!MonitorsOff.Ignores(true, false, false), "a real key or mouse move was ignored");
+                Check.True(MonitorsOff.Ignores(false, false, true) && MonitorsOff.Ignores(true, false, true), "an empty mouse report counted as input");
+            });
+
+            Runner.Add("remote: a viewing time is 0 to 60 whole seconds", () =>
+            {
+                Check.Equal(System.TimeSpan.FromSeconds(30), Routines.ViewingTime("30"), "time");
+                Check.Equal(System.TimeSpan.Zero, Routines.ViewingTime("0"), "end");
+                foreach (var wrong in new[] { "", "-1", "61", "1.5", "soon" })
+                {
+                    var refused = false;
+                    try
+                    {
+                        Routines.ViewingTime(wrong);
+                    }
+                    catch (System.ArgumentException)
+                    {
+                        refused = true;
+                    }
+                    Check.True(refused, "accepted " + wrong);
+                }
+            });
         }
     }
 }

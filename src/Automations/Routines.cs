@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -202,6 +203,20 @@ namespace Stagehand
             if (!Shortcuts.Contains(name)) throw new ArgumentException("Unknown shortcut " + name);
             return running.window.Dispatcher.InvokeAsync(() => running.PressAsync(name)).Task.Unwrap();
         }
+
+        public static Task<Dictionary<string, object>> View(string seconds)
+        {
+            var time = ViewingTime(seconds);
+            return running.window.Dispatcher.InvokeAsync(() =>
+            {
+                MonitorsOff.View(time);
+                return State();
+            }).Task;
+        }
+
+        public static TimeSpan ViewingTime(string seconds) =>
+            int.TryParse(seconds, NumberStyles.None, CultureInfo.InvariantCulture, out var time) && time <= 60
+                ? TimeSpan.FromSeconds(time) : throw new ArgumentException("Viewing takes 0 to 60 seconds");
 
         public static Dictionary<string, object> State()
         {

@@ -17,6 +17,7 @@ The listener is local only and has no authentication. Requests are accepted by o
 | `POST` | `/spotify-result` | Spicetify extension | Answers one request by its `Id`. Returns `204` |
 | `GET` | `/shortcuts` | Another app on this PC, such as Slate | Returns `Lights` and `Screens` (`true` while on) and `EverythingOff` |
 | `POST` | `/shortcut` | Another app on this PC, such as Slate | Does what the shortcut does; the body is `lights`, `screens` or `everything`. `everything` a second time turns everything back on. Replies with a sentence (`Say`) or an `Error`; any other name returns `400` |
+| `POST` | `/viewing` | Another app on this PC, such as Duet | Says that someone is viewing this PC from another device for the next 0 to 60 seconds; the body is that number. Send it again before the time is over, and `0` at the end. Meanwhile **Everything off** leaves the monitors on when they wake and does not count input from other apps as someone at the PC. Returns the same as `/shortcuts`; any other body returns `400` |
 | `POST` | `/preview` | Settings app | Applies a live preview to the hardware before a change is saved. Returns `204` |
 
 Lyrics sent to `/spotify-lyrics` and the position sent to `/spotify-state` are used only when the playing track's source is Spotify and its title and artist match. The position is ignored once the state is older than 6 seconds.
