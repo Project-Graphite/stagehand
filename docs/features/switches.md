@@ -35,6 +35,8 @@ Some mice send empty reports while idle, and Windows sometimes turns the monitor
 
 While someone views this PC from another device, for example from a phone with Duet, the monitors stay on so there is a picture to send, and what they click or type does not end Everything off: the lights and screens stay off. The monitors turn off again when the viewing ends. A real mouse move, click or key press at the PC still ends it.
 
+[Slate](https://github.com/Project-Graphite/slate) turns the screens of its tablets and phones off and on together with Everything off while its **Stagehand** mod is on.
+
 ## Sleep timer
 
 The sleep timer on **Home** (fade length and what it turns off under **Settings**, **General**) fades the music out, pauses it and then optionally switches the case off.
