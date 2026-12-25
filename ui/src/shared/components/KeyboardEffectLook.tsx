@@ -29,9 +29,9 @@ export const effectCount = al80Effects.length;
 
 export const effectName = (effect: number) => (effect === 0 ? 'Off' : (al80Effects[effect - 1]?.name ?? `Effect ${effect}`));
 
-export function EffectLook({ effect, colour, live, size }: { effect: number; colour: string; live: boolean; size?: 'thin' }) {
+export function EffectLook({ effect, colour, size }: { effect: number; colour: string; size?: 'thin' }) {
   const known = al80Effects[effect - 1];
-  if (known) return <EffectStrip colours={known.colours(colour)} live={live} look={known.look} size={size} />;
+  if (known) return <EffectStrip colours={known.colours(colour)} live={false} look={known.look} size={size} />;
   return (
     <span className="grid h-6 place-items-center rounded-md font-mono text-small text-muted" style={{ background: dark }}>
       {effect === 0 ? 'off' : effect}

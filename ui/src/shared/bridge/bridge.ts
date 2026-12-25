@@ -657,7 +657,6 @@ export interface HostMethods {
   'keyboard.get': [void, KeyboardState];
   'keyboard.macros.save': [{ macros: number[] }, number[]];
   'lighting.preview': [Partial<Pick<Settings, 'KeyboardLight' | 'MicLight' | 'MusicSyncBrightness'>>, boolean];
-  'keyboard.preview': [{ effect: number }, void];
   'keyboard.key.set': [{ layer: number; row: number; column: number; keycode: number }, number];
   'keyboard.encoder.set': [{ layer: number; encoder: number; clockwise: boolean; keycode: number }, number];
   'keyboard.pressed': [void, boolean[]];

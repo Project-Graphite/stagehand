@@ -26,7 +26,7 @@ export function KeyboardLookTile({ look }: { look: ThemeKeyboard }) {
   return (
     <span className="flex items-center gap-1.5 text-micro text-muted" title={keyboardSummary(look)}>
       <Icon name="keyboard" size={14} />
-      <span className="min-w-0 flex-1">{look.Mode === 'Case' ? <EffectStrip colours={followColours} look="flow" size="thin" /> : <EffectLook colour={look.Colour} effect={look.Effect} live={false} size="thin" />}</span>
+      <span className="min-w-0 flex-1">{look.Mode === 'Case' ? <EffectStrip colours={followColours} look="flow" size="thin" /> : <EffectLook colour={look.Colour} effect={look.Effect} size="thin" />}</span>
     </span>
   );
 }
@@ -89,7 +89,7 @@ export function KeyboardLookFields({ look, onChange }: { look: ThemeKeyboard; on
           <OptionGrid min="6.5rem">
             {Array.from({ length: effectCount + 1 }, (_, effect) => (
               <OptionTile key={effect} label={effectName(effect)} onSelect={() => set({ Effect: effect })} selected={look.Effect === effect}>
-                <EffectLook colour={look.Colour} effect={effect} live={false} />
+                <EffectLook colour={look.Colour} effect={effect} />
               </OptionTile>
             ))}
           </OptionGrid>

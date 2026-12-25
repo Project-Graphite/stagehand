@@ -10,14 +10,6 @@ import { signed } from '../../../shared/utils/format.ts';
 import { UpdateRow } from '../../update/index.ts';
 import { useLive, useStore } from '../../../shared/store/store.tsx';
 
-const howItWorks = [
-  ['Now playing', 'Windows media controls report the song, cover and position from any player, from Spotify to a browser tab.'],
-  ['Lyrics', 'Lyrics show for Spotify only. The Spicetify extension hands over the word-by-word lyrics Spicy Lyrics has already loaded, or Spotify\'s own lines. Everything else shows its picture and title.'],
-  ['PC stats', 'CPU and RAM readings come from Windows, GPU readings from the NVIDIA driver.'],
-  ['Case', 'Lights and screens switch through L-Connect 3 on this PC, so it must be running.'],
-  ['Privacy', 'Stagehand sends nothing about what you play. Lyrics reach it from Spotify on this PC.'],
-];
-
 type TabId = 'general' | 'shortcuts' | 'backup' | 'diagnostics' | 'about';
 
 function SpicetifyRepair() {
@@ -145,9 +137,6 @@ export function Preferences() {
               </div>
             }
           >
-            {howItWorks.map(([title, detail]) => (
-              <Row hint={detail} key={title} label={title} />
-            ))}
             <UpdateRow />
             <Note>MIT licence. Lyrics come from Spicy Lyrics and Spotify and belong to their rights holders. Kanji readings are derived from JMdict (EDRDG), CC BY-SA 4.0.</Note>
           </Section>

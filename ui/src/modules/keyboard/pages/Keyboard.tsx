@@ -3,7 +3,6 @@ import { Fragment, useEffect, useState } from 'react';
 import { host, type KeyboardLight, type KeyboardState } from '../../../shared/bridge/bridge.ts';
 import { Range } from '../../../shared/components/Controls.tsx';
 import { DeviceMissing } from '../../../shared/components/DeviceMissing.tsx';
-import { ShowcaseControls, useShowcase } from '../../../shared/components/EffectShowcase.tsx';
 import { EffectLook, effectName } from '../../../shared/components/KeyboardEffectLook.tsx';
 import { Keymap } from '../components/Keymap.tsx';
 import { Keymaps } from '../components/Keymaps.tsx';
@@ -41,35 +40,18 @@ function colourOf(hue: number, saturation: number) {
   return toHex([channel(5), channel(3), channel(1)]);
 }
 
-const previewSeconds = 4;
-
 function KeyboardEffects({ highestEffect, light, onChoose }: { highestEffect: number; light: KeyboardLight; onChoose: (effect: number) => void }) {
-  const effects = Array.from({ length: highestEffect }, (_, index) => index + 1);
-  const showcase = useShowcase(effects, previewSeconds, (effect) => host.call('keyboard.preview', { effect }), () => host.call('keyboard.preview', { effect: light.Effect }));
-  const shown = showcase.playing ?? light.Effect;
-
   return (
-    <>
-      <div className="panel-row grid gap-3">
-        <p className="text-body">Effect</p>
-        <OptionGrid min="6.5rem">
-          {[0, ...effects].map((effect) => (
-            <OptionTile
-              key={effect}
-              label={effectName(effect)}
-              onSelect={async () => {
-                await showcase.stop();
-                onChoose(effect);
-              }}
-              selected={effect === shown}
-            >
-              <EffectLook colour={light.Colour} effect={effect} live={effect === showcase.playing} />
-            </OptionTile>
-          ))}
-        </OptionGrid>
-      </div>
-      <ShowcaseControls describe={effectName} items={effects} seconds={previewSeconds} showcase={showcase} />
-    </>
+    <div className="panel-row grid gap-3">
+      <p className="text-body">Effect</p>
+      <OptionGrid min="6.5rem">
+        {Array.from({ length: highestEffect + 1 }, (_, effect) => (
+          <OptionTile key={effect} label={effectName(effect)} onSelect={() => onChoose(effect)} selected={effect === light.Effect}>
+            <EffectLook colour={light.Colour} effect={effect} />
+          </OptionTile>
+        ))}
+      </OptionGrid>
+    </div>
   );
 }
 

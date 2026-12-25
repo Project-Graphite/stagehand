@@ -316,9 +316,6 @@ namespace Stagehand
                     Backup.Restore(settings, json.ConvertToType<List<string>>(args["parts"]));
                     return null;
                 case "lighting.preview": return await PreviewAsync(json.Serialize(args));
-                case "keyboard.preview":
-                    using (var keyboard = FindKeyboard()) keyboard.ShowEffect((byte)Convert.ToInt32(args["effect"]));
-                    return null;
                 case "mic.lightMode.get":
                     using (var mic = FindMic()) return mic.LightMode;
                 case "mic.lightMode.set":

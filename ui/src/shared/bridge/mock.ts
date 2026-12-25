@@ -494,7 +494,6 @@ const handlers: { [M in keyof HostMethods]: (params: HostMethods[M][0]) => HostM
   'keyboard.get': () => keyboardState,
   'keyboard.macros.save': ({ macros }) => macros,
   'lighting.preview': () => true,
-  'keyboard.preview': () => undefined,
   'keyboard.key.set': ({ layer, row, column, keycode }) => (keyboardState.keymap[layer * 90 + row * 15 + column] = keycode),
   'keyboard.encoder.set': ({ layer, encoder, clockwise, keycode }) => (keyboardState.encoders![(layer + encoder) * 2 + (clockwise ? 1 : 0)] = keycode),
   'keyboard.pressed': () => keyboardState.keymap.slice(0, 90).map((_, index) => index === 33 || index === 34),

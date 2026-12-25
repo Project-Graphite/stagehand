@@ -5,7 +5,6 @@ import { DeviceMissing } from '../../../shared/components/DeviceMissing.tsx';
 import { EffectStrip } from '../../../shared/components/EffectStrip.tsx';
 import type { PreviewKind } from '../../../shared/utils/lighting.ts';
 import { preview, previewColour } from '../../../shared/bridge/livePreview.ts';
-import { ShowcaseControls, useShowcase } from '../../../shared/components/EffectShowcase.tsx';
 import { fav } from '../../../shared/utils/favourites.ts';
 import { Range } from '../../../shared/components/Controls.tsx';
 import { signed } from '../../../shared/utils/format.ts';
@@ -42,21 +41,14 @@ const micColours = [
   { mode: 12, name: 'White', colour: '#FFFFFF' },
 ];
 
-const micPreviewSeconds = 5;
-
-const micModeName = (mode: number) => [...micEffects, ...micColours].find((entry) => entry.mode === mode)?.name ?? `Mode ${mode}`;
-
 function MicEffects() {
   const [mode, setMode] = useState<number | null>(null);
   const [error, setError] = useState('');
-  const effects = micEffects.map((effect) => effect.mode);
-  const showcase = useShowcase(effects, micPreviewSeconds, (next) => host.call('mic.lightMode.set', { mode: next }), async () => mode !== null && host.call('mic.lightMode.set', { mode }));
-  const shown = showcase.playing ?? (mode === 14 || mode === 15 ? 13 : mode);
+  const shown = mode === 14 || mode === 15 ? 13 : mode;
 
   useEffect(() => void host.call('mic.lightMode.get').then(setMode, (failure: Error) => setError(failure.message)), []);
 
   const choose = async (next: number) => {
-    await showcase.stop();
     setError('');
     try {
       setMode(await host.call('mic.lightMode.set', { mode: next }));
@@ -90,7 +82,6 @@ function MicEffects() {
           ))}
         </OptionGrid>
       </div>
-      <ShowcaseControls describe={micModeName} items={effects} seconds={micPreviewSeconds} showcase={showcase} />
     </>
   );
 }
