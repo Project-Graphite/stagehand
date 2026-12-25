@@ -1,13 +1,31 @@
-# Stagehand
+<p align="center"><img src=".images/icon.png" width="96" alt="Stagehand"></p>
 
-**This is Amr's app.** It's built for Amr's own PC, a Lian Li case with the 9.2-inch screen,
-wireless fans and L-Connect 3, and it does things the way Amr uses them. Defaults, device handling
-and tuning such as the white calibration are set for that hardware.
+<h1 align="center">Stagehand</h1>
 
-It's open source, so if you like it, take it and adjust it to your own needs. It isn't a general
-product, though: what it does and how it changes follows Amr's use cases.
+<p align="center">Lyrics on the screen inside a PC case, and one app for its lights, fans and screens.</p>
 
-![Lyrics on the case screen](.images/case-screen.png)
+<p align="center">
+  <img src=".images/case-screen.png" width="900" alt="The case screen with the cover art, large lyrics with the current words lit up, and a now-playing panel">
+</p>
+
+**This is Amr's app.** I built it for my own PC, a Lian Li case with the 9.2-inch screen, wireless fans and L-Connect 3,
+and it does things the way I use them.
+
+There's a little screen built into my case. I went through the options it came with and kept thinking that I had a whole
+screen sitting right there, so why couldn't it show the words to whatever I'm listening to? Now it does, word by word.
+The day after that worked, it was running the lights too, and it has kept growing since.
+
+While I was learning how to talk to that screen, I froze it so badly that only switching off the power supply brought it
+back. Twice. Stagehand uses the device's own commands now.
+
+<p align="center">
+  <img src=".images/case-stats.webp" width="900" alt="The same screen showing the time and the processor, graphics card and memory, with a line of lyrics underneath">
+</p>
+
+You're welcome to take it and change whatever you like. It isn't a general product, though: the defaults follow my
+hardware, and even the white is calibrated for my particular lights. Every part is explained in
+[the docs](docs/README.md), and there's more about it on
+[project-graphite.com/stagehand](https://project-graphite.com/stagehand).
 
 ## What it does
 
