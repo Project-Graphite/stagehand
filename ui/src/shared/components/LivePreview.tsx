@@ -61,14 +61,14 @@ export function LivePreview() {
   if (!screen) {
     return (
       <div className="live-frame grid aspect-[1920/464] place-items-center text-small text-muted">
-        No lyrics screen found. Connect a second display, or pick one under Settings.
+        No case screen found. Connect a second display, or pick one under Settings.
       </div>
     );
   }
   return (
     <div className="sticky top-(--header-height) z-10 -mx-1 bg-paper px-1 pt-2 pb-3">
       <div ref={frame} className="live-frame grid place-items-center text-small text-muted" style={{ aspectRatio: `${screen.width} / ${screen.height}` }}>
-        The lyrics screen isn't showing
+        The case screen isn't showing
       </div>
     </div>
   );

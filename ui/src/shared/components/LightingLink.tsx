@@ -24,7 +24,7 @@ export function MirrorStatus({ effect }: { effect: 'glitch' | 'music' }) {
   return (
     <Row hint={count > 0 ? `Mirrored on ${count} case screen ${count === 1 ? 'scene' : 'scenes'}.` : 'Not mirrored on the case screen.'} label="On the case screen">
       <Button onClick={() => (location.hash = '#/screen')} size="small" variant="text">
-        Configure on Screen
+        Configure on Case screen
       </Button>
     </Row>
   );

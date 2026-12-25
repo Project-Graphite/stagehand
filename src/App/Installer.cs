@@ -34,7 +34,7 @@ namespace Stagehand
             Directory.CreateDirectory(InstallDir);
             if (!string.Equals(Path.GetFullPath(Program.ExePath), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase))
                 File.Copy(Program.ExePath, InstalledExe, true);
-            Shortcut.Create(MenuShortcut, InstalledExe, "", "Synced lyrics for whatever Windows is playing, on a second screen");
+            Shortcut.Create(MenuShortcut, InstalledExe, "", "Spotify lyrics and now playing on a second screen");
             if (startWithWindows) StartupShortcut.Create(InstalledExe); else StartupShortcut.Remove();
 
             using (var key = Registry.CurrentUser.CreateSubKey(UninstallKey))

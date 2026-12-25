@@ -52,7 +52,7 @@ export function App() {
         <div className="flex items-center gap-2">
           <Search />
           <HistoryMenu />
-          {app.lyricsScreen ? <Badge tone="live">Showing on {app.lyricsScreen.name}</Badge> : <Badge tone="wip">No lyrics screen</Badge>}
+          {app.lyricsScreen ? <Badge tone="live">Showing on the case screen</Badge> : <Badge tone="wip">No case screen</Badge>}
         </div>
       }
       brand={

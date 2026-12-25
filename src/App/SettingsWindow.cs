@@ -387,7 +387,7 @@ namespace Stagehand
                     }).ToList()
                 }).ToList(),
                 ["widgets"] = SceneWidgets.All.Select(widget => new Dictionary<string, string> { ["id"] = widget.Key, ["label"] = widget.Value }).ToList(),
-                ["lyricsScreen"] = screen == null ? null : new Dictionary<string, object> { ["name"] = screen.DeviceName.Replace(@"\\.\", ""), ["width"] = screen.Bounds.Width, ["height"] = screen.Bounds.Height },
+                ["lyricsScreen"] = screen == null ? null : new Dictionary<string, object> { ["width"] = screen.Bounds.Width, ["height"] = screen.Bounds.Height },
                 ["gpuName"] = hardware.HasGpu ? hardware.GpuName : null,
                 ["hotGpuTemperature"] = Meters.HotGpuTemperature,
                 ["hasMic"] = hasMic,

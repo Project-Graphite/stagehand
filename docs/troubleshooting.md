@@ -4,7 +4,7 @@ Each row ties a symptom to a cause in the code. **Settings**, **Diagnostics** sh
 
 | Symptom | Cause | Resolution |
 | :--- | :--- | :--- |
-| The header shows `No lyrics screen` and nothing appears on the case screen | No non-primary display was found; the case screen is not a Windows display | Switch on **Secondary screen** in L-Connect 3. Choose the display under **Settings**, **General**, **Lyrics screen** if the automatic choice (aspect ratio above 3.5) is wrong |
+| The header shows `No case screen` and nothing appears on the case screen | No non-primary display was found; the case screen is not a Windows display | Switch on **Secondary screen** in L-Connect 3. Choose the display under **Settings**, **General**, **Case screen** if the automatic choice (aspect ratio above 3.5) is wrong |
 | The **Lighting** page shows `L-Connect 3 isn't running`, and the case switches on **Home** are missing | L-Connect 3 x OpenRGB is not running, so `127.0.0.1:11021` does not answer | Start L-Connect 3. Stagehand reconnects and reapplies the lighting when it returns |
 | Screens switch back on or stay on after being switched off | The agent re-applies the off state every 30 seconds; it only does so while it runs | Confirm the agent is running in **Diagnostics** |
 | A Spotify track shows the media card instead of lyrics | Neither Spicy Lyrics nor Spotify has lyrics for it, or the extension is not loaded | Open the track's lyrics in Spotify to check. If Spotify has them, see the row on lyrics not arriving |

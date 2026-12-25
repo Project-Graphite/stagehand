@@ -78,7 +78,7 @@ namespace Stagehand
 
     <Border Style='{StaticResource Panel}' Margin='0,20,0,14'>
       <StackPanel>
-        <TextBlock Style='{StaticResource Hint}' Margin='0,0,0,16' Text='Synced lyrics, or a now-watching card for videos, for whatever Windows is playing, on a second screen. With Lian Li L-Connect 3 running it also switches the case lights and screens.'/>
+        <TextBlock Style='{StaticResource Hint}' Margin='0,0,0,16' Text='Spotify lyrics, and a title card for everything else Windows plays, on a second screen. With Lian Li L-Connect 3 running it also switches the case lights and screens.'/>
         <TextBlock Text='Location' Style='{StaticResource Label}'/>
         <TextBlock x:Name='Location' FontFamily='Cascadia Mono, Consolas' FontSize='12' Foreground='#8B8B95' TextWrapping='Wrap' Margin='0,4,0,16'/>
         <DockPanel Style='{StaticResource Row}'>

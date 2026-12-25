@@ -245,7 +245,7 @@ namespace Stagehand
                 if (path != null) return path;
                 await Task.Delay(500);
             }
-            throw new InvalidOperationException("the 9.2-inch screen didn't come back after switching modes");
+            throw new InvalidOperationException("the case screen didn't come back after switching modes");
         }
 
         public static async Task<object> UntilBound(string path, string type, string body)

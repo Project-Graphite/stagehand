@@ -52,7 +52,7 @@ Stagehand is built with a PowerShell script that calls the Roslyn compiler direc
 
 ## Tests and CI
 
-`tests/` holds `AmbientTests.cs`, `ColourTests.cs` and `OpenRgbTests.cs` on a small harness (`Harness.cs`); `tests/run.ps1` compiles them with the sources and runs the result.
+`tests/` holds the specs (`*Tests.cs`) on a small harness (`Harness.cs`); `tests/run.ps1` compiles them with the sources and runs the result.
 
 `.github/workflows/quality.yml` runs on every pull request and every push to `main`, on `windows-2025`:
 

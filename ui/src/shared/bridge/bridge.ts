@@ -262,7 +262,7 @@ export interface AppInfo {
   fonts: string[];
   layouts: LayoutInfo[];
   widgets: WidgetInfo[];
-  lyricsScreen: { name: string; width: number; height: number } | null;
+  lyricsScreen: { width: number; height: number } | null;
   gpuName: string | null;
   hotGpuTemperature: number;
   micGainDb: number | null;

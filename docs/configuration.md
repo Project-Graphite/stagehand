@@ -128,10 +128,10 @@ The full list of fields is in `src/App/Settings.cs`.
 | `127.0.0.1:6742` | Outbound, local | OpenRGB server: live colours |
 | `http://localhost:47820` | Inbound, local | Stagehand's own listener, see [Local HTTP interface](reference/local-http.md) |
 | `https://api.github.com` | Outbound | Update check (latest release of `Project-Graphite/stagehand`) |
-| `geocoding-api.open-meteo.com`, `api.open-meteo.com` | Outbound | City search and forecast for the weather widget |
-| `1.1.1.1` | Outbound, ICMP | Ping for the network widget, every 5 seconds while a scene shows it |
+| `geocoding-api.open-meteo.com`, `api.open-meteo.com` | Outbound | City search and forecast for the weather module |
+| `1.1.1.1` | Outbound, ICMP | Ping for the network module, every 5 seconds while a scene shows it |
 
-The coding agents widget only reads local files, see [Case screen](features/case-screen.md). The FPS widget starts a local event tracing session named `Stagehand frame times`.
+The coding agents module only reads local files, see [Case screen](features/case-screen.md). The FPS module starts a local event tracing session named `Stagehand frame times`.
 
 ## Command line
 

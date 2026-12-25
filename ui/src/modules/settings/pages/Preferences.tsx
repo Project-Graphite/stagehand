@@ -62,21 +62,21 @@ export function Preferences() {
               <Toggle checked={app.startWithWindows} label="Start with Windows" onChange={async (enabled) => setApp({ startWithWindows: await host.call('startup.set', { enabled }) })} />
               <Toggle checked={settings.ShowTrayIcon} favourite={fav.setting('ShowTrayIcon')} description="Without it, open Stagehand from the Start menu." label="Tray icon" onChange={(ShowTrayIcon) => update({ ShowTrayIcon })} />
             </Section>
-            <Section title="Lyrics screen" description="Where the lyrics show, how you can reach that screen, and the Spotify patch that feeds it.">
+            <Section title="Case screen" description="Where the lyrics show, how you can reach that screen, and the Spotify patch that feeds it.">
               <Row hint="Ultra-wide screens are found automatically." label="Screen">
                 <Select size="small"
-                  aria-label="Lyrics screen"
+                  aria-label="Case screen"
                   onChange={(Display) => update({ Display })}
                   options={[{ value: '', label: 'Automatic' }, ...app.displays.map((display) => ({ value: display.id, label: display.label }))]}
                   value={settings.Display}
                 />
               </Row>
-              <Toggle checked={settings.KeepWindowsOff} favourite={fav.setting('KeepWindowsOff')} description="Other programs' windows are moved to your main screen when they land on the lyrics screen." label="Keep windows off the lyrics screen" onChange={(KeepWindowsOff) => update({ KeepWindowsOff })} />
+              <Toggle checked={settings.KeepWindowsOff} favourite={fav.setting('KeepWindowsOff')} description="Other programs' windows are moved to your main screen when they land on the case screen." label="Keep windows off the case screen" onChange={(KeepWindowsOff) => update({ KeepWindowsOff })} />
               <Toggle
                 checked={settings.KeepMouseOff}
                 favourite={fav.setting('KeepMouseOff')}
-                description="Turn it off to hover the lyrics screen for playback controls and click a lyric to jump to it."
-                label="Keep the mouse off the lyrics screen"
+                description="Turn it off to hover the case screen for playback controls and click a lyric to jump to it."
+                label="Keep the mouse off the case screen"
                 onChange={(KeepMouseOff) => update({ KeepMouseOff })}
               />
               <Row favourite={fav.setting('LyricOffsetSeconds')} hint="Raise it if lines light up late, lower it if they run early." label="Lyrics timing">
@@ -95,7 +95,7 @@ export function Preferences() {
             <div className="panel flex items-center justify-between gap-4 p-4">
               <div>
                 <p className="text-body">Stop Stagehand</p>
-                <p className="text-small text-muted">Closes the lyrics screen and the background agent until you open Stagehand again.</p>
+                <p className="text-small text-muted">Closes the case screen and the background agent until you open Stagehand again.</p>
               </div>
               <Button icon="power" variant="danger" onClick={() => host.call('app.stop')}>
                 Stop
@@ -125,7 +125,7 @@ export function Preferences() {
         {shown === 'about' && (
           <Section
             title={`Stagehand ${app.version}`}
-            description="Synced lyrics, PC stats and case controls on a second screen."
+            description="Spotify lyrics, PC stats and case controls on a second screen."
             action={
               <div className="flex gap-2">
                 <Button icon="external" size="small" variant="text" onClick={() => host.call('app.open', { url: 'https://github.com/Project-Graphite/stagehand' })}>
