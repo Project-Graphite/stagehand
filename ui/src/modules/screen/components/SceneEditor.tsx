@@ -64,7 +64,7 @@ function VisualizerTab({ scene, edit }: { scene: Scene; edit: (patch: Partial<Sc
         ))}
       </OptionGrid>
       {scene.Visualizer === 'Off' ? (
-        <p className="text-small text-muted">Choose a style to have the music move behind the widgets.</p>
+        <p className="text-small text-muted">Choose a style to have the music move behind the modules.</p>
       ) : (
         <div className="panel-rows">
           <Row label="Colour">
@@ -415,7 +415,7 @@ export function SceneEditor({ scene, onOpen, onClose }: { scene: Scene; onOpen: 
         {tab === 'background' && (
           <div className="grid gap-5">
             <div className="panel-rows">
-              <Toggle checked={scene.UseSharedBackground} description="Every scene uses the background from the Screen page unless it has its own." label="Use the shared background" onChange={(shared) => useOwnBackground(!shared)} />
+              <Toggle checked={scene.UseSharedBackground} description="Every scene uses the background from the Case screen page unless it has its own." label="Use the shared background" onChange={(shared) => useOwnBackground(!shared)} />
               {!scene.UseSharedBackground && (
                 <div className="panel-row">
                   <BackgroundEditor onChange={(patch: Partial<Backdrop>) => edit(patch)} value={scene} />

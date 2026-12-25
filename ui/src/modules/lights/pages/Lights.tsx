@@ -67,7 +67,7 @@ export function Lights() {
         <div className="grid gap-2.5">
           <div className="panel-rows">
             <Toggle checked={!caseState.lightsOff} favourite={fav.caseLights} label="RGB lighting" onChange={async (on) => setCaseState(await host.call('case.setLights', { on }))} />
-            <Toggle checked={!caseState.screensOff} description="The fan, cooler and 9.2″ screens. They can take a few seconds to switch." favourite={fav.caseScreens} label="Screens" onChange={async (on) => setCaseState(await host.call('case.setScreens', { on }))} />
+            <Toggle checked={!caseState.screensOff} description="The fan, cooler and case screen. They can take a few seconds to switch." favourite={fav.caseScreens} label="Screens" onChange={async (on) => setCaseState(await host.call('case.setScreens', { on }))} />
           </div>
           {(caseState.lightDevices.length > 0 || caseState.screenDevices.length > 0) && (
             <Disclosure description="Untick anything the switches should leave alone." title="What the switches control">

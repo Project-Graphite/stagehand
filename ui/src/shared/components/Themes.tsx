@@ -58,7 +58,7 @@ export function useApplyTheme() {
       )}
       {pending && (
         <ConfirmDialog confirmLabel="Switch and apply" onClose={() => setPending(null)} onConfirm={() => void run(pending)} title={`Apply ${pending.Name}?`}>
-          <p>This switches the 9.2″ screen to {pending.Screen === 'L-Connect' ? 'L-Connect' : 'Stagehand'} mode. Every monitor will blink once while Windows rearranges the displays.</p>
+          <p>This switches the case screen to {pending.Screen === 'L-Connect' ? 'L-Connect' : 'Stagehand'} mode. Every monitor will blink once while Windows rearranges the displays.</p>
         </ConfirmDialog>
       )}
     </>
@@ -266,7 +266,7 @@ function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => 
 
         <Part description="Applied with the theme." included={draft.Profile !== ''} onInclude={(included) => set({ Profile: included ? lighting.activeProfile || (lighting.profiles[0]?.Id ?? '') : '' })} title="Lighting profile">
           {lighting.profiles.length === 0 ? (
-            <p className="text-small text-muted">Create a lighting profile on the Lights page first.</p>
+            <p className="text-small text-muted">Create a lighting profile on the Lighting page first.</p>
           ) : (
             <OptionGrid min="11rem">
               {lighting.profiles.map((profile) => (
@@ -278,7 +278,7 @@ function ThemeDialog({ theme, onClose }: { theme: LightingTheme; onClose: () => 
           )}
         </Part>
 
-        <Part description="What the 9.2″ screen shows." included={draft.ChangesCaseScreen} onInclude={(ChangesCaseScreen) => set({ ChangesCaseScreen })} title="Case screen">
+        <Part description="What the case screen shows." included={draft.ChangesCaseScreen} onInclude={(ChangesCaseScreen) => set({ ChangesCaseScreen })} title="Case screen">
           <SegmentedControl
             label="Case screen mode"
             onChange={(Screen) => set({ Screen })}
@@ -410,7 +410,7 @@ export function ThemesSection() {
   if (!lighting) return null;
   return (
     <div className="grid gap-4">
-      <SectionHeading description="A theme sets the whole rig at once: lighting, the 9.2″ screen, the cooler, the fans, the keyboard and the mic. Each part is optional." title="Themes" />
+      <SectionHeading description="A theme sets the whole rig at once: lighting, the case screen, the cooler, the fans, the keyboard and the mic. Each part is optional." title="Themes" />
       {error && <Banner title={error} tone="danger" />}
       {feedback}
       <OptionGrid min="17rem">

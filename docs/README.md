@@ -1,6 +1,6 @@
 # Stagehand
 
-Stagehand is a Windows tray application that runs a Lian Li case: time-synced lyrics or a now-watching card on the 9.2-inch case screen, plus switches and automations for the case's RGB lights and screens.
+Stagehand is a Windows tray application that runs a Lian Li case: time-synced lyrics for Spotify, or a title card for everything else, on the 9.2-inch case screen, plus switches and automations for the case's RGB lights and screens.
 
 It is built for one specific rig (a Lian Li case with the 9.2-inch screen, wireless fans and L-Connect 3), and defaults, device handling and the white calibration are set for that hardware. The source is open for adaptation.
 
@@ -34,7 +34,7 @@ It is built for one specific rig (a Lian Li case with the 9.2-inch screen, wirel
 - [Configuration](configuration.md): data files, settings, network addresses and the command line.
 - [Features](features/README.md): what each part of Stagehand does.
   - [Lyrics](features/lyrics.md): sources, matching, timing and romanisation.
-  - [Case screen](features/case-screen.md): scenes, layouts, backgrounds and widgets.
+  - [Case screen](features/case-screen.md): scenes, layouts, backgrounds and modules.
   - [Lighting](features/lighting.md): profiles, themes, music sync, ambient lighting and white correction.
   - [Case switches](features/switches.md): the lights and screens switches, hotkeys, everything off and the sleep timer.
   - [Fans and cooler](features/fans-and-cooler.md): fan and cooler screens.

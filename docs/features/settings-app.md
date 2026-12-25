@@ -21,7 +21,7 @@ Opening `Stagehand.exe` without arguments starts the settings app and, if it is 
 
 | Tab | Contents |
 | :--- | :--- |
-| `General` | `Start with Windows`, `Tray icon`, the lyrics screen (display, windows and mouse, `Lyrics timing`, `Keep Spotify patched`, `Repair Spotify now`), the sleep timer's fade out and what it turns off, and `Stop Stagehand` |
+| `General` | `Start with Windows`, `Tray icon`, the case screen (display, windows and mouse, `Lyrics timing`, `Keep Spotify patched`, `Repair Spotify now`), the sleep timer's fade out and what it turns off, and `Stop Stagehand` |
 | `Shortcuts` | Hotkeys for the switches and for everything off; shown when L-Connect 3 is available |
 | `Backup` | Backup and restore |
 | `Diagnostics` | Checks, agent state, recent errors and the log |

@@ -68,7 +68,7 @@ export function LyricsLook() {
             <ChoiceField favourite={fav.setting('LyricSize')} label="Size" onChange={(LyricSize) => update({ LyricSize })} options={(['S', 'M', 'L', 'XL'] as const).map((value) => ({ value, label: value }))} value={settings.LyricSize} />
             <ChoiceField favourite={fav.setting('LyricAlign')} label="Alignment" onChange={(LyricAlign) => update({ LyricAlign })} options={[{ value: 'Left', label: 'Left' }, { value: 'Center', label: 'Centre' }]} value={settings.LyricAlign} />
             <ChoiceField favourite={fav.setting('Highlight')} label="Highlight" onChange={(Highlight) => update({ Highlight })} options={[{ value: 'Lines', label: 'Line by line' }, { value: 'Words', label: 'Word by word' }]} value={settings.Highlight} />
-            <ChoiceField favourite={fav.setting('RomanizeMode')} hint="For Japanese and Korean songs." label="Romanized lyrics" onChange={(RomanizeMode) => update({ RomanizeMode })} options={[{ value: 'Off', label: 'Off' }, { value: 'Below', label: 'Below' }, { value: 'Only', label: 'Only' }]} value={settings.RomanizeMode} />
+            <ChoiceField favourite={fav.setting('RomanizeMode')} hint="For Japanese and Korean songs." label="Romanised lyrics" onChange={(RomanizeMode) => update({ RomanizeMode })} options={[{ value: 'Off', label: 'Off' }, { value: 'Below', label: 'Below' }, { value: 'Only', label: 'Only' }]} value={settings.RomanizeMode} />
             <div className="flex min-h-9 items-center justify-between gap-3">
               <span className="text-small text-ink">Font</span>
               <div className="w-48">

@@ -7,7 +7,7 @@ The settings app's sidebar lists **Home**, **Case screen**, **Lighting**, **Fans
 | Feature | Settings page | Page |
 | :--- | :--- | :--- |
 | Lyrics sources, timing and romanisation | **Case screen**, **Settings** | [Lyrics](lyrics.md) |
-| Scenes, layouts, backgrounds and widgets | **Case screen** | [Case screen](case-screen.md) |
+| Scenes, layouts, backgrounds and modules | **Case screen** | [Case screen](case-screen.md) |
 | Profiles, themes, music sync, ambient lighting, white correction | **Lighting** | [Lighting](lighting.md) |
 | Lights and screens switches, hotkeys, sleep timer | **Home**, **Lighting**, **Settings** | [Case switches](switches.md) |
 | Fan and cooler screens | **Fans and cooler** | [Fans and cooler](fans-and-cooler.md) |

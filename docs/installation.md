@@ -10,7 +10,7 @@ Stagehand is installed per user from a single executable, `Stagehand-Setup-<vers
 | Second display | A non-primary display; an ultra-wide one (aspect ratio above 3.5) is found automatically, and the scene canvas is 1920 x 464 | The case screen |
 | L-Connect 3 | [L-Connect 3 x OpenRGB](https://lian-li.com/l-connect-3-x-openrgb/), running | Lights, fans, cooler screen and the case screen's switches |
 | Secondary screen | Switched on in L-Connect 3 for the 9.2-inch screen | The case screen appearing as a Windows display |
-| NVIDIA graphics card | Any card exposing NVML | GPU readings in the PC stats widget and the heat alert |
+| NVIDIA graphics card | Any card exposing NVML | GPU readings in the PC stats module and the heat alert |
 | WebView2 libraries | Embedded in the executable | The settings app |
 | Spicetify with `spicetify/stagehand.js` | Installed and kept patched by the agent while **Keep Spotify patched** is on | Lyrics, Spotify's play position and Spotify controls |
 | Spicy Lyrics | Optional, installed from the Spicetify Marketplace in Spotify | Word-by-word lyrics |
@@ -31,7 +31,7 @@ To install a locally built copy instead, run `./install.ps1` (see [Development](
 2. Open **Settings**, then **Diagnostics**. The checks for OpenRGB, L-Connect 3, the keyboard, the microphone and Spicetify report their state, and the background agent shows as running.
 3. Play something in any player Windows can see. The case screen shows its lyrics for Spotify, and its picture and title otherwise.
 
-The header of every settings page shows `Showing on <display name>` when the case screen is found, or `No lyrics screen` when it is not.
+The header of every settings page shows `Showing on the case screen` when the case screen is found, or `No case screen` when it is not.
 
 ## Update
 
