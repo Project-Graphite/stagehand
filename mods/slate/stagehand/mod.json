@@ -1,0 +1,15 @@
+{
+  "name": "Stagehand",
+  "about": "The PC case's lights and screens as keys. With Everything off, the screens of these devices go off too. While Spotify is open, it also controls Spotify.",
+  "get": "https://github.com/Project-Graphite/stagehand/releases/latest",
+  "address": "http://localhost:47820",
+  "state": "shortcuts",
+  "press": "shortcut",
+  "keys": [
+    { "id": "lights", "title": "Lights", "icon": "sun", "on": "Lights", "say": "lights" },
+    { "id": "screens", "title": "Screens", "icon": "monitor", "on": "Screens" },
+    { "id": "everything", "title": "Everything off", "title_on": "Wake everything", "icon": "power", "on": "EverythingOff" }
+  ],
+  "dark": "EverythingOff",
+  "spotify": { "state": "spotify-remote", "ask": "spotify-request" }
+}

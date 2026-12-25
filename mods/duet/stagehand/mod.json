@@ -1,0 +1,13 @@
+{
+  "name": "Stagehand",
+  "about": "The PC case's lights and screens on your phone and in Ctrl+K.",
+  "address": "http://localhost:47820",
+  "state": "shortcuts",
+  "press": "shortcut",
+  "keys": [
+    { "id": "lights", "title": "Lights", "icon": "bulb", "on": "Lights" },
+    { "id": "screens", "title": "Screens", "icon": "monitor", "on": "Screens" },
+    { "id": "everything", "title": "Everything off", "icon": "power", "on": "EverythingOff", "tile": true }
+  ],
+  "viewing": "viewing"
+}

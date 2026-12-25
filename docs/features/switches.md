@@ -23,9 +23,17 @@ Both appear on **Home** and at the top of **Lighting**, and need L-Connect 3. `W
 
 **Settings**, **Shortcuts** assigns a global hotkey to each switch (`HotkeyLights`, `HotkeyScreens`). Press the keys with Ctrl, Alt, Shift or Win; Backspace clears the shortcut. A combination that another application already holds is refused.
 
-Another app on this PC, such as Slate or Duet, can press the same shortcuts and read the switches over the [local HTTP interface](../reference/local-http.md).
+Another app on this PC can press the same shortcuts and read the switches over the [local HTTP interface](../reference/local-http.md).
 
-For [Lattice](https://github.com/Project-Graphite/lattice), copy `mods/lattice/stagehand` from this repository into `%LOCALAPPDATA%\Lattice\mods` and turn on **Stagehand** under **Your own** in **Customise**, **Mods**. Its search (`Ctrl+K`) then has **Case lights**, **Case screens** and **Everything off**.
+## In other apps
+
+Lattice, Slate and Duet know nothing about Stagehand. Each takes a mod from this repository: copy its folder to the place below. Lattice notices it at once; start Slate and Duet again.
+
+| App | Copy | Into | Then turn on **Stagehand** under | What it adds |
+| :--- | :--- | :--- | :--- | :--- |
+| [Lattice](https://github.com/Project-Graphite/lattice) | `mods/lattice/stagehand` | `%LOCALAPPDATA%\Lattice\mods` | **Customise**, **Mods**, **Your own** | **Case lights**, **Case screens** and **Everything off** in its search (`Ctrl+K`) |
+| [Slate](https://github.com/Project-Graphite/slate) | `mods/slate/stagehand` | `%LOCALAPPDATA%\Slate\mods` | **Mods**, **Personal mods** | The three switches as keys, voice commands and routine steps, Spotify through Stagehand, and the devices' screens off with Everything off |
+| [Duet](https://github.com/Project-Graphite/duet) | `mods/duet/stagehand` | `%LOCALAPPDATA%\Duet\mods` | **Settings**, **More options**, **Personal mods** | The three switches on the phone and in `Ctrl+K`, and the monitors on while the phone shows the PC's screen |
 
 ## Everything off
 
@@ -35,7 +43,7 @@ Some mice send empty reports while idle, and Windows sometimes turns the monitor
 
 While someone views this PC from another device, for example from a phone with Duet, the monitors stay on so there is a picture to send, and what they click or type does not end Everything off: the lights and screens stay off. The monitors turn off again when the viewing ends. A real mouse move, click or key press at the PC still ends it.
 
-[Slate](https://github.com/Project-Graphite/slate) turns the screens of its tablets and phones off and on together with Everything off while its **Stagehand** mod is on.
+With the [Slate mod](#in-other-apps) on, the screens of its tablets and phones go off and on together with Everything off.
 
 ## Sleep timer
 
